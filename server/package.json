@@ -1,0 +1,19 @@
+{
+  "name": "whichway-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "ping": "node src/ping.js",
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "once": "node src/once.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@mastra/core": "^1.86.0",
+    "pdfjs-dist": "6.5.438",
+    "saxes": "6.0.0",
+    "yauzl": "3.4.0",
+    "zod": "^4.6.7"
+  }
+}

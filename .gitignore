@@ -1,0 +1,24 @@
+# 依赖与构建产物
+node_modules/
+dist/
+.vite/
+
+# 环境变量（.env.example 需要提交）
+.env
+.env.*
+!.env.example
+
+# 运行数据与日志
+logs/
+*.log
+/zhihu/
+/server/local-data/
+gui-test-screenshots/
+
+# 工具与本机文件
+.zcode/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
