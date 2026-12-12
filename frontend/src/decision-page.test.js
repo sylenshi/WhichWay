@@ -3,29 +3,44 @@ import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
-import { initialState, freshDemoState, productState, reducer } from "./state.js";
-import { workspaceAtDecision } from "./decision-history.js";
+import { initialState, freshDemoState, productState, reducer } from "./state/index.js";
+import { workspaceAtDecision } from "./lib/decision-history.js";
 import { expertCategories, experts, getExpert, getIndividualExpert } from "../../shared/experts.mjs";
 
-let server, App, ArenaWorkbench, DecisionSheet, Companion, Icebreaker, CellDetails, DecisionBoard, DecisionComparison, SourceLibrary, ReferencePicker, SingleDecisionCard, ExpertsPage;
+let server,
+  App,
+  ArenaWorkbench,
+  DecisionSheet,
+  Companion,
+  Icebreaker,
+  CellDetails,
+  DecisionBoard,
+  DecisionComparison,
+  SourceLibrary,
+  ReferencePicker,
+  SingleDecisionCard,
+  ExpertsPage;
 before(async () => {
   server = await createServer({
     server: { middlewareMode: true },
     appType: "custom",
     optimizeDeps: { noDiscovery: true, include: [] },
   });
-  ({ default: App, ArenaWorkbench, DecisionSheet, Companion, Icebreaker } = await server.ssrLoadModule("/src/App.jsx"));
-  ({ CellDetails, ReferencePicker } = await server.ssrLoadModule("/src/CellDetails.jsx"));
-  ({ SourceLibrary } = await server.ssrLoadModule("/src/SourceLibrary.jsx"));
-  ({ DecisionBoard, DecisionComparison } = await server.ssrLoadModule("/src/DecisionBoard.jsx"));
-  ({ SingleDecisionCard } = await server.ssrLoadModule("/src/CoachingWorkbench.jsx"));
-  ({ ExpertsPage } = await server.ssrLoadModule("/src/ExpertsPage.jsx"));
+  ({ default: App } = await server.ssrLoadModule("/src/app/App.jsx"));
+  ({ ArenaWorkbench } = await server.ssrLoadModule("/src/decision/ArenaWorkbench.jsx"));
+  ({ DecisionSheet } = await server.ssrLoadModule("/src/decision/DecisionSheet.jsx"));
+  ({ Companion } = await server.ssrLoadModule("/src/chat/Companion.jsx"));
+  ({ Icebreaker } = await server.ssrLoadModule("/src/chat/Icebreaker.jsx"));
+  ({ CellDetails, ReferencePicker } = await server.ssrLoadModule("/src/cells/CellDetails.jsx"));
+  ({ SourceLibrary } = await server.ssrLoadModule("/src/documents/SourceLibrary.jsx"));
+  ({ DecisionBoard, DecisionComparison } = await server.ssrLoadModule("/src/decision/DecisionBoard.jsx"));
+  ({ SingleDecisionCard } = await server.ssrLoadModule("/src/decision/CoachingWorkbench.jsx"));
+  ({ ExpertsPage } = await server.ssrLoadModule("/src/pages/ExpertsPage.jsx"));
 });
 after(async () => {
   await server?.close();
 });
-const render = (Component, props) =>
-  renderToStaticMarkup(React.createElement(Component, props));
+const render = (Component, props) => renderToStaticMarkup(React.createElement(Component, props));
 const propsFor = (workspace) => ({
   workspace,
   selection: {
@@ -41,10 +56,7 @@ const propsFor = (workspace) => ({
 for (const workspace of initialState.workspaces.filter((w) => w.formed)) {
   test(`${workspace.id}: choice phase shows one single-card and defaults to the chart`, () => {
     const html = render(DecisionSheet, propsFor(workspace));
-    assert.equal(
-      (html.match(/<section class="single-card(?=[" ])/g) || []).length,
-      1,
-    );
+    assert.equal((html.match(/<section class="single-card(?=[" ])/g) || []).length, 1);
     const pathClass = workspace.id === "ws-intern" ? "tradeoff-map-path" : "tradeoff-option";
     assert.equal((html.match(new RegExp(`class="${pathClass}"`, "g")) || []).length, workspace.candidates.length);
     assert.match(html, /aria-pressed="true"[^>]*>[^<]*<svg[^]*?<\/svg> 取舍图/);
@@ -67,13 +79,8 @@ for (const workspace of initialState.workspaces.filter((w) => w.formed)) {
     ]) {
       assert.ok(!html.includes(removed), `must not render ${removed}`);
     }
-    const fullText =
-      workspace.cells[workspace.candidates[0].id][workspace.criteria[0].id]
-        .text;
-    assert.ok(
-      !html.includes(fullText),
-      "full explanation belongs in the inspector",
-    );
+    const fullText = workspace.cells[workspace.candidates[0].id][workspace.criteria[0].id].text;
+    assert.ok(!html.includes(fullText), "full explanation belongs in the inspector");
   });
 
   test(`${workspace.id}: comparison notes belong in the reference details while the side panel only renders Copilot`, () => {
@@ -98,8 +105,10 @@ for (const workspace of initialState.workspaces.filter((w) => w.formed)) {
     assert.ok(chart.includes("取舍图"));
     const table = render(ArenaWorkbench, props);
     assert.ok(!table.includes("tradeoff-grid"));
-    assert.equal((table.match(/aria-haspopup="dialog"/g) || []).length,
-      workspace.candidates.length * workspace.criteria.length);
+    assert.equal(
+      (table.match(/aria-haspopup="dialog"/g) || []).length,
+      workspace.candidates.length * workspace.criteria.length,
+    );
   });
 }
 
@@ -109,10 +118,7 @@ test("comparison board stays expanded through question-answering and final choic
   const html = render(DecisionSheet, propsFor(grad));
 
   // Strictly 1 card on screen
-  assert.equal(
-    (html.match(/<section class="single-card(?=[" ])/g) || []).length,
-    1,
-  );
+  assert.equal((html.match(/<section class="single-card(?=[" ])/g) || []).length, 1);
   assert.ok(html.includes("港城大这笔 5 万港币留位费最晚哪天截止？"));
   assert.ok(html.includes("cloze-progress"));
   assert.ok(html.includes("1 / 2"));
@@ -133,10 +139,7 @@ test("comparison board stays expanded through question-answering and final choic
   state = reducer(state, { type: "SKIP_CLOZE_STEP" });
   const choiceWorkspace = state.workspaces.find((w) => w.id === "ws-grad");
   const choiceHtml = render(DecisionSheet, propsFor(choiceWorkspace));
-  assert.equal(
-    (choiceHtml.match(/<section class="single-card(?=[" ])/g) || []).length,
-    1,
-  );
+  assert.equal((choiceHtml.match(/<section class="single-card(?=[" ])/g) || []).length, 1);
   assert.ok(choiceHtml.includes("single-choice-form"));
   assert.ok(choiceHtml.includes("tradeoff-grid"));
   assert.ok(!choiceHtml.includes("matrix-collapse-btn"));
@@ -145,8 +148,17 @@ test("comparison board stays expanded through question-answering and final choic
 test("a live question batch renders all questions with one submit button", () => {
   const questions = [
     { id: "q1", question: "最早什么时候能开始？", explanation: "时间边界", placeholder: "" },
-    { id: "q2", question: "这笔钱能撑多久？", explanation: "承受边界", placeholder: "", custom: true,
-      options: [{ id: "short", label: "一个月内" }, { id: "long", label: "至少三个月" }] },
+    {
+      id: "q2",
+      question: "这笔钱能撑多久？",
+      explanation: "承受边界",
+      placeholder: "",
+      custom: true,
+      options: [
+        { id: "short", label: "一个月内" },
+        { id: "long", label: "至少三个月" },
+      ],
+    },
     { id: "q3", question: "还有哪一层没定？", explanation: "下一层先不选", placeholder: "" },
   ];
   let state = reducer(productState(), { type: "SEND_CHAT", payload: "先说说处境" });
@@ -206,7 +218,13 @@ test("copilot hides the cold-start decision card that the opening chat still sho
     candidates: [],
     criteria: [],
   };
-  const copilot = render(Companion, { workspace, send() {}, selection: null, onClearSelection() {}, onCloseRight() {} });
+  const copilot = render(Companion, {
+    workspace,
+    send() {},
+    selection: null,
+    onClearSelection() {},
+    onCloseRight() {},
+  });
   const opening = render(Icebreaker, { workspace, send() {} });
   assert.ok(opening.includes("可以开启这场决策"));
   assert.ok(opening.includes("已开启决策面板"));
@@ -229,7 +247,10 @@ test("a draft the user already dismissed shows as a hint above the composer, not
     { id: "m1", who: "you", steps: [], text: "每周大概三天。" },
     { id: "m2", who: "ai", steps: [], text: "收到。", insight },
   ];
-  const hinted = render(Icebreaker, { workspace: { title: "实习去留", chat, candidates: [], criteria: [] }, send() {} });
+  const hinted = render(Icebreaker, {
+    workspace: { title: "实习去留", chat, candidates: [], criteria: [] },
+    send() {},
+  });
   assert.ok(hinted.includes("收到。"));
   assert.ok(hinted.includes('class="cabin-draft-hint"'));
   assert.ok(hinted.includes("小径AI 整理了一份草案「实习去留」，想看看就点开"));
@@ -237,7 +258,12 @@ test("a draft the user already dismissed shows as a hint above the composer, not
   assert.ok(!hinted.includes("开启长程陪跑"));
   // 点开提示后回到原来的卡片；输入框一直可用。
   const opened = render(Icebreaker, {
-    workspace: { title: "实习去留", chat: chat.map((m) => (m.insight ? { ...m, insight: { ...m.insight, quiet: false } } : m)), candidates: [], criteria: [] },
+    workspace: {
+      title: "实习去留",
+      chat: chat.map((m) => (m.insight ? { ...m, insight: { ...m.insight, quiet: false } } : m)),
+      candidates: [],
+      criteria: [],
+    },
     send() {},
   });
   assert.ok(opened.includes("draft-artifact"));
@@ -293,10 +319,7 @@ test("historical nodes render clean read-only snapshot cards and allow branching
     selectedNodeId: "grad-n2",
     readOnly: true,
   });
-  assert.equal(
-    (html.match(/<section class="single-card(?=[" ])/g) || []).length,
-    1,
-  );
+  assert.equal((html.match(/<section class="single-card(?=[" ])/g) || []).length, 1);
   assert.ok(html.includes("single-card readonly"));
   assert.ok(html.includes("35 万人民币"));
   assert.ok(html.includes("从这一步重新调整"));
@@ -307,9 +330,7 @@ test("historical nodes render clean read-only snapshot cards and allow branching
 });
 
 test("all candidates remain visible despite a saved comparison subset; unbound actions remain readable", () => {
-  const workspace = structuredClone(
-    initialState.workspaces.find((w) => w.id === "ws-thesis"),
-  );
+  const workspace = structuredClone(initialState.workspaces.find((w) => w.id === "ws-thesis"));
   workspace.arenaIds = ["dir-llm"];
   workspace.cells["dir-agent"].data = {
     text: "这段没有摘要的完整判断必须保留，不能因长度被截掉。".repeat(5),
@@ -347,12 +368,21 @@ test("the expanded desktop sidebar shows the main destinations and both decision
   assert.match(html, /还没有决策。可以在上方输入问题/);
   const mainNav = html.match(/<nav class="sidebar-actions"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
   assert.ok(mainNav);
-  assert.deepEqual(Array.from(mainNav.matchAll(/<span>([^<]+)<\/span>/g), ([, label]) => label), ["主页", "记忆偏好", "专家团队"]);
+  assert.deepEqual(
+    Array.from(mainNav.matchAll(/<span>([^<]+)<\/span>/g), ([, label]) => label),
+    ["主页", "记忆偏好", "专家团队"],
+  );
   assert.match(html, /<button[^>]+aria-label="问径 WhichWay，返回主页"/);
   const sections = html.match(/<section class="sidebar-section"[\s\S]*?<\/section>/g);
   assert.equal(sections?.length, 2);
-  assert.match(sections[0], /aria-labelledby="([^"]+)"><h2 id="\1"[^>]*><svg[\s\S]*?<\/svg><span>决策示例<\/span><\/h2>/);
-  assert.match(sections[1], /aria-labelledby="([^"]+)"><h2 id="\1"[^>]*><svg[\s\S]*?<\/svg><span>我的决策<\/span><\/h2>/);
+  assert.match(
+    sections[0],
+    /aria-labelledby="([^"]+)"><h2 id="\1"[^>]*><svg[\s\S]*?<\/svg><span>决策示例<\/span><\/h2>/,
+  );
+  assert.match(
+    sections[1],
+    /aria-labelledby="([^"]+)"><h2 id="\1"[^>]*><svg[\s\S]*?<\/svg><span>我的决策<\/span><\/h2>/,
+  );
   for (const section of sections) {
     assert.match(section, /<button[^>]*\bworkspace-item\b/);
     assert.doesNotMatch(section, /\baria-expanded=|\shidden(?:[\s=>])/);
@@ -373,10 +403,19 @@ test("the expert plaza offers individual experts and preserves old team referenc
   assert.equal((html.match(/aria-label="加入专家团：/g) || []).length, experts.length);
   assert.equal(new Set(experts.map(({ art }) => art)).size, experts.length);
   const categories = html.match(/<div class="expert-category-filter"[^>]*>([\s\S]*?)<\/div>/)?.[1];
-  assert.deepEqual(Array.from(categories.matchAll(/>([^<]+)<\/button>/g), ([, label]) => label), ["全部", ...expertCategories]);
+  assert.deepEqual(
+    Array.from(categories.matchAll(/>([^<]+)<\/button>/g), ([, label]) => label),
+    ["全部", ...expertCategories],
+  );
   assert.doesNotMatch(html, /aria-label="移出专家团：|召唤/);
-  const cardCategories = Array.from(html.matchAll(/<span class="expert-category">([^<]+)<\/span>/g), ([, category]) => category);
-  assert.deepEqual(cardCategories, experts.map(({ category }) => category));
+  const cardCategories = Array.from(
+    html.matchAll(/<span class="expert-category">([^<]+)<\/span>/g),
+    ([, category]) => category,
+  );
+  assert.deepEqual(
+    cardCategories,
+    experts.map(({ category }) => category),
+  );
   for (const name of ["升学决策专家团", "交易分析团队"]) {
     assert.ok(getExpert(name));
     assert.equal(getIndividualExpert(name), undefined);
@@ -427,13 +466,22 @@ test("reference details render Markdown with verified links and preserve interna
   cell.consultedSourceIds = ["consulted"];
   workspace.sources = [
     { id: "internal", title: "面试记录", kind: "对话更新", text: "口头约定四个月" },
-    { id: "search", title: "公开招聘说明", kind: "公开网页", author: "招聘部门",
-      url: "https://example.org/jobs?page=2#requirements", text: "实习至少三个月",
-      retrievedAt: "2026-11-28T00:00:00.000Z" },
+    {
+      id: "search",
+      title: "公开招聘说明",
+      kind: "公开网页",
+      author: "招聘部门",
+      url: "https://example.org/jobs?page=2#requirements",
+      text: "实习至少三个月",
+      retrievedAt: "2026-11-28T00:00:00.000Z",
+    },
     { id: "consulted", title: "同次搜索", url: "https://example.net/research" },
   ];
   const detail = render(CellDetails, { ...props, readOnly: true });
-  assert.match(detail, /href="https:\/\/example\.org\/jobs\?page=2#requirements" target="_blank" rel="noopener noreferrer">公开招聘说明/);
+  assert.match(
+    detail,
+    /href="https:\/\/example\.org\/jobs\?page=2#requirements" target="_blank" rel="noopener noreferrer">公开招聘说明/,
+  );
   assert.match(detail, /公开网页 · example\.org · 招聘部门 · 检索于 2026-11-28/);
   assert.ok(detail.indexOf("公开招聘说明") < detail.indexOf("面试记录"));
   assert.match(detail, /<h3>引用来源<\/h3>/);
@@ -445,8 +493,13 @@ test("reference details render Markdown with verified links and preserve interna
 });
 
 const zhihuSource = (overrides = {}) => ({
-  id: "s1", kind: "知乎回答", title: "实习经历", url: "https://www.zhihu.com/question/1/answer/2",
-  text: "先确认可以参加面试的时间。", retrievedAt: "2026-11-28T00:00:00.000Z", ...overrides,
+  id: "s1",
+  kind: "知乎回答",
+  title: "实习经历",
+  url: "https://www.zhihu.com/question/1/answer/2",
+  text: "先确认可以参加面试的时间。",
+  retrievedAt: "2026-11-28T00:00:00.000Z",
+  ...overrides,
 });
 const ownNote = { id: "s-note", kind: "个人核实", title: "存款能撑几个月", text: "约 6 个月" };
 const thesisWith = (sources, sourceIds) => {
@@ -461,7 +514,10 @@ const thesisWith = (sources, sourceIds) => {
 };
 
 test("the Copilot drops the source block and marks only the sources a reply actually cites", () => {
-  const workspace = thesisWith([zhihuSource(), zhihuSource({ id: "s2", title: "背景材料", url: "https://www.zhihu.com/question/1/answer/3" })]);
+  const workspace = thesisWith([
+    zhihuSource(),
+    zhihuSource({ id: "s2", title: "背景材料", url: "https://www.zhihu.com/question/1/answer/3" }),
+  ]);
   workspace.chat = [
     { id: "c1", who: "ai", steps: [], text: "旧消息上挂着的来源", sources: workspace.sources },
     { id: "c2", who: "ai", steps: [], text: "话里引用了一条资料", citedIds: ["s1", "s-invented"] },
@@ -480,14 +536,21 @@ test("the Copilot drops the source block and marks only the sources a reply actu
 
 test("the copilot does not render approval cards", () => {
   const workspace = thesisWith([zhihuSource()]);
-  workspace.chat = [{
-    id: "c1", who: "ai", steps: [], text: "依据先放在对话里。",
-    insight: {
-      id: "i1", status: "待确认", reason: "多个经验帖描述边实习边求职会精力透支。",
-      apply: { candidateName: "先离职再找", criterionName: "在职找会很累", cellSummary: "多个经验帖" },
-      sources: [zhihuSource()],
+  workspace.chat = [
+    {
+      id: "c1",
+      who: "ai",
+      steps: [],
+      text: "依据先放在对话里。",
+      insight: {
+        id: "i1",
+        status: "待确认",
+        reason: "多个经验帖描述边实习边求职会精力透支。",
+        apply: { candidateName: "先离职再找", criterionName: "在职找会很累", cellSummary: "多个经验帖" },
+        sources: [zhihuSource()],
+      },
     },
-  }];
+  ];
   const copilot = render(Companion, propsFor(workspace));
   assert.ok(copilot.includes("依据先放在对话里。"));
   assert.ok(!copilot.includes("insight-card"));
@@ -537,7 +600,10 @@ test("参考源 lists every public source, says which cells cite it, and leaves 
   const { candidateId, criterionId } = propsFor(workspace).selection;
   const library = render(SourceLibrary, { workspace });
   assert.match(library, /aria-label="参考源"/);
-  assert.match(library, /href="https:\/\/www\.zhihu\.com\/question\/1\/answer\/2" target="_blank" rel="noopener noreferrer">实习经历/);
+  assert.match(
+    library,
+    /href="https:\/\/www\.zhihu\.com\/question\/1\/answer\/2" target="_blank" rel="noopener noreferrer">实习经历/,
+  );
   assert.match(library, /知乎回答 · www\.zhihu\.com · 检索于 2026-11-28/);
   assert.match(library, /查看检索摘要/);
   assert.ok(library.includes("先确认可以参加面试的时间。"));
@@ -594,7 +660,10 @@ test("offer choices and the board include all candidates, with blocked options v
   assert.ok(html.includes('data-tone="no"'));
   const chart = render(DecisionBoard, propsFor(intern));
   assert.equal((chart.match(/class="tradeoff-option"/g) || []).length, intern.candidates.length);
-  assert.equal((chart.match(/aria-haspopup="dialog"/g) || []).length, intern.candidates.length * intern.criteria.length);
+  assert.equal(
+    (chart.match(/aria-haspopup="dialog"/g) || []).length,
+    intern.candidates.length * intern.criteria.length,
+  );
   assert.equal((chart.match(/<h4>优势<\/h4>/g) || []).length, intern.candidates.length);
   assert.equal((chart.match(/<h4>劣势<\/h4>/g) || []).length, intern.candidates.length);
   assert.doesNotMatch(chart, /<h4>(满足|不满足|待核实|部分满足)<\/h4>/);
@@ -604,7 +673,10 @@ test("offer choices and the board include all candidates, with blocked options v
 test("card submissions replace the decision card and keep their status out of the sidebar", () => {
   const workspace = freshDemoState().workspaces.find((w) => w.id === "ws-grad");
   const props = propsFor(workspace);
-  const pending = render(DecisionSheet, { ...props, cardTurn: { status: "pending", stages: ["sending", "organizing"] } });
+  const pending = render(DecisionSheet, {
+    ...props,
+    cardTurn: { status: "pending", stages: ["sending", "organizing"] },
+  });
   assert.match(pending, /class="single-card card-turn"/);
   assert.match(pending, /aria-current="step"/);
   assert.doesNotMatch(pending, /发送本次提交|收到本次提交/);
@@ -612,7 +684,10 @@ test("card submissions replace the decision card and keep their status out of th
   assert.ok(pending.includes("tradeoff-grid"));
   const sidebar = render(Companion, { ...props, busy: true, showPending: false });
   assert.ok(!sidebar.includes("正在整理…"));
-  const failed = render(DecisionSheet, { ...props, cardTurn: { status: "failed", type: "ANSWER_CLOZE_STEP", error: "连接已断开" } });
+  const failed = render(DecisionSheet, {
+    ...props,
+    cardTurn: { status: "failed", type: "ANSWER_CLOZE_STEP", error: "连接已断开" },
+  });
   assert.match(failed, /当前进度已保存。连接已断开/);
   assert.match(failed, /重试生成/);
 });
@@ -620,8 +695,10 @@ test("card submissions replace the decision card and keep their status out of th
 test("a failed summary keeps the current card and gives the actual error", () => {
   const grad = freshDemoState().workspaces.find((w) => w.id === "ws-grad");
   const workspace = { ...grad, id: "live-summary", demoScenario: undefined };
-  const markup = render(DecisionSheet, { ...propsFor(workspace),
-    summaryTurn: { status: "failed", error: "连接不到编排服务" } });
+  const markup = render(DecisionSheet, {
+    ...propsFor(workspace),
+    summaryTurn: { status: "failed", error: "连接不到编排服务" },
+  });
   assert.match(markup, /决策纪要生成失败。连接不到编排服务/);
   assert.match(markup, /当前推进问题/);
   assert.match(markup, /button--secondary[^>]*>[\s\S]*生成决策纪要/);
@@ -647,22 +724,33 @@ test("the live canvas has no table, while the comparison keeps full notes and ne
 test("an export preview preserves the active card and offers export without closing the decision", () => {
   const original = freshDemoState().workspaces.find(({ id }) => id === "ws-grad");
   const workspace = { ...original, id: "live-export", demoScenario: undefined };
-  const markup = render(DecisionSheet, { ...propsFor(workspace), onCloseSummary() {},
-    summaryPreview: { markdown: "## 当前进展\n仍待核实。" } });
+  const markup = render(DecisionSheet, {
+    ...propsFor(workspace),
+    onCloseSummary() {},
+    summaryPreview: { markdown: "## 当前进展\n仍待核实。" },
+  });
   assert.match(markup, /导出决策纪要/);
   assert.match(markup, /下载 \.md/);
   assert.match(markup, /<div hidden=""><section[^>]+当前推进问题/);
   assert.match(markup, /返回当前问题/);
   assert.doesNotMatch(markup, /<dialog|确认收尾|从纪要继续/);
-  const pending = render(DecisionSheet, { ...propsFor(workspace), summaryTurn: { status: "pending" }, onCloseSummary() {} });
+  const pending = render(DecisionSheet, {
+    ...propsFor(workspace),
+    summaryTurn: { status: "pending" },
+    onCloseSummary() {},
+  });
   assert.match(pending, /取消生成/);
   assert.match(pending, /<div hidden=""><section[^>]+当前推进问题/);
 });
 
 test("only the first automatic decision summary offers a return to discussion", () => {
   const original = freshDemoState().workspaces.find(({ id }) => id === "ws-grad");
-  const workspace = { ...original, id: "live-closure", demoScenario: undefined,
-    closure: { automatic: true, status: "closed", markdown: "## 当前进展\n先完成申请。" } };
+  const workspace = {
+    ...original,
+    id: "live-closure",
+    demoScenario: undefined,
+    closure: { automatic: true, status: "closed", markdown: "## 当前进展\n先完成申请。" },
+  };
   const initial = render(DecisionSheet, propsFor(workspace));
   assert.match(initial, />继续讨论</);
   const final = render(DecisionSheet, propsFor({ ...workspace, closure: { ...workspace.closure, final: true } }));
@@ -673,9 +761,15 @@ test("only the first automatic decision summary offers a return to discussion", 
 
 test("a generated tradeoff diagram uses responsive native cards and retains its conditions", () => {
   const workspace = { ...freshDemoState().workspaces[0], guided: true };
-  const diagram = { title: "留用与成长", layout: "fork", focus: { title: "到期复盘" },
+  const diagram = {
+    title: "留用与成长",
+    layout: "fork",
+    focus: { title: "到期复盘" },
     checks: [{ title: "核实名额" }, { title: "争取完整任务" }],
-    steps: [{ when: "两项都有进展", title: "继续积累经历" }, { when: "任一关键条件落空", title: "准备替代计划" }],
+    steps: [
+      { when: "两项都有进展", title: "继续积累经历" },
+      { when: "任一关键条件落空", title: "准备替代计划" },
+    ],
     note: { title: "保留外部机会", detail: "拿到明确回复前保持可逆。" },
   };
   const markup = render(DecisionBoard, { workspace, canvas: diagram });
@@ -721,8 +815,10 @@ test("a static diagram offers details only on a step with a valid cell reference
     mode: "static",
     title: "确认薪资的顺序",
     reason: "先确定底线，再核对报价。",
-    steps: [{ label: "核对 Offer", reference: { candidateId: "offer-weilan", criterionId: "comp" } },
-      { label: "确认签约截止", reference: { candidateId: "missing", criterionId: "comp" } }],
+    steps: [
+      { label: "核对 Offer", reference: { candidateId: "offer-weilan", criterionId: "comp" } },
+      { label: "确认签约截止", reference: { candidateId: "missing", criterionId: "comp" } },
+    ],
   };
   const html = render(DecisionBoard, propsFor(workspace));
   assert.match(html, /class="widget-step-reference"[^>]*>核对 Offer/);

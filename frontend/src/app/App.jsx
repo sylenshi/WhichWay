@@ -1,0 +1,909 @@
+import { useEffect, useId, useReducer, useRef, useState } from "react";
+import { Button, Toast, toast } from "@heroui/react";
+import { Archive, CircleCheck, LogOut, MessageSquare, PanelRight } from "lucide-react";
+import { ensureDecisionHistory, workspaceAtDecision } from "../lib/decision-history.js";
+import {
+  assembleProduct,
+  canStartDecisionGuidance,
+  createConversationDraft,
+  formFoundation,
+  initialState,
+  isLiveWorkspace,
+  loadState,
+  reducer,
+} from "../state/index.js";
+import { automaticWrapUpDue } from "../lib/decision-stage.js";
+import { pagePath, pageRoute } from "../lib/page-routes.js";
+import { orchestrationErrorMessage, requestOrchestration, snapshotWorkspace, triggerFrom } from "../lib/orchestrate.js";
+import "../documents/document-attachment.css";
+import "../styles/index.css";
+import "../styles/density-pass.css";
+import "../decision/decision-refinement.css";
+import "../cells/cell-overlays.css";
+import { emptyMemoryProfile, memoryForChat } from "../lib/memory-profile.js";
+import { FeedbackDialog } from "../account/FeedbackDialog.jsx";
+import { ArchivedDecisions } from "../pages/ArchivedDecisions.jsx";
+import { LoginPreview } from "../pages/LoginPreview.jsx";
+import { ExpertsPage } from "../pages/ExpertsPage.jsx";
+import { HomePage } from "../pages/HomePage.jsx";
+import { MemoryEvolution } from "../pages/MemoryEvolution.jsx";
+import { Icebreaker } from "../chat/Icebreaker.jsx";
+import { Companion } from "../chat/Companion.jsx";
+import { DecisionSheet } from "../decision/DecisionSheet.jsx";
+import {
+  LEFT_PANE,
+  LEFT_PANE_MAX_RATIO,
+  RIGHT_PANE,
+  SIDEBAR_OVERLAY_MAX_WIDTH,
+  Sidebar,
+  clampPane,
+  loadPaneWidths,
+  paneKey,
+} from "./layout.jsx";
+import { AccountAvatar, ConsultationConfirmDialog, LogoutDialog } from "./dialogs.jsx";
+
+const localSessionKey = "whichway-local-session-ended";
+
+function browserRoute(workspaces, { signedIn, ended }) {
+  if (ended) return { type: "login" };
+  const route = pageRoute(globalThis.location?.pathname || "/", workspaces);
+  return signedIn && route.type === "login" ? { type: "home" } : route;
+}
+
+function hasEndedSession(signedIn) {
+  try {
+    return !signedIn && sessionStorage.getItem(localSessionKey) === "true";
+  } catch {
+    return false;
+  }
+}
+
+function restoreView(route, workspaces, entry) {
+  if (route.type === "new-conversation") {
+    const initialMessage = typeof entry?.whichwayPrompt === "string" ? entry.whichwayPrompt : "";
+    return { ...route, draft: createConversationDraft(), initialMessage };
+  }
+  if (route.preview) {
+    const workspace = workspaces.find(({ id }) => id === route.workspaceId);
+    const foundation = workspace?.chat?.findLast((message) => message.insight?.foundation)?.insight.foundation;
+    if (foundation) {
+      return { ...route, demoWorkspace: { ...formFoundation(workspace, foundation), showcase: "decision" } };
+    }
+    return { ...route, preview: false };
+  }
+  return route;
+}
+
+function App({ account, guest = false, initialSnapshot, onAccountSave, onAccountLogout } = {}) {
+  const sessionRoute = useRef(null);
+  if (sessionRoute.current === null) {
+    const signedIn = Boolean(account || guest);
+    sessionRoute.current = { signedIn, ended: hasEndedSession(signedIn) };
+  }
+  const [state, dispatch] = useReducer(reducer, undefined, () => {
+    const saved = account ? assembleProduct(initialSnapshot?.workspace) : loadState() || initialState;
+    const route = browserRoute(saved.workspaces, sessionRoute.current);
+    return route.type === "workspace"
+      ? reducer(saved, { type: "SWITCH_WORKSPACE", payload: route.workspaceId })
+      : saved;
+  });
+  const [accountExpertTeam, setAccountExpertTeam] = useState(() => initialSnapshot?.expertTeam || []);
+  const savedState = useRef({ workspace: state, expertTeam: accountExpertTeam });
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(() => {
+    try {
+      const saved = localStorage.getItem("whichway-sidebar-visible");
+      if (saved === "true" || saved === "false") return saved === "true";
+    } catch {
+      /* 无法读取存储时使用默认布局。 */
+    }
+    return true;
+  });
+  const [compactSidebarOpen, setCompactSidebarOpen] = useState(false);
+  useEffect(() => {
+    try {
+      localStorage.setItem("whichway-sidebar-visible", String(desktopSidebarOpen));
+    } catch {
+      /* 存储不可用时仍允许展开和收起侧栏。 */
+    }
+  }, [desktopSidebarOpen]);
+  const [right, setRight] = useState(true);
+  const showcasesHeadingId = useId();
+  const recentHeadingId = useId();
+  const [view, setView] = useState(() =>
+    restoreView(browserRoute(state.workspaces, sessionRoute.current), state.workspaces, globalThis.history?.state),
+  );
+  const [selection, setSelection] = useState(null);
+  const [selectedNodeId, setSelectedNodeId] = useState(null);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [accountDialog, setAccountDialog] = useState(null);
+  const [consultationConfirmOpen, setConsultationConfirmOpen] = useState(false);
+  const [archiveNotice, setArchiveNotice] = useState(false);
+  const archiveNoticeTimer = useRef(null);
+  useEffect(() => () => clearTimeout(archiveNoticeTimer.current), []);
+  const accountButtonRef = useRef(null);
+  const accountPopoverRef = useRef(null);
+  const sidebarToggleRef = useRef(null);
+  const [turns, setTurns] = useState({});
+  const [summaryPreviews, setSummaryPreviews] = useState({});
+  const [paneWidths, setPaneWidths] = useState(loadPaneWidths);
+  const [windowWidth, setWindowWidth] = useState(() => (typeof window === "undefined" ? 1480 : window.innerWidth));
+  useEffect(() => {
+    const updateWidth = () => setWindowWidth(window.innerWidth);
+    window.addEventListener("resize", updateWidth);
+    return () => window.removeEventListener("resize", updateWidth);
+  }, []);
+  const compactSidebar = windowWidth <= SIDEBAR_OVERLAY_MAX_WIDTH;
+  const sidebarExpanded = compactSidebar ? compactSidebarOpen : desktopSidebarOpen;
+  const sidebarOverlayOpen = compactSidebar && compactSidebarOpen;
+  useEffect(() => {
+    if (!compactSidebar) setCompactSidebarOpen(false);
+  }, [compactSidebar]);
+  const leftPaneBounds = {
+    ...LEFT_PANE,
+    max: Math.max(LEFT_PANE.min, Math.min(LEFT_PANE.max, Math.round(windowWidth * LEFT_PANE_MAX_RATIO))),
+  };
+  const leftPaneWidth = clampPane(paneWidths.left, leftPaneBounds);
+  const paneWidthsRef = useRef(paneWidths);
+  paneWidthsRef.current = paneWidths;
+  const stateRef = useRef(state);
+  const pendingTurns = useRef(new Map());
+  stateRef.current = state;
+
+  const activateView = (nextView) => {
+    if (nextView.type === "workspace" && nextView.workspaceId !== stateRef.current.activeWorkspaceId) {
+      const action = { type: "SWITCH_WORKSPACE", payload: nextView.workspaceId };
+      stateRef.current = reducer(stateRef.current, action);
+      dispatch(action);
+    }
+    setSelection(null);
+    setSelectedNodeId(null);
+    setConsultationConfirmOpen(false);
+    setView(nextView);
+    setRight(true);
+  };
+
+  const navigate = (nextView, { replace = false } = {}) => {
+    const path = pagePath(nextView);
+    const entry = nextView.type === "new-conversation" ? { whichwayPrompt: nextView.initialMessage || "" } : null;
+    if (replace || window.location.pathname === path) window.history.replaceState(entry, "", path);
+    else window.history.pushState(entry, "", path);
+    activateView(nextView);
+  };
+
+  useEffect(() => {
+    const syncLocation = () => {
+      const { workspaces } = stateRef.current;
+      const nextView = restoreView(browserRoute(workspaces, sessionRoute.current), workspaces, window.history.state);
+      const path = pagePath(nextView);
+      if (window.location.pathname !== path) {
+        window.history.replaceState(window.history.state, "", path + window.location.search + window.location.hash);
+      }
+      return nextView;
+    };
+    syncLocation();
+    const onPopState = () => {
+      setCompactSidebarOpen(false);
+      setAccountMenuOpen(false);
+      setAccountDialog(null);
+      activateView(syncLocation());
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  const w =
+    view.demoWorkspace ||
+    state.workspaces.find((x) => x.id === view.workspaceId) ||
+    state.workspaces.find((x) => x.id === state.activeWorkspaceId) ||
+    state.workspaces[0];
+  const activeTurn = turns[w.id];
+  const pendingText = activeTurn?.stages?.at(-1)?.stage === "researching" ? "正在查找资料…" : "正在整理…";
+  const busy = activeTurn?.status === "pending";
+  const failChatTurn = (workspaceId, revision, type, error) => {
+    const current = stateRef.current;
+    const workspace = current.workspaces.find((item) => item.id === workspaceId);
+    if (!workspace || String(workspace.revision || 0) !== String(revision)) return;
+    const text = `${type === "REQUEST_RESEARCH" ? "公开依据检索失败。" : "这次未能回复。"}${error}`;
+    dispatch({
+      type: "APPEND_CHAT",
+      workspaceId,
+      payload: { revision, text },
+    });
+  };
+  const runTurn = async (workspace, type, payload, attempt = 0) => {
+    const workspaceId = workspace.id;
+    const controller = new AbortController();
+    const token = { controller, type };
+    const isCurrent = () => pendingTurns.current.get(workspaceId) === token;
+    const currentWorkspace = () => stateRef.current.workspaces.find((item) => item.id === workspaceId);
+    const revision = String(workspace.revision || 0);
+    const speak = type === "SEND_CHAT" || type === "REQUEST_RESEARCH";
+    pendingTurns.current.get(workspaceId)?.controller.abort();
+    pendingTurns.current.set(workspaceId, token);
+    setTurns((previous) => ({
+      ...previous,
+      [workspaceId]: { status: "pending", type, revision, startedAt: Date.now(), stages: [] },
+    }));
+    const timer = setTimeout(() => controller.abort(), 310000);
+    try {
+      const onProgress = (stage, detail) => {
+        if (!isCurrent()) return;
+        setTurns((previous) => {
+          const turn = previous[workspaceId];
+          if (turn?.status !== "pending") return previous;
+          const last = turn.stages.at(-1);
+          if (last?.stage === stage && !detail?.text) return previous;
+          const stages = last?.stage === stage ? turn.stages.slice(0, -1) : turn.stages;
+          return { ...previous, [workspaceId]: { ...turn, stages: [...stages, { stage, detail }] } };
+        });
+      };
+      const personalMemory = type === "SEND_CHAT" ? memoryForChat(stateRef.current.memoryProfile) : "";
+      const result = await requestOrchestration(
+        {
+          revision,
+          trigger: triggerFrom(type, payload, workspace),
+          workspace: snapshotWorkspace(workspace, account ? { expertTeam: accountExpertTeam } : undefined),
+          ...(personalMemory && { personalMemory }),
+        },
+        controller.signal,
+        { onProgress },
+      );
+      if (!isCurrent()) return;
+      const current = currentWorkspace();
+      if (!current || current.archived) return;
+      if (String(current.revision || 0) !== revision) {
+        if (attempt < 1) return runTurn(current, type, payload, attempt + 1);
+        return;
+      }
+      if (String(result?.revision) !== revision) throw new Error("这次没有生成，工作区保持原样。");
+      if (type === "REQUEST_WRAP_UP") {
+        if (!result.wrapUp?.markdown) throw new Error("这次未生成可导出的纪要。");
+        setSummaryPreviews((previous) => ({ ...previous, [workspaceId]: { revision, summary: result.wrapUp } }));
+      } else {
+        dispatch({ type: "APPLY_TURN", workspaceId, payload: { ...result, speak: speak || !!result.automaticWrapUp } });
+      }
+    } catch (error) {
+      if (isCurrent()) {
+        const message = orchestrationErrorMessage(error);
+        if (speak) failChatTurn(workspaceId, revision, type, message);
+        else
+          setTurns((previous) => ({
+            ...previous,
+            [workspaceId]: { status: "failed", type, payload, revision, error: message },
+          }));
+      }
+    } finally {
+      clearTimeout(timer);
+      if (isCurrent()) {
+        pendingTurns.current.delete(workspaceId);
+        setTurns((previous) => {
+          if (previous[workspaceId]?.status === "failed") return previous;
+          const remaining = { ...previous };
+          delete remaining[workspaceId];
+          return remaining;
+        });
+      }
+    }
+  };
+  const startConversation = (draft, firstMessage) => {
+    const message = typeof firstMessage === "string" ? { text: firstMessage } : firstMessage;
+    const current = stateRef.current;
+    const action = { type: "START_CONVERSATION", payload: { ...message, draftId: draft.id } };
+    const next = reducer(current, action);
+    if (next === current) return;
+    const created = next.workspaces.find((item) => item.id === next.activeWorkspaceId);
+    dismissSidebarOverlay();
+    setConsultationConfirmOpen(false);
+    stateRef.current = next;
+    dispatch(action);
+    navigate({ type: "workspace", workspaceId: created.id }, { replace: view.type === "new-conversation" });
+    void runTurn(created, "SEND_CHAT", firstMessage);
+  };
+  const send = (type, payload) => {
+    const orchestrated = [
+      "SEND_CHAT",
+      "ANSWER_CLOZE_STEP",
+      "ANSWER_QUESTION_BATCH",
+      "ANSWER_CHOICE",
+      "MAKE_DECISION",
+      "REQUEST_RESEARCH",
+      "RESUME_WRAP_UP",
+      "REQUEST_NEXT_STAGE_CARD",
+      "START_DECISION_GUIDANCE",
+    ].includes(type);
+    const current = stateRef.current;
+    if (view.type === "new-conversation" && type === "SEND_CHAT") {
+      startConversation(view.draft, payload);
+      return;
+    }
+    const workspace = current.workspaces.find((item) => item.id === current.activeWorkspaceId);
+    const pending = pendingTurns.current.get(workspace?.id);
+    if (
+      view.type === "workspace" &&
+      workspace?.formed &&
+      (type === "REQUEST_RESEARCH" || (type === "SEND_CHAT" && payload?.advice))
+    ) {
+      setRight(true);
+    }
+    if (type === "REQUEST_WRAP_UP") {
+      if (isLiveWorkspace(workspace) && workspace.formed && !workspace.archived && !pending) {
+        void runTurn(workspace, type, payload);
+      }
+      return;
+    }
+    if (workspace && isLiveWorkspace(workspace) && orchestrated) {
+      if (pending) return;
+      const next = reducer(current, { type, payload });
+      const nextWorkspace = next.workspaces.find((item) => item.id === next.activeWorkspaceId);
+      if (nextWorkspace === workspace) return;
+      stateRef.current = next;
+      dispatch({ type, payload });
+      if (type === "REQUEST_RESEARCH") setSelection(payload || null);
+      if (type === "ANSWER_CLOZE_STEP" && nextWorkspace.pendingQuestions?.length) return;
+      if (type === "RESUME_WRAP_UP" && !nextWorkspace.awaitingNextCard) return;
+      void runTurn(nextWorkspace, type, payload);
+      return;
+    }
+    if (pending && ["ACTIVATE_BRANCH_DRAFT", "BEGIN_DECISION_DRAFT", "SWITCH_TO_NODE_BRANCH"].includes(type)) return;
+    dispatch({ type, payload });
+  };
+  const closeSummary = (workspaceId) => {
+    const pending = pendingTurns.current.get(workspaceId);
+    if (pending?.type === "REQUEST_WRAP_UP") {
+      pendingTurns.current.delete(workspaceId);
+      pending.controller.abort();
+      setTurns((previous) => {
+        const remaining = { ...previous };
+        delete remaining[workspaceId];
+        return remaining;
+      });
+    }
+    setSummaryPreviews((previous) => ({ ...previous, [workspaceId]: null }));
+  };
+  const needsGuidance = canStartDecisionGuidance(w);
+  const needsAutomaticWrapUp = isLiveWorkspace(w) && !w.archived && automaticWrapUpDue(w);
+  useEffect(() => {
+    if (view.type !== "workspace" || activeTurn || pendingTurns.current.has(w.id)) return;
+    if (needsAutomaticWrapUp) send("REQUEST_NEXT_STAGE_CARD");
+    else if (needsGuidance) send("START_DECISION_GUIDANCE");
+  }, [view.type, needsAutomaticWrapUp, needsGuidance, activeTurn?.status, w.id]);
+  const cardTurn =
+    activeTurn &&
+    !["SEND_CHAT", "REQUEST_RESEARCH", "REQUEST_WRAP_UP"].includes(activeTurn.type) &&
+    activeTurn.revision === String(w.revision || 0) &&
+    !w.archived
+      ? {
+          ...activeTurn,
+          onRetry: () => {
+            if (!pendingTurns.current.has(w.id)) void runTurn(w, activeTurn.type, activeTurn.payload);
+          },
+        }
+      : null;
+  const historyWorkspace = ensureDecisionHistory(w);
+  const validSelectedNodeId =
+    selectedNodeId && (historyWorkspace.decisionNodes || []).some((n) => n.id === selectedNodeId)
+      ? selectedNodeId
+      : null;
+  const shownWorkspace = workspaceAtDecision(historyWorkspace, validSelectedNodeId);
+  const readOnlyDecision =
+    w.showcase === "decision" ||
+    !!validSelectedNodeId ||
+    (!!historyWorkspace.decision && !historyWorkspace.pendingNodeTitle);
+
+  const viewDecision = (id) => {
+    setSelectedNodeId(id);
+    setSelection(null);
+  };
+  const beginDecisionDraft = (nodeId) => {
+    send("BEGIN_DECISION_DRAFT", { nodeId });
+    viewDecision(null);
+  };
+
+  useEffect(() => {
+    if (isLiveWorkspace(w)) {
+      if (!w.decision) setSelectedNodeId(null);
+      return;
+    }
+    viewDecision(w.decision ? historyWorkspace.headDecisionId : null);
+  }, [w.id, w.headDecisionId, w.decision, w.resumeDraft]);
+  useEffect(() => {
+    if (!onAccountSave) return;
+    if (savedState.current.workspace === state && savedState.current.expertTeam === accountExpertTeam) return;
+    savedState.current = { workspace: state, expertTeam: accountExpertTeam };
+    onAccountSave(savedState.current);
+  }, [state, accountExpertTeam, onAccountSave]);
+  useEffect(() => {
+    setSelection(null);
+  }, [state.activeWorkspaceId, view.type]);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        setAccountMenuOpen(false);
+        requestAnimationFrame(() => accountButtonRef.current?.focus({ preventScroll: true }));
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [accountMenuOpen]);
+
+  useEffect(() => {
+    if (!sidebarOverlayOpen || accountMenuOpen) return;
+    const onKeyDown = (event) => {
+      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]")) return;
+      event.preventDefault();
+      setCompactSidebarOpen(false);
+      requestAnimationFrame(() => sidebarToggleRef.current?.focus({ preventScroll: true }));
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [sidebarOverlayOpen, accountMenuOpen]);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    accountPopoverRef.current?.focus({ preventScroll: true });
+    const onPointerDown = (event) => {
+      if (!accountPopoverRef.current?.contains(event.target) && !accountButtonRef.current?.contains(event.target)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [accountMenuOpen]);
+
+  if (!w) return null;
+  const openSidebar = () => {
+    if (compactSidebar) setCompactSidebarOpen(true);
+    else setDesktopSidebarOpen(true);
+    requestAnimationFrame(() => sidebarToggleRef.current?.focus({ preventScroll: true }));
+  };
+  const closeSidebar = () => {
+    if (compactSidebar) setCompactSidebarOpen(false);
+    else setDesktopSidebarOpen(false);
+    setAccountMenuOpen(false);
+    requestAnimationFrame(() => sidebarToggleRef.current?.focus({ preventScroll: true }));
+  };
+  const openSidebarSection = (headingId) => {
+    openSidebar();
+    requestAnimationFrame(() => {
+      const heading = document.getElementById(headingId);
+      heading?.focus({ preventScroll: true });
+      heading?.scrollIntoView({ block: "nearest" });
+    });
+  };
+  const dismissSidebarOverlay = () => {
+    if (sidebarOverlayOpen) closeSidebar();
+    else setAccountMenuOpen(false);
+  };
+  const openWorkspace = (id) => {
+    dismissSidebarOverlay();
+    navigate({ type: "workspace", workspaceId: id });
+  };
+  const openDecisionDraft = (initialMessage = "") => {
+    dismissSidebarOverlay();
+    navigate({ type: "new-conversation", draft: createConversationDraft(), initialMessage });
+  };
+  const requestToggleConsultation = () => {
+    if (!isLiveWorkspace(w) || w.archived || busy) return;
+    if (w.expertConsultation) {
+      dispatch({ type: "SET_EXPERT_CONSULTATION", workspaceId: w.id, payload: false });
+      toast.info("已关闭专家会诊");
+      return;
+    }
+    setConsultationConfirmOpen(true);
+  };
+  const confirmEnableConsultation = () => {
+    setConsultationConfirmOpen(false);
+    if (!isLiveWorkspace(w) || w.archived) return;
+    dispatch({ type: "SET_EXPERT_CONSULTATION", workspaceId: w.id, payload: true });
+    toast.success("已开启专家会诊，小径将按需调度专家团");
+  };
+  const openGlobal = (type) => {
+    dismissSidebarOverlay();
+    if (view.type !== type) navigate({ type });
+  };
+  const archivedWorkspaces = state.workspaces.filter((item) => !item.showcase && item.archived);
+  const dismissArchiveNotice = () => {
+    clearTimeout(archiveNoticeTimer.current);
+    setArchiveNotice(false);
+  };
+  const manageWorkspaces = (payload) => {
+    if (!payload.ids.length) return;
+    if (["archive", "delete"].includes(payload.operation)) {
+      const ids = new Set(payload.ids);
+      for (const id of ids) {
+        const pending = pendingTurns.current.get(id);
+        pendingTurns.current.delete(id);
+        pending?.controller.abort();
+      }
+      setTurns((previous) => Object.fromEntries(Object.entries(previous).filter(([id]) => !ids.has(id))));
+    }
+    send("MANAGE_WORKSPACES", payload);
+    if (["archive", "delete"].includes(payload.operation) && payload.ids.includes(view.workspaceId)) {
+      navigate({ type: "home" }, { replace: true });
+    }
+    if (payload.operation === "archive") {
+      clearTimeout(archiveNoticeTimer.current);
+      setArchiveNotice(true);
+      archiveNoticeTimer.current = setTimeout(dismissArchiveNotice, 4000);
+    }
+  };
+  const openAccountDialog = (type) => {
+    setAccountMenuOpen(false);
+    setAccountDialog(type);
+  };
+  const closeAccountDialog = () => {
+    setAccountDialog(null);
+    requestAnimationFrame(() => {
+      const returnFocus = accountButtonRef.current ? accountButtonRef : sidebarToggleRef;
+      returnFocus.current?.focus({ preventScroll: true });
+    });
+  };
+  const confirmLogout = () => {
+    dismissArchiveNotice();
+    const pending = [...pendingTurns.current.values()];
+    pendingTurns.current.clear();
+    for (const { controller } of pending) controller.abort();
+    setTurns({});
+    setSummaryPreviews({});
+    setAccountDialog(null);
+    if (onAccountLogout) {
+      void onAccountLogout();
+      return;
+    }
+    sessionRoute.current.ended = true;
+    navigate({ type: "login" }, { replace: true });
+    try {
+      sessionStorage.setItem(localSessionKey, "true");
+    } catch {
+      /* 存储不可用时，会话状态仅在当前页面生效。 */
+    }
+  };
+  const browseAsGuest = () => {
+    sessionRoute.current.ended = false;
+    navigate({ type: "home" }, { replace: true });
+    try {
+      sessionStorage.removeItem(localSessionKey);
+    } catch {
+      /* 存储不可用时，仍可进入当前页面的本地工作区。 */
+    }
+  };
+  const writePaneWidths = (next) => {
+    paneWidthsRef.current = next;
+    setPaneWidths(next);
+    try {
+      localStorage.setItem(paneKey, JSON.stringify(next));
+    } catch {
+      /* 宽度记不住时，这次拖动仍然生效。 */
+    }
+  };
+  const beginPaneResize = (side, event) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const bounds = side === "left" ? leftPaneBounds : RIGHT_PANE;
+    const startX = event.clientX;
+    const startWidth = clampPane(paneWidthsRef.current[side], bounds);
+    const handle = event.currentTarget;
+    try {
+      handle.setPointerCapture?.(event.pointerId);
+    } catch {
+      /* 指针未被浏览器捕获时，仍监听这次拖动。 */
+    }
+    document.body.classList.add("is-resizing-pane");
+    const move = (e) => {
+      const delta = side === "left" ? e.clientX - startX : startX - e.clientX;
+      const width = clampPane(startWidth + delta, bounds);
+      const next = { ...paneWidthsRef.current, [side]: width };
+      paneWidthsRef.current = next;
+      setPaneWidths(next);
+    };
+    const end = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", end);
+      handle.removeEventListener("pointercancel", end);
+      document.body.classList.remove("is-resizing-pane");
+      try {
+        localStorage.setItem(paneKey, JSON.stringify(paneWidthsRef.current));
+      } catch {
+        /* 同上。 */
+      }
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", end);
+    handle.addEventListener("pointercancel", end);
+  };
+  const nudgePane = (side, event) => {
+    const dir = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (!dir) return;
+    event.preventDefault();
+    const bounds = side === "left" ? leftPaneBounds : RIGHT_PANE;
+    const signed = side === "left" ? dir : -dir;
+    const step = event.shiftKey ? 32 : 16;
+    writePaneWidths({
+      ...paneWidthsRef.current,
+      [side]: clampPane(clampPane(paneWidthsRef.current[side], bounds) + signed * step, bounds),
+    });
+  };
+
+  if (view.type === "login") {
+    return <LoginPreview preview onBack={browseAsGuest} onBrowseAsGuest={browseAsGuest} />;
+  }
+
+  return (
+    <div
+      className={`app ${view.type === "workspace" && w.formed ? "decision-view" : ""} ${!right ? "right-collapsed" : ""} ${sidebarOverlayOpen ? "sidebar-overlay-open" : ""}`}
+    >
+      <div
+        className="body"
+        style={sidebarExpanded && !compactSidebar ? { "--sidebar-width": `${leftPaneWidth}px` } : undefined}
+      >
+        <Sidebar
+          view={view}
+          w={w}
+          sidebarExpanded={sidebarExpanded}
+          showcasesHeadingId={showcasesHeadingId}
+          recentHeadingId={recentHeadingId}
+          sidebarOverlayOpen={sidebarOverlayOpen}
+          closeSidebar={closeSidebar}
+          compactSidebar={compactSidebar}
+          leftPaneWidth={leftPaneWidth}
+          leftPaneBounds={leftPaneBounds}
+          beginPaneResize={beginPaneResize}
+          nudgePane={nudgePane}
+          openGlobal={openGlobal}
+          sidebarToggleRef={sidebarToggleRef}
+          openSidebar={openSidebar}
+          openSidebarSection={openSidebarSection}
+          state={state}
+          openWorkspace={openWorkspace}
+          turns={turns}
+          manageWorkspaces={manageWorkspaces}
+          accountButtonRef={accountButtonRef}
+          accountMenuOpen={accountMenuOpen}
+          setAccountMenuOpen={setAccountMenuOpen}
+          account={account}
+          guest={guest}
+        />
+
+        <main
+          inert={sidebarOverlayOpen}
+          aria-label={view.type === "home" ? "主页" : undefined}
+          className={`main ${view.type === "new-conversation" || (view.type === "workspace" && !w.formed) ? "main-cabin" : ""}`}
+        >
+          <div className="pane-edges">
+            {!right && view.type === "workspace" && w.formed && (
+              <Button
+                isIconOnly
+                variant="ghost"
+                size="sm"
+                className="reopen-right"
+                aria-label="展开右侧栏"
+                onPress={() => setRight(true)}
+              >
+                <PanelRight size={17} />
+              </Button>
+            )}
+          </div>
+          {view.type === "home" ? (
+            <HomePage
+              memoryProfile={state.memoryProfile}
+              workspaces={state.workspaces}
+              showcases={state.workspaces.filter((item) => item.showcase)}
+              onStartDecision={openDecisionDraft}
+              onSubmitDecision={(message) => startConversation(createConversationDraft(), message)}
+              onOpenMemory={() => openGlobal("memory")}
+              onOpenWorkspace={openWorkspace}
+            />
+          ) : view.type === "new-conversation" ? (
+            <Icebreaker key={view.draft.id} workspace={view.draft} initialMessage={view.initialMessage} send={send} />
+          ) : view.type === "experts" ? (
+            <ExpertsPage
+              onStartDecision={openDecisionDraft}
+              accountTeam={account ? accountExpertTeam : undefined}
+              onAccountTeamChange={setAccountExpertTeam}
+            />
+          ) : view.type === "memory" ? (
+            <MemoryEvolution
+              profile={state.memoryProfile || emptyMemoryProfile}
+              navigation={view}
+              onUpdate={(payload) => dispatch({ type: "UPDATE_MEMORY_PROFILE", payload })}
+            />
+          ) : view.type === "workspace" && !w.formed ? (
+            <Icebreaker
+              key={w.id}
+              workspace={w}
+              send={send}
+              busy={busy}
+              pendingText={pendingText}
+              readOnly={w.showcase === "conversation" || !!w.archived}
+              onOpenExample={
+                w.showcase === "conversation"
+                  ? (foundation) => {
+                      navigate({
+                        type: "workspace",
+                        workspaceId: w.id,
+                        preview: true,
+                        demoWorkspace: { ...formFoundation(w, foundation), showcase: "decision" },
+                      });
+                    }
+                  : undefined
+              }
+            />
+          ) : (
+            <div className="workspace-main">
+              {view.demoWorkspace && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onPress={() => navigate({ type: "workspace", workspaceId: w.id })}
+                >
+                  返回示例对话
+                </Button>
+              )}
+              {view.type === "workspace" && (
+                <DecisionSheet
+                  key={`${w.id}:${validSelectedNodeId || "draft"}`}
+                  workspace={shownWorkspace}
+                  historyWorkspace={historyWorkspace}
+                  selectedNodeId={validSelectedNodeId}
+                  onViewNode={viewDecision}
+                  onBeginDraft={beginDecisionDraft}
+                  onToggleConsultation={requestToggleConsultation}
+                  readOnly={readOnlyDecision || !!w.archived}
+                  busy={busy}
+                  cardTurn={cardTurn}
+                  summaryTurn={
+                    activeTurn?.type === "REQUEST_WRAP_UP" &&
+                    activeTurn.revision === String(w.revision || 0) &&
+                    !validSelectedNodeId
+                      ? activeTurn
+                      : null
+                  }
+                  summaryPreview={
+                    !validSelectedNodeId && summaryPreviews[w.id]?.revision === String(w.revision || 0)
+                      ? summaryPreviews[w.id].summary
+                      : null
+                  }
+                  onCloseSummary={() => closeSummary(w.id)}
+                  selection={selection}
+                  onSelect={(s) => {
+                    setSelection(s);
+                    if (s) setRight(true);
+                  }}
+                  send={send}
+                />
+              )}
+            </div>
+          )}
+        </main>
+        {view.type === "workspace" && w.formed && (
+          <aside
+            className="agent"
+            inert={sidebarOverlayOpen}
+            aria-hidden={sidebarOverlayOpen || undefined}
+            style={{ width: paneWidths.right }}
+          >
+            <div
+              className="pane-resize"
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="调整右侧栏宽度"
+              aria-valuemin={RIGHT_PANE.min}
+              aria-valuemax={RIGHT_PANE.max}
+              aria-valuenow={paneWidths.right}
+              tabIndex={0}
+              onPointerDown={(event) => beginPaneResize("right", event)}
+              onKeyDown={(event) => nudgePane("right", event)}
+            />
+            <Companion
+              key={`${w.id}:${validSelectedNodeId || "draft"}`}
+              workspace={isLiveWorkspace(w) && !validSelectedNodeId ? w : shownWorkspace}
+              readOnly={
+                !!w.archived ||
+                (isLiveWorkspace(w)
+                  ? !!validSelectedNodeId || Boolean(w.closure && w.closure.status !== "draft")
+                  : readOnlyDecision)
+              }
+              busy={busy}
+              showPending={busy && ["SEND_CHAT", "REQUEST_RESEARCH"].includes(activeTurn.type) && !validSelectedNodeId}
+              turn={activeTurn}
+              selection={selection}
+              onClearSelection={() => setSelection(null)}
+              onToggleConsultation={requestToggleConsultation}
+              onCloseRight={() => setRight(false)}
+              send={send}
+            />
+          </aside>
+        )}
+        {accountMenuOpen && (
+          <section
+            className={`account-popover${sidebarExpanded ? "" : " from-sidebar-rail"}`}
+            id="account-popover"
+            ref={accountPopoverRef}
+            tabIndex={-1}
+            aria-label={`${account?.username || (guest ? "游客" : "周予安")}的账户`}
+          >
+            <div className="account-popover-profile">
+              <AccountAvatar />
+              <div>
+                <strong>{account?.username || (guest ? "游客" : "周予安")}</strong>
+              </div>
+            </div>
+            <div className="account-popover-actions">
+              <button type="button" aria-haspopup="dialog" onClick={() => openAccountDialog("archive")}>
+                <Archive size={16} aria-hidden="true" />
+                <span>归档决策</span>
+              </button>
+              <button type="button" aria-haspopup="dialog" onClick={() => openAccountDialog("feedback")}>
+                <MessageSquare size={16} aria-hidden="true" />
+                <span>意见反馈</span>
+              </button>
+              <button
+                type="button"
+                className="account-popover-last"
+                aria-haspopup="dialog"
+                onClick={() => openAccountDialog("logout")}
+              >
+                <LogOut size={16} aria-hidden="true" />
+                <span>{guest ? "返回登录入口" : "退出登录"}</span>
+              </button>
+            </div>
+          </section>
+        )}
+      </div>
+      {accountDialog === "archive" && (
+        <ArchivedDecisions
+          tasks={archivedWorkspaces}
+          onOpen={(id) => {
+            closeAccountDialog();
+            openWorkspace(id);
+          }}
+          onDelete={(id) => manageWorkspaces({ operation: "delete", ids: [id] })}
+          onRestore={(id) => send("RESTORE_WORKSPACE", id)}
+          onClose={closeAccountDialog}
+        />
+      )}
+      {accountDialog === "logout" && (
+        <LogoutDialog guest={guest} onClose={closeAccountDialog} onConfirm={confirmLogout} />
+      )}
+      {consultationConfirmOpen && (
+        <ConsultationConfirmDialog
+          onClose={() => setConsultationConfirmOpen(false)}
+          onConfirm={confirmEnableConsultation}
+        />
+      )}
+      {accountDialog === "feedback" && (
+        <FeedbackDialog
+          onClose={closeAccountDialog}
+          onSaved={() => {
+            closeAccountDialog();
+            toast.success("反馈已保存在当前浏览器");
+          }}
+        />
+      )}
+      <div className="archive-complete" role="status">
+        {archiveNotice && (
+          <span className="archive-notice">
+            <CircleCheck size={17} aria-hidden="true" />
+            <span>
+              决策已归档{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  dismissArchiveNotice();
+                  openAccountDialog("archive");
+                }}
+              >
+                查看归档
+              </button>
+            </span>
+          </span>
+        )}
+      </div>
+      <Toast.Provider />
+    </div>
+  );
+}
+
+export default App;

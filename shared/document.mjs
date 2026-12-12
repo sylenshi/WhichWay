@@ -3,6 +3,8 @@ export const documentFileLimit = 10 * 1024 * 1024;
 export const documentTextLimit = 60_000;
 export const documentContextLimit = 16_000;
 export const documentNameLimit = 180;
+export const documentUnsupportedTypeMessage = "请选择 PDF、DOCX 或 UTF-8 文本文件。";
+export const documentTooLargeMessage = "文档最多 10 MB。";
 
 export const documentTypes = {
   pdf: "application/pdf",

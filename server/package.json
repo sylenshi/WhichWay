@@ -7,7 +7,8 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "once": "node src/once.js",
-    "test": "node --test"
+    "test": "node --test",
+    "lint": "cd .. && server/node_modules/.bin/eslint --config eslint.config.js server/src shared"
   },
   "dependencies": {
     "@mastra/core": "^1.86.0",
@@ -15,5 +16,13 @@
     "saxes": "6.0.0",
     "yauzl": "3.4.0",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "eslint": "^9.39.1",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-react": "^7.37.5",
+    "globals": "^16.5.0",
+    "prettier": "^3.7.4"
   }
 }

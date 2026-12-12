@@ -1,0 +1,124 @@
+/* Arena PK Stage (strictly 1-3 seats, never overflows horizontally) */
+.arena-stage {
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--paper);
+  overflow: visible;
+}
+.arena-grid {
+  display: grid;
+  grid-template-columns: 164px repeat(var(--arena-cols), minmax(0, 1fr));
+  width: 100%;
+}
+.arena-corner {
+  padding: 14px 14px;
+  background: var(--surface-secondary);
+  border-bottom: 1px solid var(--line-strong);
+  border-right: 1px solid var(--line);
+  border-top-left-radius: 7px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.arena-corner span {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.arena-corner small {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+.arena-contender-head {
+  padding: 13px 15px;
+  background: var(--surface-secondary);
+  border-bottom: 1px solid var(--line-strong);
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.arena-contender-head:last-of-type {
+  border-right: 0;
+}
+.arena-contender-head.is-champion {
+  background: var(--paper);
+  box-shadow: inset 0 3px 0 var(--ink);
+}
+.arena-contender-head.is-muted {
+  opacity: 0.78;
+}
+.contender-head-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+.contender-badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+  color: var(--secondary);
+  white-space: nowrap;
+}
+.contender-badge.champion {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+.contender-badge.danger {
+  color: color-mix(in oklch, var(--danger) 75%, var(--foreground));
+  background: color-mix(in oklch, var(--danger) 10%, var(--surface));
+  border-color: color-mix(in oklch, var(--danger) 35%, transparent);
+}
+.contender-head-ops {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.contender-op-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+.contender-op-link:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.contender-op-close {
+  border: 0;
+  background: transparent;
+  padding: 2px;
+  border-radius: 4px;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+}
+.contender-op-close:hover {
+  background: var(--surface-tertiary);
+  color: var(--ink);
+}
+.contender-name {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.contender-role {
+  font-size: 11px;
+  color: var(--secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

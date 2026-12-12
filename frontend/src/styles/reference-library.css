@@ -1,0 +1,19 @@
+/* 「参考源」页签：平铺全部公开资料，标出它支撑了哪些格点。 */
+.research-source-note {
+  color: var(--muted);
+}
+.source-library {
+  gap: 12px;
+  margin: 12px 0 0;
+}
+.source-library > li {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.source-library > li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.source-library > li > .research-source-link {
+  font-size: 13px;
+}

@@ -1,0 +1,221 @@
+/* 1. Cold-start Agent Chat Cabin */
+.main-cabin {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.main-cabin .pane-edges {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  height: auto;
+}
+.chat-cabin {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--paper);
+}
+.cabin-head {
+  flex: none;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+  padding: 14px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.cabin-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.cabin-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-secondary);
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--ink);
+}
+.cabin-title strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.3;
+}
+.cabin-title small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.cabin-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--secondary);
+  background: var(--surface-secondary);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 11px;
+  flex: none;
+}
+.cabin-stream {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+.cabin-stream-inner {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 26px 28px 34px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.cabin-msg {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cabin-msg.you {
+  align-items: flex-end;
+}
+.cabin-msg.you .cabin-bubble {
+  max-width: 74%;
+  padding: 11px 16px;
+  border-radius: 14px 14px 4px 14px;
+  background: var(--surface-tertiary);
+  color: var(--ink);
+}
+.cabin-msg.ai {
+  align-items: flex-start;
+}
+.cabin-agent-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.cabin-agent-row img {
+  border-radius: 6px;
+}
+.cabin-bubble p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.82;
+  color: var(--ink);
+}
+.cabin-msg.ai .cabin-bubble {
+  max-width: 660px;
+}
+.agent-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 2px 0 2px 11px;
+  border-left: 1.5px solid var(--line-strong);
+}
+.agent-steps.compact {
+  margin-bottom: 6px;
+}
+.agent-step {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.agent-step svg {
+  color: var(--muted);
+  transform: translateY(1px);
+}
+.draft-artifact {
+  width: 100%;
+  max-width: 620px;
+  margin-top: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface-secondary);
+  padding: 15px 17px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.draft-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.draft-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.draft-type {
+  font-size: 11px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+.draft-q {
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--ink);
+}
+.draft-pivots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.draft-pivot {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 9px 10px;
+}
+.draft-pivot span {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.draft-pivot p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--foreground);
+}
+.cabin-dock {
+  flex: none;
+  background: var(--paper);
+  padding: 12px 28px 18px;
+}
+.cabin-dock-inner {
+  max-width: 760px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}

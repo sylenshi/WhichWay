@@ -1,0 +1,133 @@
+/* 收起过的开场草案不再整卡弹出，只在输入框上方留这一条提示。 */
+.cabin-draft-hint {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  text-align: left;
+}
+.cabin-draft-hint:hover,
+.cabin-draft-hint:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.cabin-composer {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 2px;
+  border: 1px solid var(--line-strong);
+  border-radius: 24px;
+  background: var(--paper);
+  padding: 5px 6px 5px 6px;
+  box-shadow: 0 1px 2px #0f172a0a;
+}
+.cabin-composer.is-grown {
+  row-gap: 8px;
+  border-radius: 18px;
+  padding: 12px 8px 8px;
+}
+.cabin-composer textarea {
+  grid-column: 2;
+  grid-row: 1;
+  width: 100%;
+  height: 22px;
+  min-height: 22px;
+  max-height: 168px;
+  margin: 0;
+  padding: 0 6px;
+  border: 0;
+  outline: 0;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  line-height: 22px;
+  white-space: nowrap;
+}
+.cabin-composer.is-grown textarea {
+  grid-column: 1 / -1;
+  white-space: pre-wrap;
+  overflow: auto;
+}
+.cabin-composer textarea::placeholder {
+  color: var(--muted);
+}
+.cabin-composer textarea:disabled {
+  opacity: 0.6;
+}
+.cabin-composer.is-locked textarea:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.cabin-composer.is-locked textarea::placeholder {
+  opacity: 1;
+}
+.cabin-composer.is-locked button:disabled {
+  opacity: 0.45;
+}
+.project-chat-compose .cabin-composer.is-grown textarea {
+  white-space: pre-wrap;
+  height: auto;
+  min-height: 44px;
+  max-height: 120px;
+}
+.project-chat-compose .cabin-composer.is-locked.is-grown textarea {
+  min-height: 22px;
+}
+.cabin-composer:focus-within {
+  border-color: color-mix(in oklch, var(--ink) 24%, var(--line-strong));
+}
+.cabin-plus,
+.cabin-composer.is-grown .cabin-plus {
+  grid-column: 1;
+  grid-row: 1;
+}
+.cabin-composer.is-grown .cabin-plus {
+  grid-row: 2;
+}
+.cabin-plus,
+.cabin-send {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: none;
+  padding: 0;
+}
+.cabin-plus {
+  background: var(--surface-tertiary);
+  color: var(--secondary);
+}
+.cabin-plus:hover {
+  color: var(--ink);
+}
+.cabin-send {
+  grid-column: 3;
+  grid-row: 1;
+  background: var(--focus-blue);
+  color: #fff;
+}
+.cabin-composer.is-grown .cabin-send {
+  grid-row: 2;
+}
+.cabin-composer .cabin-send:disabled {
+  background: var(--accent-soft);
+  opacity: 1;
+}
+.cabin-send:not(:disabled):hover {
+  background: var(--focus-blue-ink);
+}

@@ -1,0 +1,14 @@
+/* 窄屏时 Copilot 改为盖在主区上的抽屉，可用头部按钮收起。 */
+@media (max-width: 800px) {
+  .agent {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    z-index: 11;
+    box-shadow: -6px 0 25px #0002;
+    max-width: 88vw;
+  }
+  .right-collapsed .workspace-main {
+    padding-right: 32px;
+  }
+}

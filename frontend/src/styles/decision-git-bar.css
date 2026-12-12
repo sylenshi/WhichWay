@@ -1,0 +1,263 @@
+/* 3. Horizontal Top Decision Git Bar */
+.hgit-bar {
+  margin: 12px 0 22px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-secondary);
+  overflow: hidden;
+}
+.hgit-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+.hgit-title-group {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--ink);
+}
+.hgit-title-group strong {
+  font-weight: 700;
+  font-size: 12px;
+}
+.hgit-title-group span {
+  font-size: 11px;
+  color: var(--muted);
+}
+.hgit-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hgit-decided-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--surface-secondary);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  padding: 2px 9px;
+}
+.hgit-scroll {
+  display: flex;
+  align-items: stretch;
+  overflow-x: auto;
+  padding: 10px 8px 12px;
+  background: var(--paper);
+  scrollbar-width: thin;
+}
+.hgit-step {
+  flex: 1 0 118px;
+  min-width: 110px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 0;
+  background: transparent;
+  padding: 4px 0 6px;
+  text-align: center;
+  position: relative;
+  border-radius: 6px;
+}
+.hgit-step:hover {
+  background: color-mix(in oklch, var(--surface-secondary) 70%, transparent);
+}
+.hgit-step.is-selected {
+  background: var(--surface-secondary);
+}
+.hgit-date {
+  font-size: 10px;
+  color: var(--muted);
+  line-height: 1.3;
+  margin-bottom: 2px;
+}
+.hgit-track {
+  position: relative;
+  width: 100%;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.hgit-track svg {
+  display: block;
+  position: relative;
+  z-index: 2;
+  flex: none;
+}
+.hrail-trunk-left,
+.hrail-trunk-right,
+.hrail-side-left,
+.hrail-side-right {
+  position: absolute;
+  height: 1.5px;
+  background: var(--line-strong);
+  z-index: 1;
+}
+.hrail-trunk-left {
+  top: 13.25px;
+  left: 0;
+  right: 50%;
+}
+.hrail-trunk-right {
+  top: 13.25px;
+  left: 50%;
+  right: 0;
+}
+.hrail-side-left {
+  top: 31.25px;
+  left: 0;
+  right: 50%;
+}
+.hrail-side-right {
+  top: 31.25px;
+  left: 50%;
+  right: 0;
+}
+.rail-trunk {
+  stroke: var(--line-strong);
+  stroke-width: 1.5;
+}
+.rail-side {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1.5;
+}
+.rail-revert {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+.node-select-halo {
+  fill: color-mix(in oklch, var(--ink) 10%, transparent);
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+.node-commit {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.node-side {
+  fill: var(--ink);
+}
+.node-pending {
+  fill: var(--paper);
+  stroke: var(--line-strong);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 2;
+}
+.node-head-ring {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.node-head-dot {
+  fill: var(--ink);
+}
+.node-dead-bg {
+  fill: var(--paper);
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+.node-dead-x {
+  stroke: var(--muted);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.hgit-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--foreground);
+  line-height: 1.35;
+  padding: 0 6px;
+  max-width: 132px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hgit-step.is-head .hgit-label,
+.hgit-step.is-selected .hgit-label {
+  color: var(--ink);
+  font-weight: 700;
+}
+.hgit-step.is-muted .hgit-label {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--line-strong);
+}
+.hgit-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--surface-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.hgit-summary-main {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-width: 0;
+}
+.hgit-summary-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--ink);
+  display: inline-block;
+  flex: none;
+  transform: translateY(-1px);
+}
+.hgit-summary-dot.reverted,
+.hgit-summary-dot.closed {
+  background: var(--muted);
+}
+.hgit-summary-dot.pending {
+  background: transparent;
+  border: 1.5px dashed var(--muted);
+}
+.hgit-summary-date {
+  font-size: 11px;
+  color: var(--muted);
+}
+.hgit-summary-main strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.hgit-summary-detail {
+  color: var(--secondary);
+}
+.hgit-back-head {
+  flex: none;
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-size: 11px;
+  color: var(--secondary);
+}
+.hgit-back-head:hover {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+.hgit-decide-box {
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}

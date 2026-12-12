@@ -1,0 +1,125 @@
+/* 2. Calm Monochrome Comparison Matrix */
+.sheet-sec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.sheet-sec-head h2 {
+  margin: 0;
+}
+.sheet-sec-head .redline-line {
+  margin: 0;
+}
+.calm-matrix {
+  border-color: var(--line);
+}
+.calm-matrix .matrix-head {
+  min-height: 92px;
+  background: var(--surface-secondary);
+  padding: 12px 15px;
+}
+.calm-matrix .head-muted {
+  opacity: 0.72;
+}
+.calm-matrix .candidate-head {
+  gap: 4px;
+}
+.calm-matrix .candidate-top {
+  margin-bottom: 2px;
+}
+.candidate-pill {
+  font-size: 10px;
+  color: var(--secondary);
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  padding: 1px 8px;
+  line-height: 1.5;
+}
+.candidate-pill.active {
+  color: var(--ink);
+  border-color: var(--ink);
+  font-weight: 600;
+}
+.calm-matrix .criterion {
+  min-height: 96px;
+  padding: 13px 15px;
+  gap: 5px;
+}
+.criterion-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.floor-tag {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--secondary);
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  padding: 0 5px;
+  line-height: 1.6;
+  background: var(--paper);
+}
+.calm-matrix .matrix-cell {
+  min-height: 96px;
+  padding: 13px 15px;
+  gap: 10px;
+  font-size: 13px;
+}
+.calm-matrix .matrix-cell.is-pending {
+  background: color-mix(in oklch, var(--surface-secondary) 55%, var(--surface));
+}
+.calm-matrix .matrix-cell.is-pending .cell-text {
+  color: var(--secondary);
+}
+.calm-matrix .matrix-cell.is-redline {
+  background: color-mix(in oklch, var(--danger) 4%, var(--surface));
+  box-shadow: inset 3px 0 0 color-mix(in oklch, var(--danger) 65%, transparent);
+}
+.calm-matrix .matrix-cell.is-retired {
+  opacity: 0.65;
+}
+.calm-matrix .matrix-cell.selected {
+  box-shadow: inset 0 0 0 2px var(--ink);
+  background: var(--surface-secondary);
+}
+.status-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  line-height: 1.4;
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+.status-tag.ok {
+  color: var(--secondary);
+  background: transparent;
+  padding-left: 0;
+}
+.status-tag.partial {
+  color: var(--foreground);
+  background: var(--surface-secondary);
+  border: 1px solid var(--line-strong);
+}
+.status-tag.no {
+  color: var(--muted);
+  background: var(--surface-secondary);
+  border: 1px solid var(--line);
+}
+.status-tag.redline {
+  color: color-mix(in oklch, var(--danger) 75%, var(--foreground));
+  background: color-mix(in oklch, var(--danger) 8%, var(--surface));
+  border: 1px solid color-mix(in oklch, var(--danger) 35%, transparent);
+  font-weight: 600;
+}
+.status-tag.pending {
+  color: var(--muted);
+  background: transparent;
+  border: 1px dashed var(--line-strong);
+}

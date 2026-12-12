@@ -1,0 +1,43 @@
+/* Tier Banners (Breaking Flat Visual Equality) */
+.arena-tier-banner {
+  grid-column: 1 / -1;
+  padding: 6px 14px;
+  font-size: 11px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in oklch, var(--surface-secondary) 75%, var(--paper));
+  color: var(--secondary);
+  display: flex;
+  align-items: center;
+}
+.arena-tier-banner.redline {
+  background: color-mix(in oklch, var(--surface-secondary) 95%, var(--ink) 3%);
+  color: var(--ink);
+  box-shadow: inset 3px 0 0 var(--ink);
+}
+.arena-tier-banner.secondary {
+  padding: 0;
+  background: color-mix(in oklch, var(--surface-secondary) 55%, var(--paper));
+}
+.secondary-toggle-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 0;
+  background: transparent;
+  font-size: 11px;
+  color: var(--secondary);
+  text-align: left;
+}
+.secondary-toggle-btn:hover {
+  color: var(--ink);
+  background: var(--surface-secondary);
+}
+.secondary-toggle-btn em {
+  margin-left: auto;
+  font-style: normal;
+  font-weight: 600;
+  color: var(--ink);
+}

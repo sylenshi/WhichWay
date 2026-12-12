@@ -1,0 +1,113 @@
+import { readBody } from "../http/body.js";
+import { logEvent } from "../model/log.js";
+import { requestSchema } from "../model/schema.js";
+import { ORCHESTRATE_TIMEOUT_MS, orchestrate } from "../orchestration/index.js";
+
+const failureCopy = {
+  timeout: "模型服务响应超时，请重试。",
+  validation: "模型返回的格式无法使用，请重试。",
+  upstream: "模型服务暂时不可用，请稍后重试。",
+};
+
+const progressType = "application/x-ndjson";
+const headers = {
+  "Content-Type": "application/json; charset=utf-8",
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+};
+
+function send(res, status, body) {
+  res.writeHead(status, headers);
+  res.end(JSON.stringify(body));
+}
+
+export async function respondToOrchestrate(req, res, path) {
+  if (req.method === "OPTIONS") {
+    res.writeHead(204, headers);
+    res.end();
+    return;
+  }
+  if (req.method === "GET" && path === "/orchestrate/health") {
+    send(res, 200, { status: "ok", protocol: 2 });
+    return;
+  }
+  if (req.method !== "POST" || path !== "/orchestrate") {
+    send(res, 404, { error: "not found" });
+    return;
+  }
+  let payload;
+  try {
+    payload = JSON.parse((await readBody(req, 1_000_000)).toString("utf8") || "{}");
+  } catch {
+    send(res, 400, { error: "请求内容无法读取。", reason: "invalid-request" });
+    return;
+  }
+  const parsed = requestSchema.safeParse(payload);
+  if (!parsed.success) {
+    logEvent({ event: "invalid-request", issues: parsed.error.issues.map(({ code, path }) => ({ code, path })) });
+    send(res, 400, { error: "请求格式不受编排服务支持。", reason: "invalid-request" });
+    return;
+  }
+  const id = crypto.randomUUID().slice(0, 8);
+  const started = Date.now();
+  const meta = {
+    id,
+    trigger: parsed.data.trigger.type,
+    formed: Boolean(parsed.data.workspace.formed),
+    revision: parsed.data.revision,
+  };
+  logEvent({ ...meta, event: "start" });
+  const streamed = (req.headers.accept || "").split(",").some((type) => type.split(";")[0].trim() === progressType);
+  const controller = new AbortController();
+  res.once("close", () => {
+    if (!res.writableEnded) controller.abort();
+  });
+  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(ORCHESTRATE_TIMEOUT_MS)]);
+  const writeEvent = (event) => {
+    if (!res.destroyed) res.write(`${JSON.stringify(event)}\n`);
+  };
+  const onProgress = streamed
+    ? (stage, detail) =>
+        writeEvent({
+          type: "progress",
+          stage,
+          ...(detail?.text && { detail: { label: detail.label, text: String(detail.text).slice(0, 180) } }),
+        })
+    : undefined;
+  const finish = (status, body) => {
+    if (res.destroyed) return;
+    if (!streamed) {
+      send(res, status, body);
+      return;
+    }
+    const event = status === 200 ? { type: "result", result: body } : { type: "error", ...body };
+    res.end(`${JSON.stringify(event)}\n`);
+  };
+  if (streamed) {
+    res.writeHead(200, { ...headers, "Content-Type": `${progressType}; charset=utf-8`, "Cache-Control": "no-store" });
+  }
+  try {
+    const result = await orchestrate(parsed.data, signal, meta, { onProgress, includeLegacyBoard: !streamed });
+    if (result.revision !== parsed.data.revision) {
+      logEvent({ ...meta, event: "finish", outcome: "revision", durationMs: Date.now() - started });
+      finish(502, { error: "这次回复与当前进度不匹配，请重试。", reason: "revision" });
+      return;
+    }
+    logEvent({ ...meta, event: "finish", outcome: "ok", durationMs: Date.now() - started });
+    finish(200, result);
+  } catch (error) {
+    const reason = error?.reason || (signal.aborted ? "timeout" : "upstream");
+    logEvent({
+      ...meta,
+      event: "finish",
+      outcome: reason,
+      durationMs: Date.now() - started,
+      detail: String(error?.detail || error?.message || reason).slice(0, 2000),
+    });
+    finish(502, {
+      error: failureCopy[reason] || failureCopy.upstream,
+      reason,
+    });
+  }
+}

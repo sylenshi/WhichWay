@@ -1,6 +1,6 @@
-import { createRoot } from 'react-dom/client';
-import './styles.css';
+import { createRoot } from "react-dom/client";
+import "./styles/index.css";
 
-const root = createRoot(document.getElementById('root'));
-const { LocalAccountDevelopment } = await import('./LocalAccountDevelopment.jsx');
+const root = createRoot(document.getElementById("root"));
+const { LocalAccountDevelopment } = await import("./pages/LocalAccountDevelopment.jsx");
 root.render(<LocalAccountDevelopment />);

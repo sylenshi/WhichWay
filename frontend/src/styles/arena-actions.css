@@ -1,0 +1,24 @@
+/* Arena Bottom Integrated Actions Row */
+.arena-action-label {
+  border-bottom: 0;
+  border-bottom-left-radius: 7px;
+}
+.arena-action-col {
+  padding: 12px 14px;
+  border-right: 1px solid var(--line);
+  background: color-mix(in oklch, var(--surface-secondary) 35%, var(--paper));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.arena-action-col:last-child {
+  border-right: 0;
+  border-bottom-right-radius: 7px;
+}
+.arena-action-col.in-champion {
+  background: color-mix(in oklch, var(--surface-secondary) 18%, var(--paper));
+}
+.cell-todo-item.compact {
+  padding: 8px 10px;
+}

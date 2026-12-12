@@ -1,0 +1,149 @@
+/* Criteria Left Column & Ultra-Clean Signal Cells */
+.arena-crit {
+  padding: 12px 14px;
+  background: var(--surface-secondary);
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+.arena-crit.tier-redline {
+  box-shadow: inset 3px 0 0 var(--ink);
+  background: color-mix(in oklch, var(--surface-secondary) 80%, var(--paper));
+}
+.arena-crit.tier-secondary {
+  padding: 8px 14px;
+}
+.arena-crit-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.arena-crit-head strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.arena-crit.tier-secondary .arena-crit-head strong {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--secondary);
+}
+.arena-crit p {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.tier-pill {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 0 5px;
+  border-radius: 4px;
+  line-height: 1.5;
+}
+.tier-pill.redline {
+  background: var(--ink);
+  color: var(--paper);
+}
+.tier-pill.diff {
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
+}
+
+.arena-cell-wrap {
+  position: relative;
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  background: var(--paper);
+  min-width: 0;
+}
+.arena-cell-wrap.in-champion {
+  background: color-mix(in oklch, var(--surface-secondary) 22%, var(--paper));
+}
+.arena-cell {
+  width: 100%;
+  height: 100%;
+  min-height: 58px;
+  padding: 11px 14px;
+  border: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  min-width: 0;
+}
+.arena-cell-wrap.tier-redline .arena-cell {
+  min-height: 66px;
+}
+.arena-cell-wrap.tier-secondary .arena-cell {
+  min-height: 44px;
+  padding: 8px 14px;
+}
+.arena-cell:hover {
+  background: var(--surface-secondary);
+}
+.arena-cell.is-pending {
+  background: color-mix(in oklch, var(--surface-secondary) 48%, var(--paper));
+}
+.arena-cell.is-redline {
+  background: color-mix(in oklch, var(--danger) 5%, var(--paper));
+  box-shadow: inset 3px 0 0 color-mix(in oklch, var(--danger) 70%, transparent);
+}
+.arena-cell.selected {
+  box-shadow: inset 0 0 0 2px var(--ink);
+  background: var(--surface-secondary);
+}
+.arena-cell-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.arena-cell-summary {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.arena-cell-wrap.tier-secondary .arena-cell-summary {
+  font-size: 12px;
+  color: var(--secondary);
+}
+.arena-cell.is-pending .arena-cell-summary {
+  color: var(--secondary);
+}
+.arena-cell-indicators {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+}
+.micro-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  line-height: 1.4;
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+.micro-flag.todo {
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 600;
+}
+.micro-flag.src {
+  color: var(--muted);
+}

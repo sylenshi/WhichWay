@@ -1,0 +1,145 @@
+/* 6. Candidate Pool + 2~3 Seat Arena PK Workbench */
+.arena-workbench {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.candidate-dock {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-secondary);
+  padding: 11px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dock-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.dock-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.dock-title strong {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.dock-title span {
+  font-size: 11px;
+  color: var(--muted);
+}
+.dock-add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+  border-radius: 5px;
+  padding: 3px 9px;
+  font-size: 11px;
+  color: var(--foreground);
+}
+.dock-add-btn:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.dock-add-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 2px;
+}
+.dock-add-form input {
+  flex: 1 1 160px;
+  min-width: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  padding: 5px 9px;
+  font-size: 12px;
+  background: var(--paper);
+}
+.dock-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dock-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  font-size: 12px;
+  color: var(--secondary);
+  max-width: 100%;
+}
+.dock-pill:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+.dock-pill.on-stage {
+  border-color: var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+.dock-pill.is-primary.on-stage {
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.dock-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  border: 1.5px solid var(--muted);
+  background: transparent;
+  flex: none;
+}
+.dock-dot.active {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.dock-dot.primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  box-shadow: 0 0 0 2px color-mix(in oklch, var(--ink) 18%, transparent);
+}
+.dock-dot.danger {
+  background: var(--danger);
+  border-color: var(--danger);
+}
+.dock-pill-name {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.dock-pill-tag {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--surface-secondary);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.dock-pill.on-stage .dock-pill-tag {
+  background: var(--ink);
+  color: var(--paper);
+}
+.dock-pill.is-redlined:not(.on-stage) .dock-pill-tag {
+  color: color-mix(in oklch, var(--danger) 75%, var(--foreground));
+  background: color-mix(in oklch, var(--danger) 10%, var(--surface));
+}
+.dock-todo-count {
+  font-style: normal;
+  font-size: 10px;
+  color: var(--muted);
+  font-weight: 600;
+}

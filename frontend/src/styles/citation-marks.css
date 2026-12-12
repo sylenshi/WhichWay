@@ -1,0 +1,139 @@
+/* 气泡里的引用角标。摘要在标号旁边的小窗里，不嵌进对话。 */
+.inline-citations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.inline-citation {
+  display: inline-flex;
+  align-items: center;
+}
+.inline-citation-mark {
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 11px;
+  line-height: 18px;
+}
+.inline-citation-mark:hover,
+.inline-citation-mark[aria-expanded="true"] {
+  border-color: var(--accent);
+}
+.citation-popover {
+  position: fixed;
+  z-index: 120;
+  display: grid;
+  gap: 4px;
+  width: min(280px, calc(100vw - 24px));
+  max-height: 240px;
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 12px 32px color-mix(in oklch, var(--foreground) 16%, transparent);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.citation-popover small,
+.citation-popover p {
+  margin: 0;
+  color: var(--muted);
+  font-size: inherit;
+}
+.inline-note,
+.decide-box {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+}
+.inline-note input,
+.decide-box input,
+.decide-box select,
+.decide-box textarea {
+  width: 100%;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--paper);
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 13px;
+}
+.decide-box {
+  flex-direction: column;
+  align-items: stretch;
+  max-width: 460px;
+  margin: 12px 0;
+}
+.decide-box label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--secondary);
+  font-size: 12px;
+}
+.decide-box textarea {
+  min-height: 72px;
+  resize: vertical;
+}
+.simple-decision {
+  padding: 16px;
+}
+.simple-decision h2 {
+  margin: 6px 0 8px;
+  font-size: 18px;
+}
+.simple-decision p {
+  margin: 0 0 6px;
+  color: var(--secondary);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.source-line {
+  margin: 8px 0 0;
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.memory-layout {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.memory-read {
+  padding: 8px 8px 0 4px;
+}
+.memory-read h2 {
+  margin: 0 0 12px;
+  font-size: 22px;
+}
+.memory-read p {
+  margin: 0;
+  color: var(--foreground);
+  font-family: var(--font-reading);
+  font-size: 16px;
+  line-height: 1.9;
+}
+.focus-card {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+.list-button.active {
+  background: var(--accent-soft);
+}
+.next-row {
+  align-items: flex-start;
+}
+@media (max-width: 800px) {
+  .memory-layout {
+    grid-template-columns: 1fr;
+  }
+}
