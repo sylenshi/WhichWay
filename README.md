@@ -109,7 +109,6 @@ WHICHWAY_AI_API_KEY=your-api-key
 | `WHICHWAY_PORT` | 后端端口，默认 `8787` |
 | `WHICHWAY_DEV_API` | Vite 开发代理目标，默认 `http://127.0.0.1:8787` |
 | `ZHIHU_ACCESS_SECRET` | 知乎公开检索凭证 |
-| `ZHIHU_OAUTH_APP_ID` / `ZHIHU_OAUTH_APP_KEY` / `ZHIHU_OAUTH_REDIRECT_URI` | 知乎 OAuth 登录凭证 |
 | `WHICHWAY_LOCAL_ACCOUNTS` / `VITE_LOCAL_ACCOUNTS` | 启用本地账号模式，见[部署](#部署) |
 | `WHICHWAY_CLOUD_ACCOUNTS` / `VITE_CLOUD_ACCOUNTS` | 启用云端账号模式，见[部署](#部署) |
 
@@ -169,7 +168,7 @@ npm start
 | 本地账号 | `VITE_LOCAL_ACCOUNTS=1` | `WHICHWAY_LOCAL_ACCOUNTS=1` | 服务端 SQLite |
 | 云端账号 | `VITE_CLOUD_ACCOUNTS=1` | `WHICHWAY_CLOUD_ACCOUNTS=1` | 服务端 SQLite，支持跨设备同步 |
 
-云端账号要求 HTTPS 域名、知乎 OAuth 凭证和持久化的 `WHICHWAY_ACCOUNT_DB` 数据库路径。反向代理、页面鉴权、Cookie 与备份的完整配置见[账号部署](docs/开发/账号部署.md)。
+云端账号使用账号密码注册和登录，要求 HTTPS 域名和持久化的 `WHICHWAY_ACCOUNT_DB` 数据库路径。反向代理、页面鉴权、Cookie 与备份的完整配置见[账号部署](docs/开发/账号部署.md)。
 
 ## 项目结构
 

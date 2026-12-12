@@ -1072,13 +1072,8 @@ function Companion({ workspace, readOnly = false, busy = false, showPending, tur
 
 const localSessionKey = "whichway-local-session-ended";
 
-function AccountAvatar({ avatarUrl }) {
-  const [brokenUrl, setBrokenUrl] = useState(null);
-  const showZhihu = Boolean(avatarUrl && avatarUrl !== brokenUrl);
-  return (
-    <img src={showZhihu ? avatarUrl : accountAvatar} alt="" referrerPolicy="no-referrer"
-      onError={showZhihu ? () => setBrokenUrl(avatarUrl) : undefined} />
-  );
+function AccountAvatar() {
+  return <img src={accountAvatar} alt="" />;
 }
 
 function LogoutDialog({ onClose, onConfirm, guest = false }) {
@@ -1697,7 +1692,7 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
   };
 
   if (view.type === "login") {
-    return <LoginPreview onBack={browseAsGuest} onBrowseAsGuest={browseAsGuest} />;
+    return <LoginPreview preview onBack={browseAsGuest} onBrowseAsGuest={browseAsGuest} />;
   }
 
   const currentDecisionId = view.type === "workspace" && view.entry !== "create" ? w.id : null;
@@ -1820,7 +1815,7 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
                   aria-label="账户菜单" aria-expanded={accountMenuOpen}
                   aria-controls={accountMenuOpen ? "account-popover" : undefined}
                   onPress={() => setAccountMenuOpen((open) => !open)}>
-                  <AccountAvatar avatarUrl={account?.avatarUrl} />
+                  <AccountAvatar />
                   <span className="account-meta" hidden={!sidebarExpanded}>
                     <strong>{account?.username || (guest ? "游客" : "周予安")}</strong>
                   </span>
@@ -1941,7 +1936,7 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
           <section className={`account-popover${sidebarExpanded ? "" : " from-sidebar-rail"}`} id="account-popover" ref={accountPopoverRef}
             tabIndex={-1} aria-label={`${account?.username || (guest ? "游客" : "周予安")}的账户`}>
             <div className="account-popover-profile">
-              <AccountAvatar avatarUrl={account?.avatarUrl} />
+              <AccountAvatar />
               <div>
                 <strong>{account?.username || (guest ? "游客" : "周予安")}</strong>
               </div>

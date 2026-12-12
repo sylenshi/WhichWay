@@ -21,26 +21,18 @@ async function api(basePath, action, { method = "GET", body, accountId } = {}) {
 }
 
 const guestKey = "whichway-dev-guest";
-const callbackMessages = {
-  unavailable: "知乎登录暂不可用，请稍后重试。",
-  state: "知乎授权回调未通过验证，请重新发起登录。",
-  cancelled: "未完成知乎授权，可以再试一次。",
-  failed: "暂时无法核实知乎身份，请重试。",
-};
 
 export function LocalAccountDevelopment({ cloud = false }) {
   const basePath = cloud ? "/orchestrate/account" : "/orchestrate/local";
   const [data, setData] = useState(undefined);
-  const [error, setError] = useState(() => {
-    const code = new URLSearchParams(location.search).get("login");
-    return Object.hasOwn(callbackMessages, code) ? callbackMessages[code] : "";
-  });
+  const [error, setError] = useState("");
   const [guest, setGuest] = useState(() => {
     try { return sessionStorage.getItem(guestKey) === "yes"; }
     catch { return false; }
   });
   const [saveError, setSaveError] = useState(null);
   const [demoPending, setDemoPending] = useState(false);
+  const [authPending, setAuthPending] = useState(false);
   const saveState = useRef({ version: 0, pending: null, request: null, failed: false });
 
   async function load() {
@@ -50,11 +42,6 @@ export function LocalAccountDevelopment({ cloud = false }) {
   }
 
   useEffect(() => {
-    const url = new URL(location.href);
-    if (url.searchParams.has("login")) {
-      url.searchParams.delete("login");
-      history.replaceState(null, "", url);
-    }
     void load().catch(() => {
       setData(null);
       setError(cloud ? "无法连接账号服务，请稍后重试。" : "无法连接账号服务，可先以游客身份浏览。");
@@ -74,7 +61,7 @@ export function LocalAccountDevelopment({ cloud = false }) {
   const endSession = useCallback(() => {
     saveState.current = { version: 0, pending: null, request: null, failed: false };
     setSaveError(null);
-    setError("当前登录已失效，请重新使用知乎扫码。");
+    setError("当前登录已失效，请重新登录。");
     setData(null);
   }, []);
 
@@ -162,6 +149,21 @@ export function LocalAccountDevelopment({ cloud = false }) {
     }
   }
 
+  async function authenticate({ username, password, mode }) {
+    if (authPending) return;
+    setAuthPending(true);
+    setError("");
+    try {
+      await api(basePath, mode === "register" ? "register" : "login", {
+        method: "POST", body: { username, password },
+      });
+      location.replace("/home");
+    } catch (failure) {
+      setError(failure.message);
+      setAuthPending(false);
+    }
+  }
+
   async function startDemo() {
     if (demoPending) return;
     setDemoPending(true);
@@ -206,31 +208,17 @@ export function LocalAccountDevelopment({ cloud = false }) {
     );
   }
 
-  if (cloud && data !== undefined) {
-    return <LoginPreview loginUrl="/orchestrate/account/zhihu/start" error={error}
-      onDemoLogin={startDemo} demoPending={demoPending} />;
-  }
-
-  if (guest && data !== undefined) {
+  if (!cloud && guest && data !== undefined) {
     return <App key="guest" guest onAccountLogout={() => changeGuest(false)} />;
   }
 
+  if (data === undefined && !error) {
+    return <main className="login-preview"><p role="status">正在检查会话…</p></main>;
+  }
+
   return (
-    <main className="local-account-screen">
-      <section className="local-account-panel">
-        <h1>进入问径</h1>
-        {!cloud && <p>用知乎账号登录可同步决策和记忆。游客记录保存在当前浏览器。</p>}
-        {error && <p role="alert">{error}</p>}
-        {data === undefined && !error ? <p role="status">正在检查会话…</p> : (
-          <div className="local-account-actions">
-            <a className="local-account-primary" href="/orchestrate/local/zhihu/start">使用知乎登录</a>
-            <button type="button" onClick={() => {
-              if (data === undefined) setData(null);
-              changeGuest(true);
-            }}>以游客身份浏览</button>
-          </div>
-        )}
-      </section>
-    </main>
+    <LoginPreview error={error} pending={authPending} onSubmit={authenticate}
+      onBrowseAsGuest={cloud ? undefined : () => changeGuest(true)}
+      onDemoLogin={cloud ? startDemo : undefined} demoPending={demoPending} />
   );
 }

@@ -8,68 +8,87 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { createLocalAccounts } from "./local-accounts.js";
 
-test("Zhihu authorization binds a one-time callback to the browser and isolates account data", async () => {
+const password = "password1";
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    req.on("data", (chunk) => chunks.push(chunk));
+    req.on("end", () => resolve(Buffer.concat(chunks)));
+    req.on("error", reject);
+  });
+}
+
+function sessionCookie(response, name) {
+  return response.headers.getSetCookie().find((item) => item.startsWith(name + "="))?.split(";")[0];
+}
+
+test("password registration isolates account data and logging in again reopens the same space", async () => {
   let origin;
-  let upstreamCalls = 0;
-  const zhihu = { appId: "test-app", appKey: "test-key", redirectUri: "http://127.0.0.1/callback" };
   const service = createLocalAccounts({
     filename: ":memory:",
     origin: "http://127.0.0.1:5180",
-    zhihu,
-    async readBody(req) {
-      const chunks = [];
-      for await (const chunk of req) chunks.push(chunk);
-      return Buffer.concat(chunks);
-    },
-    async request(url, options) {
-      upstreamCalls += 1;
-      if (url.endsWith("/access_token")) return Response.json({ access_token: options.body.get("code") });
-      return Response.json({ code: 20000, data: { hash_id: options.headers.Authorization, fullname: "知乎测试用户" } });
-    },
+    readBody,
   });
   const server = http.createServer((req, res) => service.handle(req, res, new URL(req.url, origin).pathname));
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   origin = `http://127.0.0.1:${server.address().port}`;
   const api = (path, init) => fetch(`${origin}/orchestrate/local/${path}`, { ...init, redirect: "manual" });
-
-  async function authorize(code) {
-    const start = await api("zhihu/start");
-    assert.equal(start.status, 303);
-    const challenge = start.headers.getSetCookie()[0].split(";")[0];
-    const state = new URL(start.headers.get("location")).searchParams.get("state");
-    const callback = `zhihu/callback?authorization_code=${code}&state=${state}`;
-    const denied = await api(callback);
-    assert.equal(denied.headers.get("location"), "/?login=state");
-    const accepted = await api(callback, { headers: { Cookie: challenge } });
-    assert.equal(accepted.headers.get("location"), "/");
-    const session = accepted.headers.getSetCookie().find((item) => item.startsWith("whichway_dev_session="));
-    assert.match(session, /HttpOnly/);
-    const replay = await api(callback, { headers: { Cookie: challenge } });
-    assert.equal(replay.headers.get("location"), "/?login=state");
-    return session.split(";")[0];
-  }
+  const headers = { Origin: "http://127.0.0.1:5180", "Content-Type": "application/json" };
+  const register = (username, secret = password) => api("register", {
+    method: "POST", headers, body: JSON.stringify({ username, password: secret }),
+  });
+  const login = (username, secret = password) => api("login", {
+    method: "POST", headers, body: JSON.stringify({ username, password: secret }),
+  });
 
   try {
-    const a = await authorize("user-a");
-    const b = await authorize("user-b");
-    assert.equal(upstreamCalls, 4);
+    assert.equal((await api("zhihu/start")).status, 404);
+    assert.equal((await register("ab")).status, 400);
+    assert.equal((await register("user-a", "short")).status, 400);
+    assert.equal((await api("register", {
+      method: "POST",
+      headers: { Origin: "https://other.example", "Content-Type": "application/json" },
+      body: JSON.stringify({ username: "user-a", password }),
+    })).status, 403);
+
+    const created = await register("User_A");
+    assert.equal(created.status, 201);
+    const firstCookie = sessionCookie(created, "whichway_dev_session");
+    assert.match(created.headers.getSetCookie().find((item) => item.startsWith("whichway_dev_session=")), /HttpOnly/);
+    assert.equal((await register("user_a")).status, 409);
+
+    const wrong = await login("user_a", "wrong-password");
+    const missing = await login("nobody");
+    assert.equal(wrong.status, 401);
+    assert.equal(missing.status, 401);
+    assert.equal((await wrong.clone().json()).error, (await missing.json()).error);
+
+    const second = await register("user_b");
+    const cookieB = sessionCookie(second, "whichway_dev_session");
     const load = async (cookie) => (await api("data", { headers: { Cookie: cookie } })).json();
-    const accountA = (await load(a)).account;
-    const accountB = (await load(b)).account;
+    const accountA = (await load(firstCookie)).account;
+    const accountB = (await load(cookieB)).account;
+    assert.equal(accountA.username, "user_a");
+    assert.equal(accountA.avatarUrl, undefined);
     assert.notEqual(accountA.id, accountB.id);
+
     const input = { version: 0, snapshot: { workspace: { version: 12, workspaces: [] }, expertTeam: [] } };
     const put = (cookie, accountId) => api("data", {
       method: "PUT", body: JSON.stringify(input),
-      headers: { Cookie: cookie, "X-Whichway-Account": accountId, Origin: "http://127.0.0.1:5180", "Content-Type": "application/json" },
+      headers: { ...headers, Cookie: cookie, "X-Whichway-Account": accountId },
     });
-    assert.equal((await put(a, accountA.id)).status, 200);
-    assert.equal((await put(a, accountA.id)).status, 409);
-    assert.equal((await put(b, accountA.id)).status, 409);
-    assert.equal((await load(b)).snapshot, null);
-    assert.deepEqual((await load(await authorize("user-a"))).snapshot, input.snapshot);
+    assert.equal((await put(firstCookie, accountA.id)).status, 200);
+    assert.equal((await put(firstCookie, accountA.id)).status, 409);
+    assert.equal((await put(cookieB, accountA.id)).status, 409);
+    assert.equal((await load(cookieB)).snapshot, null);
+
+    const again = await login("user_a");
+    const returned = await load(sessionCookie(again, "whichway_dev_session"));
+    assert.equal(returned.account.id, accountA.id);
+    assert.deepEqual(returned.snapshot, input.snapshot);
     assert.equal((await api("data")).status, 401);
-    assert.equal((await api("signup", { method: "POST" })).status, 404);
   } finally {
     server.close();
     await once(server, "close");
@@ -83,34 +102,38 @@ test("cloud account snapshots survive service restarts and reappear on a second 
   const filename = join(folder, "accounts.sqlite");
   const previous = new DatabaseSync(filename);
   previous.exec(`
+    PRAGMA foreign_keys = ON;
+    CREATE TABLE accounts (
+      id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, password_hash TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE sessions (
+      token_hash TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id), expires_at INTEGER NOT NULL
+    ) STRICT;
     CREATE TABLE zhihu_identities (
       subject TEXT PRIMARY KEY, account_id TEXT NOT NULL UNIQUE REFERENCES accounts(id), display_name TEXT NOT NULL
     ) STRICT;
+    CREATE TABLE zhihu_avatars (
+      account_id TEXT PRIMARY KEY REFERENCES accounts(id), url TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE oauth_attempts (
+      challenge_hash TEXT PRIMARY KEY, expires_at INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE account_data (
+      account_id TEXT PRIMARY KEY REFERENCES accounts(id), version INTEGER NOT NULL, snapshot TEXT
+    ) STRICT;
   `);
+  previous.prepare("INSERT INTO accounts VALUES (?, ?, '', '')").run("legacy-zhihu", "zhihu:legacy-zhihu");
+  previous.prepare("INSERT INTO zhihu_identities VALUES (?, ?, ?)").run("hash-1", "legacy-zhihu", "知乎用户");
+  previous.prepare("INSERT INTO zhihu_avatars VALUES (?, ?)").run("legacy-zhihu", "https://picx.zhimg.com/test.jpg");
+  previous.prepare("INSERT INTO oauth_attempts VALUES (?, ?)").run("abc", 1);
+  previous.prepare("INSERT INTO account_data VALUES (?, 1, NULL)").run("legacy-zhihu");
+  previous.prepare("INSERT INTO sessions VALUES (?, ?, ?)").run("a".repeat(64), "legacy-zhihu", Date.now() + 60_000);
   previous.close();
+
   const basePath = "/orchestrate/account";
-  const callbackPath = "/auth/callback";
-  let profileRequests = 0;
-  const options = {
-    filename,
-    origin, basePath, callbackPath, loginPath: "/login", homePath: "/home", cloud: true,
-    zhihu: { appId: "app-qa", appKey: "key-qa", redirectUri: origin + callbackPath },
-    async readBody(req) {
-      const chunks = [];
-      for await (const chunk of req) chunks.push(chunk);
-      return Buffer.concat(chunks);
-    },
-    async request(url, requestOptions) {
-      if (url.endsWith("/access_token")) return Response.json({ Data: { access_token: requestOptions.body.get("code") } });
-      profileRequests += 1;
-      const id = requestOptions.headers.Authorization;
-      const avatar = id.endsWith("person-one") ? "https://picx.zhimg.com/test.jpg" : "https://example.org/not-zhihu.jpg";
-      return Response.json({ Data: { hash_id: id, fullname: "测试用户", avatar_path: avatar } });
-    },
-  };
+  const options = { filename, origin, basePath, cloud: true, readBody };
   let service = createLocalAccounts(options);
   const server = http.createServer((req, res) => {
-    // Emulate the production reverse proxy's forwarded Host on this loopback test server.
     req.headers.host = new URL(origin).host;
     return service.handle(req, res, new URL(req.url, origin).pathname);
   });
@@ -119,34 +142,24 @@ test("cloud account snapshots survive service restarts and reappear on a second 
   const api = (path, init) => fetch("http://127.0.0.1:" + server.address().port + path, {
     ...init, redirect: "manual",
   });
+  const headers = { Origin: origin, "Content-Type": "application/json" };
   const get = (cookie) => api(basePath + "/data", { headers: { Cookie: cookie } });
   const load = async (cookie) => (await get(cookie)).json();
-
-  async function authorize(subject, checkState = false) {
-    const start = await api(basePath + "/zhihu/start");
-    const challenge = start.headers.getSetCookie()[0];
-    assert.match(challenge, /^__Secure-whichway_state=/);
-    assert.match(challenge, /HttpOnly; SameSite=Lax; Path=\/auth\/callback;.+Secure$/);
-    const cookie = challenge.split(";")[0];
-    const url = new URL(start.headers.get("location"));
-    assert.equal(url.searchParams.get("redirect_uri"), origin + callbackPath);
-    const callback = callbackPath + "?authorization_code=" + subject;
-    if (checkState) {
-      const result = await api(callback, { headers: { Cookie: cookie } });
-      assert.equal(result.headers.get("location"), "/login?login=state");
-      assert.equal(profileRequests, 0);
-    }
-    const result = await api(callback + "&state=" + url.searchParams.get("state"), { headers: { Cookie: cookie } });
-    assert.equal(result.headers.get("location"), "/home");
-    const session = result.headers.getSetCookie().find((item) => item.startsWith("__Host-whichway_session="));
-    assert.match(session, /HttpOnly; SameSite=Lax; Path=\/;.+Secure$/);
-    return session.split(";")[0];
-  }
+  const login = (username, secret = password) => api(basePath + "/login", {
+    method: "POST", headers, body: JSON.stringify({ username, password: secret }),
+  });
 
   try {
-    const desktop = await authorize("person-one", true);
+    const created = await api(basePath + "/register", {
+      method: "POST", headers, body: JSON.stringify({ username: "person_one", password }),
+    });
+    assert.equal(created.status, 201);
+    const desktopHeader = created.headers.getSetCookie().find((item) => item.startsWith("__Host-whichway_session="));
+    assert.match(desktopHeader, /HttpOnly; SameSite=Lax; Path=\/;.+Secure$/);
+    const desktop = desktopHeader.split(";")[0];
     const { account } = await load(desktop);
-    assert.equal(account.avatarUrl, "https://picx.zhimg.com/test.jpg");
+    assert.equal(account.username, "person_one");
+    assert.equal(account.avatarUrl, undefined);
     assert.equal((await api(basePath + "/session")).status, 401);
     const gate = await api(basePath + "/session", { headers: { Cookie: desktop } });
     assert.equal(gate.status, 204);
@@ -154,22 +167,25 @@ test("cloud account snapshots survive service restarts and reappear on a second 
     const snapshot = { workspace: { version: 12, workspaces: [{ id: "sandbox", chat: [{ text: "synthetic" }] }] }, expertTeam: [] };
     const save = await api(basePath + "/data", {
       method: "PUT",
-      headers: { Cookie: desktop, Origin: origin, "Content-Type": "application/json", "X-Whichway-Account": account.id },
+      headers: { ...headers, Cookie: desktop, "X-Whichway-Account": account.id },
       body: JSON.stringify({ version: 0, snapshot }),
     });
     assert.equal(save.status, 200);
-    const phone = await authorize("person-one");
+    const phoneResponse = await login("person_one");
+    const phone = sessionCookie(phoneResponse, "__Host-whichway_session");
     assert.notEqual(desktop, phone);
     service.close();
     service = createLocalAccounts(options);
     assert.deepEqual(await load(phone), { account, version: 1, snapshot });
-    const separate = await load(await authorize("person-two"));
+    const separateResponse = await api(basePath + "/register", {
+      method: "POST", headers, body: JSON.stringify({ username: "person_two", password }),
+    });
+    const separate = await load(sessionCookie(separateResponse, "__Host-whichway_session"));
     assert.notEqual(separate.account.id, account.id);
     assert.equal(separate.snapshot, null);
-    assert.equal(separate.account.avatarUrl, null);
     const logout = await api(basePath + "/logout", {
       method: "POST",
-      headers: { Cookie: phone, Origin: origin, "Content-Type": "application/json", "X-Whichway-Account": account.id },
+      headers: { ...headers, Cookie: phone, "X-Whichway-Account": account.id },
       body: "{}",
     });
     assert.equal(logout.status, 200);
@@ -191,7 +207,7 @@ test("cloud account snapshots survive service restarts and reappear on a second 
     assert.equal(demo.snapshot.workspace.memoryProfile.entries.length, 4);
     const saveDemo = await api(basePath + "/data", {
       method: "PUT",
-      headers: { Cookie: firstDemoCookie, Origin: origin, "Content-Type": "application/json", "X-Whichway-Account": demo.account.id },
+      headers: { ...headers, Cookie: firstDemoCookie, "X-Whichway-Account": demo.account.id },
       body: JSON.stringify({ version: demo.version, snapshot }),
     });
     assert.equal(saveDemo.status, 200);
@@ -205,6 +221,11 @@ test("cloud account snapshots survive service restarts and reappear on a second 
     server.close();
     await once(server, "close");
     service.close();
+    const check = new DatabaseSync(filename);
+    assert.equal(check.prepare("SELECT COUNT(*) AS n FROM accounts WHERE username LIKE 'zhihu:%'").get().n, 0);
+    assert.deepEqual(check.prepare(`SELECT name FROM sqlite_schema WHERE type = 'table' AND name IN ('zhihu_identities', 'zhihu_avatars', 'oauth_attempts')`).all(), []);
+    assert.equal(check.prepare("SELECT COUNT(*) AS n FROM accounts WHERE username = 'person_one'").get().n, 1);
+    check.close();
     await rm(folder, { recursive: true, force: true });
   }
 });

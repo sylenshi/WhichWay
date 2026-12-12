@@ -127,7 +127,6 @@ async function loadAccounts() {
   const cloud = process.env.WHICHWAY_CLOUD_ACCOUNTS === "1";
   if (!cloud && process.env.WHICHWAY_LOCAL_ACCOUNTS !== "1") return null;
   const { createLocalAccounts } = await import("./local-accounts.js");
-  const { zhihuLoginConfig } = await import("./zhihu-login.js");
   let config = {};
   try {
     config = parseEnv(readFileSync(new URL("../../.env", import.meta.url), "utf8"));
@@ -146,18 +145,15 @@ async function loadAccounts() {
     throw new Error("Additional public origins must be HTTPS origins");
   }
   const basePath = cloud ? "/orchestrate/account" : "/orchestrate/local";
-  const callbackPath = cloud ? "/auth/callback" : basePath + "/zhihu/callback";
   const filename = cloud ? settings.WHICHWAY_ACCOUNT_DB : settings.WHICHWAY_LOCAL_DB ||
     fileURLToPath(new URL("../local-data/accounts.sqlite", import.meta.url));
   if (cloud && !filename?.startsWith("/")) {
     throw new Error("WHICHWAY_ACCOUNT_DB must be an absolute persistent database path");
   }
   return {
-    basePath, callbackPath, ...(cloud && { protectedOrigin: origin }),
+    basePath, ...(cloud && { protectedOrigin: origin }),
     service: createLocalAccounts({
-      filename, origin, readBody, basePath, callbackPath, cloud, allowedOrigins,
-      zhihu: zhihuLoginConfig(settings, origin, callbackPath),
-      ...(cloud && { loginPath: "/login", homePath: "/home" }),
+      filename, origin, readBody, basePath, cloud, allowedOrigins,
     }),
   };
 }
@@ -166,7 +162,7 @@ const accounts = await loadAccounts();
 
 const server = http.createServer(async (req, res) => {
   const path = new URL(req.url, "http://127.0.0.1").pathname;
-  if (accounts && (path === accounts.callbackPath || path.startsWith(accounts.basePath + "/"))) {
+  if (accounts && path.startsWith(accounts.basePath + "/")) {
     try {
       await accounts.service.handle(req, res, path);
     } catch {
