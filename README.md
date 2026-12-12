@@ -113,7 +113,7 @@ WHICHWAY_AI_API_KEY=your-api-key
 | `WHICHWAY_LOCAL_ACCOUNTS` / `VITE_LOCAL_ACCOUNTS` | 启用本地账号模式，见[部署](#部署) |
 | `WHICHWAY_CLOUD_ACCOUNTS` / `VITE_CLOUD_ACCOUNTS` | 启用云端账号模式，见[部署](#部署) |
 
-完整配置见[开发说明](docs/开发说明.md)和[账号部署](docs/账号部署.md)。
+完整配置见[开发说明](docs/开发/开发说明.md)和[账号部署](docs/开发/账号部署.md)。
 
 ### 2. 启动前端
 
@@ -169,12 +169,14 @@ npm start
 | 本地账号 | `VITE_LOCAL_ACCOUNTS=1` | `WHICHWAY_LOCAL_ACCOUNTS=1` | 服务端 SQLite |
 | 云端账号 | `VITE_CLOUD_ACCOUNTS=1` | `WHICHWAY_CLOUD_ACCOUNTS=1` | 服务端 SQLite，支持跨设备同步 |
 
-云端账号要求 HTTPS 域名、知乎 OAuth 凭证和持久化的 `WHICHWAY_ACCOUNT_DB` 数据库路径。反向代理、页面鉴权、Cookie 与备份的完整配置见[账号部署](docs/账号部署.md)。
+云端账号要求 HTTPS 域名、知乎 OAuth 凭证和持久化的 `WHICHWAY_ACCOUNT_DB` 数据库路径。反向代理、页面鉴权、Cookie 与备份的完整配置见[账号部署](docs/开发/账号部署.md)。
 
 ## 项目结构
 
 ```text
-├── docs/               # 产品、开发、协议与部署文档
+├── docs/               # 文档
+│   ├── 产品/           # 产品说明、助手行为与迭代规划
+│   └── 开发/           # 开发、协议、账号与检索接入
 ├── frontend/           # React 前端与浏览器端交互
 │   └── src/assets/     # 品牌 Logo、头像与插画素材
 ├── server/             # 决策编排、模型接入与账号服务
@@ -212,7 +214,7 @@ npm run ping
 
 当前不支持将游客资料自动迁移到账号空间。清理浏览器数据前，请确认重要记录已备份。
 
-详细说明见[账号系统](docs/账号系统.md)和[账号部署](docs/账号部署.md)。
+详细说明见[账号系统](docs/开发/账号系统.md)和[账号部署](docs/开发/账号部署.md)。
 
 ## AI 使用原则
 
@@ -234,20 +236,28 @@ AI 输出和检索结果需要用户自行核实，不构成专业意见。
 ## 贡献与反馈
 
 - 通过 Issue 反馈问题或提议功能，请说明使用场景和复现步骤。
-- 提交 Pull Request 前请确认测试通过：`cd frontend && npm test`、`cd server && npm test`。涉及接口协议的改动，请同步更新 `shared/` 定义与[编排协议](docs/编排协议.md)。
+- 提交 Pull Request 前请确认测试通过：`cd frontend && npm test`、`cd server && npm test`。涉及接口协议的改动，请同步更新 `shared/` 定义与[编排协议](docs/开发/编排协议.md)。
 - 请勿在 Issue、代码或截图中包含真实密钥或个人数据。
 
 ## 文档导航
 
+### 产品
+
 | 文档 | 内容 |
 | --- | --- |
-| [产品说明](docs/产品说明.md) | 产品功能、使用流程与界面说明 |
-| [小径 AI](docs/小径AI.md) | 助手分工、检索、建议与能力边界 |
-| [开发说明](docs/开发说明.md) | 环境变量、运行、测试与目录结构 |
-| [编排协议](docs/编排协议.md) | 触发类型、响应字段与流式事件 |
-| [账号系统](docs/账号系统.md) | 游客、本地账号、云端账号与数据隔离 |
-| [账号部署](docs/账号部署.md) | 云端登录、代理、Cookie 与数据库 |
-| [知乎检索](docs/知乎检索.md) | 知乎公开检索能力 |
+| [产品说明](docs/产品/产品说明.md) | 产品功能、使用流程与界面说明 |
+| [小径 AI](docs/产品/小径AI.md) | 助手分工、检索、建议与能力边界 |
+| [产品迭代规划](docs/产品/产品迭代规划.md) | C 端打磨方向与待细化事项 |
+
+### 开发
+
+| 文档 | 内容 |
+| --- | --- |
+| [开发说明](docs/开发/开发说明.md) | 环境变量、运行、测试与目录结构 |
+| [编排协议](docs/开发/编排协议.md) | 触发类型、响应字段与流式事件 |
+| [账号系统](docs/开发/账号系统.md) | 游客、本地账号、云端账号与数据隔离 |
+| [账号部署](docs/开发/账号部署.md) | 云端登录、代理、Cookie 与数据库 |
+| [知乎检索](docs/开发/知乎检索.md) | 知乎公开检索能力 |
 | [腾讯产品实习测试用例](tests/e2e/tencent-internship.md) | 浏览器验收场景 |
 
 ## 许可证

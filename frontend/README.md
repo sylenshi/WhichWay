@@ -1,6 +1,6 @@
 # 前端
 
-问径的 React 页面。产品功能见[产品说明](../docs/产品说明.md)，完整启动方式见[根 README](../README.md)。
+问径的 React 页面。产品功能见[产品说明](../docs/产品/产品说明.md)，完整启动方式见[根 README](../README.md)。
 
 ```sh
 npm ci
