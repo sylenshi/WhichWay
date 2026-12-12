@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "@heroui/react";
 import { Plus, Sparkles } from "lucide-react";
-import { getExpert } from "../../../shared/experts.mjs";
-import { ExpertAvatar } from "../components/ExpertVisuals.jsx";
 import brandIcon from "../assets/whichway-symbol.png";
 import {
   DocumentDraft,
@@ -76,12 +74,8 @@ export function Icebreaker({
             <div className={`cabin-msg ${m.who === "you" ? "you" : "ai"}`} key={m.id}>
               {m.who === "ai" && (
                 <div className="cabin-agent-row">
-                  {getExpert(m.expertId) ? (
-                    <ExpertAvatar expert={getExpert(m.expertId)} compact />
-                  ) : (
-                    <img src={brandIcon} width="22" height="22" alt="" />
-                  )}
-                  <span>{getExpert(m.expertId)?.name || "小径AI"}</span>
+                  <img src={brandIcon} width="22" height="22" alt="" />
+                  <span>小径AI</span>
                 </div>
               )}
               <div className="cabin-bubble">

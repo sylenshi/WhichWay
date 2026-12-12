@@ -20,7 +20,6 @@ export function DecisionSheet({
   selectedNodeId,
   onViewNode = () => {},
   onBeginDraft = () => {},
-  onToggleConsultation,
   readOnly = !!workspace.decision,
   busy = false,
   cardTurn,
@@ -88,7 +87,6 @@ export function DecisionSheet({
           turn={selectedNodeId ? null : cardTurn}
           onBeginDraft={onBeginDraft}
           onViewNode={onViewNode}
-          onToggleConsultation={onToggleConsultation}
         />
       </div>
       {summaryTurn?.status === "pending" && (

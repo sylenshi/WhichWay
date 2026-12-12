@@ -1,6 +1,5 @@
 import { documentContextLimit, documentNameLimit } from "../../../shared/document.mjs";
 import { contextLimit, entryLimit, memoryLimit, memorySections } from "../../../shared/memory.mjs";
-import { expertNames } from "../../../shared/experts.mjs";
 import { z } from "zod";
 
 const statusSchema = z.enum(["满足", "部分满足", "不满足", "待核实"]);
@@ -162,19 +161,10 @@ const batchRecommendation = z.union([
   optionRecommendation.extend({ stepId: z.string().min(1).max(100) }),
 ]);
 
-const consultationItemSchema = z.object({
-  expertId: z.enum(expertNames),
-  stance: z.string().trim().min(1).max(160),
-  analysis: z.string().trim().min(1).max(400),
-  blindSpot: z.string().trim().max(240).optional().catch(undefined),
-  suggestedOptionId: z.string().trim().max(100).optional().catch(undefined),
-});
-
 export const modelOutputSchema = z.object({
   copilot: z.object({
     text: z.string().min(1),
     sourceIds: sourceIdsSchema.optional(),
-    consultations: z.array(consultationItemSchema).max(4).optional().catch(undefined),
   }),
   nodeTitle: z.string().optional(),
   nextStageTitle: optionalText,
@@ -278,8 +268,6 @@ export const requestSchema = z.object({
       .optional(),
     formed: z.boolean().optional(),
     guided: z.boolean().optional(),
-    expertConsultation: z.boolean().optional(),
-    expertTeam: z.array(z.enum(expertNames)).max(expertNames.length).optional(),
     background: z
       .object({
         status: z.enum(["ready", "empty", "unavailable"]).optional(),
@@ -391,7 +379,6 @@ export function finalizeOutput(parsed, revision, { onDrop } = {}) {
     revision: String(revision),
     copilot: {
       text: parsed.copilot.text,
-      ...(parsed.copilot.consultations?.length && { consultations: parsed.copilot.consultations }),
     },
     nodeTitle: parsed.nodeTitle || "",
     ...(stageTitle && { nextStageTitle: stageTitle.slice(0, stageTitleLimit) }),

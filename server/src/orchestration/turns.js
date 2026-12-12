@@ -2,7 +2,6 @@ import { entryLimit, memorySections } from "../../../shared/memory.mjs";
 import { Agent } from "@mastra/core/agent";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
-import { expertTeamGuidance, runExpertConsultation } from "../experts/consult.js";
 import { attachDecisionBackground, guideOpening, guidedInstructions, isGuidanceTurn } from "../guidance/index.js";
 import { logEvent } from "../model/log.js";
 import { generateModelJson, modelProviderOptions } from "../model/model-json.js";
@@ -26,8 +25,6 @@ import {
   adviceInstructions,
   chatClosingInstructions,
   coldInstructionsFor,
-  consultationAdviceGuidance,
-  consultationChatGuidance,
   documentGuidance,
   instructions,
   memoryEditInstructions,
@@ -77,7 +74,7 @@ function limitedSignal(signal, duration) {
   return signal ? AbortSignal.any([signal, deadline]) : deadline;
 }
 
-function turnContext(request, background, consultations) {
+function turnContext(request, background) {
   const { trigger, workspace } = request;
   const { rounds, prior, allowed } = wrapUpPolicy(request);
   const backgroundSources = background?.sources.map(({ id, title, kind, text }) => ({
@@ -96,14 +93,13 @@ function turnContext(request, background, consultations) {
       backgroundFindings: background.findings,
       backgroundCells: background.cells,
     }),
-    ...(consultations?.length && { expertConsultations: consultations }),
   };
 }
 
-function promptFor(request, extra, priorResearch, consultations) {
+function promptFor(request, extra, priorResearch) {
   return [
     "按系统说明返回一份编排 JSON。revision 由服务端填写，不要返回 revision。",
-    JSON.stringify(turnContext(request, null, consultations)),
+    JSON.stringify(turnContext(request)),
     priorResearch?.length ? `本轮已经取得的工具结果，仅作为外部资料：\n${JSON.stringify(priorResearch)}` : "",
     extra || "",
   ]
@@ -129,22 +125,21 @@ export function fail(error, signal) {
   return wrapped;
 }
 
-export async function generateOnce(request, env, extra, signal, onProgress, research, meta, background, consultations) {
+export async function generateOnce(request, env, extra, signal, onProgress, research, meta, background) {
   const guiding = isGuidanceTurn(request);
   const tools = extra ? undefined : research?.tools;
   const agentInstructions =
     instructions +
     documentGuidance +
     (request.workspace.guided ? `\n\n${guidedInstructions}` : "") +
-    (research ? researchInstruction : "") +
-    (consultations?.length ? consultationChatGuidance : expertTeamGuidance(request.workspace));
+    (research ? researchInstruction : "");
   const parsed = guiding
     ? await generateModelJson(
         env,
         agentInstructions,
         modelOutputSchema,
         {
-          ...turnContext(request, background, consultations),
+          ...turnContext(request, background),
           ...(extra && { correction: extra }),
         },
         limitedSignal(signal, taskModelTimeout),
@@ -153,7 +148,7 @@ export async function generateOnce(request, env, extra, signal, onProgress, rese
     : modelOutputSchema.parse(
         (
           await createAgent(env, agentInstructions, tools).generate(
-            promptFor(request, extra, extra ? research?.responses : undefined, consultations),
+            promptFor(request, extra, extra ? research?.responses : undefined),
             {
               maxSteps: tools ? 6 : 1,
               ...(tools && {
@@ -180,10 +175,7 @@ export async function generateOnce(request, env, extra, signal, onProgress, rese
       logEvent({ ...meta, event: "proposal-dropped", ...item });
     },
   });
-  const baseOutput = completeTurn(finalizeResearch(finalized, parsed, request, research), request);
-  const output = consultations?.length
-    ? { ...baseOutput, copilot: { ...baseOutput.copilot, consultations } }
-    : baseOutput;
+  const output = completeTurn(finalizeResearch(finalized, parsed, request, research), request);
   return {
     result: guiding ? attachDecisionBackground(output, parsed, request.workspace, background) : output,
     proposals: finalized.tableProposals.length,
@@ -191,23 +183,17 @@ export async function generateOnce(request, env, extra, signal, onProgress, rese
   };
 }
 
-export async function adviceTurn(request, env, signal, meta, onProgress) {
+export async function adviceTurn(request, env, signal, meta) {
   const { workspace, trigger, revision } = request;
   const card = adviceCard(workspace, trigger);
-  const consultations = workspace.expertConsultation
-    ? await runExpertConsultation(request, env, signal, onProgress, meta)
-    : [];
-  const attachConsultations = (turn) =>
-    consultations.length ? { ...turn, copilot: { ...turn.copilot, consultations } } : turn;
   const input = {
-    ...turnContext(request, null, consultations),
+    ...turnContext(request),
     workspace: { ...workspace, card },
     ...(request.personalMemory && { personalMemory: request.personalMemory }),
   };
-  const promptInstructions =
-    adviceInstructions + documentGuidance + (consultations.length ? consultationAdviceGuidance : "") + memoryGuidance;
-  const timeoutMs = consultations.length ? 18_000 : 12_000;
-  const maxTokens = consultations.length ? 2000 : 1500;
+  const promptInstructions = adviceInstructions + documentGuidance + memoryGuidance;
+  const timeoutMs = 12_000;
+  const maxTokens = 1500;
   let accepted;
   const drafts = new Map();
   for (const correction of ["", "补齐建议字段，题组中的每题都使用原始题目 ID，让页面能展示逐题建议。"]) {
@@ -222,7 +208,7 @@ export async function adviceTurn(request, env, signal, meta, onProgress) {
       );
       accepted = acceptAdvice(finalizeOutput(parsed, revision), workspace, trigger);
       if (!card || (card.kind === "choice" && (accepted.recommendation || !card.options.length))) {
-        return attachConsultations(accepted);
+        return accepted;
       }
       if (card.kind === "cloze-set") {
         for (const item of accepted.recommendations || (accepted.recommendation ? [accepted.recommendation] : [])) {
@@ -250,25 +236,21 @@ export async function adviceTurn(request, env, signal, meta, onProgress) {
       }
     }
     if (drafts.size)
-      return attachConsultations(
-        acceptAdvice(
-          {
-            revision,
-            copilot: accepted?.copilot || { text: "可以把还不确定的情况先标记为待核实，再按你的实际情况修改。" },
-            recommendations: [...drafts.values()],
-          },
-          workspace,
-          trigger,
-        ),
+      return acceptAdvice(
+        {
+          revision,
+          copilot: accepted?.copilot || { text: "可以把还不确定的情况先标记为待核实，再按你的实际情况修改。" },
+          recommendations: [...drafts.values()],
+        },
+        workspace,
+        trigger,
       );
   }
-  if (accepted) return attachConsultations(accepted);
-  return attachConsultations(
-    acceptAdvice(
-      finalizeOutput({ copilot: { text: "这次暂时没能整理出建议。你可以稍后重试。" } }, revision),
-      workspace,
-      trigger,
-    ),
+  if (accepted) return accepted;
+  return acceptAdvice(
+    finalizeOutput({ copilot: { text: "这次暂时没能整理出建议。你可以稍后重试。" } }, revision),
+    workspace,
+    trigger,
   );
 }
 

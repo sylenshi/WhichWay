@@ -19,10 +19,10 @@ export function LoginPreview({
   const [localError, setLocalError] = useState("");
   const shownError = localError || error;
   const description = preview
-    ? "登录后可跨设备同步决策、记忆和专家团。"
+    ? "登录后可跨设备同步决策和记忆。"
     : onDemoLogin
-      ? "使用账号密码登录，可在不同设备同步决策、记忆和专家团。"
-      : "使用账号密码登录。决策、记忆和专家团保存在服务端。";
+      ? "使用账号密码登录，可在不同设备同步决策和记忆。"
+      : "使用账号密码登录。决策和记忆保存在服务端。";
 
   function choose(next) {
     setMode(next);

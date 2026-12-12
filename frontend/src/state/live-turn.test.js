@@ -910,44 +910,6 @@ test("asking xiaojing keeps the current choice and marks the recommended option"
   assert.match(next.chat.at(-1).text, /边做边找/);
 });
 
-test("expert consultation toggle persists per workspace, flows into snapshots, and stores consultations on replies", () => {
-  let state = send(productState(), "SEND_CHAT", "在两个 Offer 里纠结");
-  state = send(state, "APPLY_TURN", { revision: "1", copilot: { text: "草案" }, foundation });
-  state = send(state, "ACCEPT_INSIGHT", active(state).chat.at(-1).insight.id);
-
-  assert.equal(Boolean(active(state).expertConsultation), false);
-  assert.equal(snapshotWorkspace(active(state)).expertConsultation, undefined);
-
-  state = send(state, "SET_EXPERT_CONSULTATION", true);
-  assert.equal(active(state).expertConsultation, true);
-
-  const snap = snapshotWorkspace(active(state), { expertTeam: ["Offer 与薪酬顾问", "职业规划师"] });
-  assert.equal(snap.expertConsultation, true);
-  assert.deepEqual(snap.expertTeam, ["Offer 与薪酬顾问", "职业规划师"]);
-
-  state = send(state, "SEND_CHAT", { text: "帮我看看该选哪个", advice: true });
-  const asked = active(state);
-  const consultations = [
-    {
-      expertId: "Offer 与薪酬顾问",
-      stance: "优先比固定月薪与时薪。",
-      analysis: "先拆出签字费与年终浮动部分再比。",
-      blindSpot: "未核实三方违约金与回复截止日。",
-    },
-  ];
-  state = send(state, "APPLY_TURN", {
-    revision: String(asked.revision),
-    speak: true,
-    advice: true,
-    researchOnly: true,
-    copilot: { text: "综合专家建议，先核实薪资构成再拍板。", consultations },
-  });
-  assert.deepEqual(active(state).chat.at(-1).consultations, consultations);
-
-  state = send(state, "SET_EXPERT_CONSULTATION", false);
-  assert.equal(active(state).expertConsultation, false);
-});
-
 test("a closed decision ignores a late orchestration result", () => {
   let state = send(productState(), "SEND_CHAT", "我想选择深造方向");
   state = send(state, "APPLY_TURN", { revision: "1", copilot: { text: "草案" }, foundation });

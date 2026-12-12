@@ -1,6 +1,5 @@
 import { authenticatedFetch } from "./authenticated-fetch.js";
 import { documentContextLimit } from "../../../shared/document.mjs";
-import { parseSavedExpertNames, SAVED_EXPERTS_KEY } from "../../../shared/experts.mjs";
 import { activeDecisionPath, currentDecisionStage, decisionRoundCount } from "./decision-stage.js";
 
 const recentChat = 12;
@@ -19,15 +18,6 @@ function recentDocuments(chat) {
   }));
 }
 
-export function readSavedExpertTeam() {
-  try {
-    if (typeof localStorage === "undefined") return [];
-    return parseSavedExpertNames(localStorage.getItem(SAVED_EXPERTS_KEY));
-  } catch {
-    return [];
-  }
-}
-
 export function publicSourceUrl(value) {
   try {
     const url = new URL(value);
@@ -37,7 +27,7 @@ export function publicSourceUrl(value) {
   }
 }
 
-export function snapshotWorkspace(workspace, { expertTeam } = {}) {
+export function snapshotWorkspace(workspace) {
   const sources = (workspace.sources || [])
     .filter((source) => source.id && source.title && publicSourceUrl(source.url))
     .slice(-48)
@@ -127,14 +117,11 @@ export function snapshotWorkspace(workspace, { expertTeam } = {}) {
       }),
     };
   });
-  const consultationOn = Boolean(workspace.expertConsultation);
-  const team = consultationOn ? (Array.isArray(expertTeam) ? expertTeam : readSavedExpertTeam()) : [];
   return {
     title: workspace.title || "",
     goal: workspace.goal || "",
     formed: Boolean(workspace.formed),
     ...(workspace.guided && { guided: true, ...(workspace.background && { background: workspace.background }) }),
-    ...(consultationOn && { expertConsultation: true, ...(team.length && { expertTeam: team }) }),
     ...(!workspace.formed && {
       coldStartTurns: workspace.coldStartTurns ?? (workspace.chat || []).filter(({ who }) => who === "you").length,
     }),

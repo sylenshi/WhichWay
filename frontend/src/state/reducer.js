@@ -1005,9 +1005,6 @@ export function reducer(state, action) {
           return next;
         }
 
-        case "SET_EXPERT_CONSULTATION":
-          return isLiveWorkspace(w) ? { ...w, expertConsultation: Boolean(p) } : w;
-
         case "APPEND_CHAT": {
           if (!isLiveWorkspace(w)) return w;
           if (p?.revision != null && String(p.revision) !== String(w.revision || 0)) return w;
@@ -1192,7 +1189,6 @@ export function reducer(state, action) {
             text,
             sources: p.copilot?.sources,
             citedIds: p.copilot?.citedIds,
-            consultations: p.copilot?.consultations,
             evidenceProposal: p.evidenceProposal,
             proposals: p.tableProposals,
             foundation: p.foundation,

@@ -26,7 +26,6 @@ const branchKeyOf = (workspace) => `${workspace?.headDecisionId || ""}:${workspa
 import { FeedbackDialog } from "../account/FeedbackDialog.jsx";
 import { ArchivedDecisions } from "../pages/ArchivedDecisions.jsx";
 import { LoginPreview } from "../pages/LoginPreview.jsx";
-import { ExpertsPage } from "../pages/ExpertsPage.jsx";
 import { HomePage } from "../pages/HomePage.jsx";
 import { MemoryEvolution } from "../pages/MemoryEvolution.jsx";
 import { Icebreaker } from "../chat/Icebreaker.jsx";
@@ -42,7 +41,7 @@ import {
   loadPaneWidths,
   paneKey,
 } from "./layout.jsx";
-import { AccountAvatar, ConsultationConfirmDialog, LogoutDialog } from "./dialogs.jsx";
+import { AccountAvatar, LogoutDialog } from "./dialogs.jsx";
 
 const localSessionKey = "whichway-local-session-ended";
 
@@ -89,8 +88,7 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
       ? reducer(saved, { type: "SWITCH_WORKSPACE", payload: route.workspaceId })
       : saved;
   });
-  const [accountExpertTeam, setAccountExpertTeam] = useState(() => initialSnapshot?.expertTeam || []);
-  const savedState = useRef({ workspace: state, expertTeam: accountExpertTeam });
+  const savedState = useRef(state);
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(() => {
     try {
       const saved = localStorage.getItem("whichway-sidebar-visible");
@@ -118,10 +116,16 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
   const [selectedNodeId, setSelectedNodeId] = useState(null);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [accountDialog, setAccountDialog] = useState(null);
-  const [consultationConfirmOpen, setConsultationConfirmOpen] = useState(false);
   const [archiveNotice, setArchiveNotice] = useState(false);
   const archiveNoticeTimer = useRef(null);
   useEffect(() => () => clearTimeout(archiveNoticeTimer.current), []);
+  useEffect(() => {
+    try {
+      localStorage.removeItem("whichway-saved-experts");
+    } catch {
+      /* 浏览器不允许访问存储时忽略。 */
+    }
+  }, []);
   const accountButtonRef = useRef(null);
   const accountPopoverRef = useRef(null);
   const sidebarToggleRef = useRef(null);
@@ -159,7 +163,6 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
     }
     setSelection(null);
     setSelectedNodeId(null);
-    setConsultationConfirmOpen(false);
     setView(nextView);
     setRight(true);
   };
@@ -245,7 +248,7 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
         {
           revision,
           trigger: triggerFrom(type, payload, workspace),
-          workspace: snapshotWorkspace(workspace, account ? { expertTeam: accountExpertTeam } : undefined),
+          workspace: snapshotWorkspace(workspace),
           ...(personalMemory && { personalMemory }),
         },
         controller.signal,
@@ -297,7 +300,6 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
     if (next === current) return;
     const created = next.workspaces.find((item) => item.id === next.activeWorkspaceId);
     dismissSidebarOverlay();
-    setConsultationConfirmOpen(false);
     stateRef.current = next;
     dispatch(action);
     navigate({ type: "workspace", workspaceId: created.id }, { replace: view.type === "new-conversation" });
@@ -421,10 +423,10 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
   }, [w.id, w.headDecisionId, w.decision, w.resumeDraft]);
   useEffect(() => {
     if (!onAccountSave) return;
-    if (savedState.current.workspace === state && savedState.current.expertTeam === accountExpertTeam) return;
-    savedState.current = { workspace: state, expertTeam: accountExpertTeam };
-    onAccountSave(savedState.current);
-  }, [state, accountExpertTeam, onAccountSave]);
+    if (savedState.current === state) return;
+    savedState.current = state;
+    onAccountSave({ workspace: state });
+  }, [state, onAccountSave]);
   useEffect(() => {
     setSelection(null);
   }, [state.activeWorkspaceId, view.type]);
@@ -496,21 +498,6 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
   const openDecisionDraft = (initialMessage = "") => {
     dismissSidebarOverlay();
     navigate({ type: "new-conversation", draft: createConversationDraft(), initialMessage });
-  };
-  const requestToggleConsultation = () => {
-    if (!isLiveWorkspace(w) || w.archived || busy) return;
-    if (w.expertConsultation) {
-      dispatch({ type: "SET_EXPERT_CONSULTATION", workspaceId: w.id, payload: false });
-      toast.info("已关闭专家会诊");
-      return;
-    }
-    setConsultationConfirmOpen(true);
-  };
-  const confirmEnableConsultation = () => {
-    setConsultationConfirmOpen(false);
-    if (!isLiveWorkspace(w) || w.archived) return;
-    dispatch({ type: "SET_EXPERT_CONSULTATION", workspaceId: w.id, payload: true });
-    toast.success("已开启专家会诊，小径将按需调度专家团");
   };
   const openGlobal = (type) => {
     dismissSidebarOverlay();
@@ -710,12 +697,6 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
             />
           ) : view.type === "new-conversation" ? (
             <Icebreaker key={view.draft.id} workspace={view.draft} initialMessage={view.initialMessage} send={send} />
-          ) : view.type === "experts" ? (
-            <ExpertsPage
-              onStartDecision={openDecisionDraft}
-              accountTeam={account ? accountExpertTeam : undefined}
-              onAccountTeamChange={setAccountExpertTeam}
-            />
           ) : view.type === "memory" ? (
             <MemoryEvolution
               profile={state.memoryProfile || emptyMemoryProfile}
@@ -762,7 +743,6 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
                   selectedNodeId={validSelectedNodeId}
                   onViewNode={viewDecision}
                   onBeginDraft={beginDecisionDraft}
-                  onToggleConsultation={requestToggleConsultation}
                   readOnly={readOnlyDecision || !!w.archived}
                   busy={busy}
                   cardTurn={cardTurn}
@@ -823,7 +803,6 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
               turn={activeTurn}
               selection={selection}
               onClearSelection={() => setSelection(null)}
-              onToggleConsultation={requestToggleConsultation}
               onCloseRight={() => setRight(false)}
               send={send}
             />
@@ -879,12 +858,6 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
       )}
       {accountDialog === "logout" && (
         <LogoutDialog guest={guest} onClose={closeAccountDialog} onConfirm={confirmLogout} />
-      )}
-      {consultationConfirmOpen && (
-        <ConsultationConfirmDialog
-          onClose={() => setConsultationConfirmOpen(false)}
-          onConfirm={confirmEnableConsultation}
-        />
       )}
       {accountDialog === "feedback" && (
         <FeedbackDialog

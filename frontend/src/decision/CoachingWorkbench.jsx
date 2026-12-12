@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { Button, toast } from "@heroui/react";
-import { ArrowRight, Check, CircleAlert, GitBranch, RotateCcw, Search, Sparkles, UsersRound } from "lucide-react";
+import { ArrowRight, Check, CircleAlert, GitBranch, RotateCcw, Search, Sparkles } from "lucide-react";
 import { DecisionWrapUp } from "./DecisionWrapUp.jsx";
 import { isLiveWorkspace } from "../state/index.js";
 
@@ -92,35 +92,7 @@ function CardTurnStatus({ turn }) {
 
 const customId = "__custom__";
 
-function ExpertConsultationSwitch({ enabled, disabled, onToggle }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={enabled}
-      disabled={disabled}
-      className={`consultation-switch${enabled ? " is-on" : ""}`}
-      onClick={onToggle}
-      title={enabled ? "专家会诊已开启，点击关闭" : "开启专家会诊，让小径调用专家团联合分析"}
-    >
-      <UsersRound size={13} aria-hidden="true" />
-      <span>专家会诊</span>
-      <span className="consultation-switch-track" aria-hidden="true">
-        <span className="consultation-switch-thumb" />
-      </span>
-    </button>
-  );
-}
-
-function QuestionBatchCard({
-  workspace,
-  questions,
-  send,
-  busy,
-  recommendations,
-  previousAnswers = [],
-  onToggleConsultation,
-}) {
+function QuestionBatchCard({ questions, send, busy, recommendations, previousAnswers = [] }) {
   const [drafts, setDrafts] = useState(() =>
     Object.fromEntries(previousAnswers.map(({ stepId, value }) => [stepId, value])),
   );
@@ -239,11 +211,6 @@ function QuestionBatchCard({
           </fieldset>
         ))}
         <div className="single-confirm-row">
-          <ExpertConsultationSwitch
-            enabled={Boolean(workspace?.expertConsultation)}
-            disabled={busy}
-            onToggle={onToggleConsultation || (() => send("SET_EXPERT_CONSULTATION", !workspace?.expertConsultation))}
-          />
           <Button
             size="sm"
             type="button"
@@ -336,7 +303,7 @@ function LegacyClozeStepCard({ workspace, questions, send, busy = false }) {
 /**
  * 题型二：单题选择卡（信息齐备后拍板，与上方当前演进节点一一对应）
  */
-function ChoiceStepCard({ workspace, send, locked = false, busy = false, onToggleConsultation }) {
+function ChoiceStepCard({ workspace, send, locked = false, busy = false }) {
   const candidates = workspace.candidates || [];
 
   const isCandidateBlocked = (c) =>
@@ -473,18 +440,9 @@ function ChoiceStepCard({ workspace, send, locked = false, busy = false, onToggl
         {locked ? null : (
           <div className="single-confirm-row">
             {isLiveWorkspace(workspace) && (
-              <>
-                <ExpertConsultationSwitch
-                  enabled={Boolean(workspace.expertConsultation)}
-                  disabled={busy}
-                  onToggle={
-                    onToggleConsultation || (() => send("SET_EXPERT_CONSULTATION", !workspace.expertConsultation))
-                  }
-                />
-                <Button size="sm" type="button" variant="secondary" isDisabled={busy} onPress={askXiaojing}>
-                  问问小径
-                </Button>
-              </>
+              <Button size="sm" type="button" variant="secondary" isDisabled={busy} onPress={askXiaojing}>
+                问问小径
+              </Button>
             )}
             <Button size="sm" type="submit" isDisabled={busy || !canSubmit}>
               {fact ? "提交回答" : workspace.choiceLabel || "确认选择"}
@@ -783,7 +741,6 @@ export function SingleDecisionCard({
   send,
   onBeginDraft,
   onViewNode,
-  onToggleConsultation,
   busy = false,
   turn,
 }) {
@@ -874,13 +831,11 @@ export function SingleDecisionCard({
       return (
         <QuestionBatchCard
           key={JSON.stringify([workspace.batchReplay?.nodeId, pending.map(({ id, question }) => [id, question])])}
-          workspace={workspace}
           questions={pending}
           send={send}
           busy={busy}
           recommendations={workspace.clozeAdvice}
           previousAnswers={workspace.batchReplay?.answers}
-          onToggleConsultation={onToggleConsultation}
         />
       );
     }
@@ -904,5 +859,5 @@ export function SingleDecisionCard({
     );
   }
 
-  return <ChoiceStepCard workspace={workspace} send={send} busy={busy} onToggleConsultation={onToggleConsultation} />;
+  return <ChoiceStepCard workspace={workspace} send={send} busy={busy} />;
 }

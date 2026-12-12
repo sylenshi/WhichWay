@@ -80,7 +80,10 @@ test("password registration isolates account data and logging in again reopens t
     assert.equal(accountA.avatarUrl, undefined);
     assert.notEqual(accountA.id, accountB.id);
 
-    const input = { version: 0, snapshot: { workspace: { version: 12, workspaces: [] }, expertTeam: [] } };
+    const input = {
+      version: 0,
+      snapshot: { workspace: { version: 12, workspaces: [] }, expertTeam: ["职业规划师"] },
+    };
     const put = (cookie, accountId) =>
       api("data", {
         method: "PUT",
@@ -95,7 +98,7 @@ test("password registration isolates account data and logging in again reopens t
     const again = await login("user_a");
     const returned = await load(sessionCookie(again, "whichway_session"));
     assert.equal(returned.account.id, accountA.id);
-    assert.deepEqual(returned.snapshot, input.snapshot);
+    assert.deepEqual(returned.snapshot, { workspace: input.snapshot.workspace });
     assert.equal((await api("data")).status, 401);
   } finally {
     server.close();
@@ -181,7 +184,6 @@ test("cloud account snapshots survive service restarts and reappear on a second 
     assert.equal(gate.headers.get("x-whichway-account"), account.id);
     const snapshot = {
       workspace: { version: 12, workspaces: [{ id: "sandbox", chat: [{ text: "synthetic" }] }] },
-      expertTeam: [],
     };
     const save = await api(basePath + "/data", {
       method: "PUT",
@@ -193,6 +195,25 @@ test("cloud account snapshots survive service restarts and reappear on a second 
     const phone = sessionCookie(phoneResponse, "__Host-whichway_session");
     assert.notEqual(desktop, phone);
     service.close();
+    const planted = new DatabaseSync(filename);
+    planted.prepare("UPDATE account_data SET snapshot = ? WHERE account_id = ?").run(
+      JSON.stringify({
+        workspace: {
+          version: 12,
+          workspaces: [
+            {
+              id: "sandbox",
+              expertConsultation: true,
+              expertId: "旧记录",
+              chat: [{ text: "synthetic", expertId: "职业规划师", consultations: [{ stance: "留下" }] }],
+            },
+          ],
+        },
+        expertTeam: ["职业规划师"],
+      }),
+      account.id,
+    );
+    planted.close();
     service = createLocalAccounts(options);
     assert.deepEqual(await load(phone), { account, version: 1, snapshot });
     const separateResponse = await api(basePath + "/register", {

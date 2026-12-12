@@ -5,7 +5,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
 import { initialState, freshDemoState, productState, reducer } from "./state/index.js";
 import { workspaceAtDecision } from "./lib/decision-history.js";
-import { expertCategories, experts, getExpert, getIndividualExpert } from "../../shared/experts.mjs";
 
 let server,
   App,
@@ -18,8 +17,7 @@ let server,
   DecisionComparison,
   SourceLibrary,
   ReferencePicker,
-  SingleDecisionCard,
-  ExpertsPage;
+  SingleDecisionCard;
 before(async () => {
   server = await createServer({
     server: { middlewareMode: true },
@@ -35,7 +33,6 @@ before(async () => {
   ({ SourceLibrary } = await server.ssrLoadModule("/src/documents/SourceLibrary.jsx"));
   ({ DecisionBoard, DecisionComparison } = await server.ssrLoadModule("/src/decision/DecisionBoard.jsx"));
   ({ SingleDecisionCard } = await server.ssrLoadModule("/src/decision/CoachingWorkbench.jsx"));
-  ({ ExpertsPage } = await server.ssrLoadModule("/src/pages/ExpertsPage.jsx"));
 });
 after(async () => {
   await server?.close();
@@ -370,7 +367,7 @@ test("the expanded desktop sidebar shows the main destinations and both decision
   assert.ok(mainNav);
   assert.deepEqual(
     Array.from(mainNav.matchAll(/<span>([^<]+)<\/span>/g), ([, label]) => label),
-    ["主页", "记忆偏好", "专家团队"],
+    ["主页", "记忆偏好"],
   );
   assert.match(html, /<button[^>]+aria-label="问径 WhichWay，返回主页"/);
   const sections = html.match(/<section class="sidebar-section"[\s\S]*?<\/section>/g);
@@ -394,34 +391,6 @@ test("the expanded desktop sidebar shows the main destinations and both decision
   assert.match(html, /class="account-meta"><strong>周予安<\/strong><\/span>/);
   assert.ok(!html.includes("个人账户"));
   assert.doesNotMatch(html, /aria-label="通知"|消息中心|积分/);
-});
-
-test("the expert plaza offers individual experts and preserves old team references for decisions", () => {
-  const html = render(ExpertsPage, {});
-  assert.match(html, /aria-pressed="false">我的专家团<\/button>/);
-  assert.match(html, /aria-pressed="true">专家广场<\/button>/);
-  assert.equal((html.match(/aria-label="加入专家团：/g) || []).length, experts.length);
-  assert.equal(new Set(experts.map(({ art }) => art)).size, experts.length);
-  const categories = html.match(/<div class="expert-category-filter"[^>]*>([\s\S]*?)<\/div>/)?.[1];
-  assert.deepEqual(
-    Array.from(categories.matchAll(/>([^<]+)<\/button>/g), ([, label]) => label),
-    ["全部", ...expertCategories],
-  );
-  assert.doesNotMatch(html, /aria-label="移出专家团：|召唤/);
-  const cardCategories = Array.from(
-    html.matchAll(/<span class="expert-category">([^<]+)<\/span>/g),
-    ([, category]) => category,
-  );
-  assert.deepEqual(
-    cardCategories,
-    experts.map(({ category }) => category),
-  );
-  for (const name of ["升学决策专家团", "交易分析团队"]) {
-    assert.ok(getExpert(name));
-    assert.equal(getIndividualExpert(name), undefined);
-    assert.ok(!html.includes(name));
-  }
-  assert.equal(getIndividualExpert("内容创作专家"), getExpert("内容创作专家"));
 });
 
 test("historical and hover details expose complete evidence with no editing controls", () => {
@@ -825,63 +794,6 @@ test("a static diagram offers details only on a step with a valid cell reference
   assert.match(html, /aria-label="查看引用详情"/);
   assert.match(html, /<strong>确认签约截止<\/strong>/);
   assert.ok(!html.includes('aria-label="切换对照维度"'));
-});
-
-test("live cards render the expert consultation switch next to ask-xiaojing and Companion renders consultations", () => {
-  const live = {
-    ...structuredClone(productState().workspaces.find((w) => w.id === "ws-job")),
-    id: "ws-live-consult",
-    showcase: undefined,
-    demoScenario: undefined,
-    formed: true,
-    decision: null,
-    pendingQuestions: [],
-    activeCard: {
-      kind: "choice",
-      purpose: "decision",
-      question: "先接哪份 Offer？",
-      options: [
-        { id: "offer-a", label: "A 厂", explanation: "薪资高" },
-        { id: "offer-b", label: "B 厂", explanation: "成长快" },
-      ],
-    },
-    question: "先接哪份 Offer？",
-    expertConsultation: false,
-    chat: [
-      { id: "c1", who: "you", text: "帮我对比一下" },
-      {
-        id: "c2",
-        who: "ai",
-        text: "综合来看，先核实 A 厂年终兑现比例再决定。",
-        consultations: [
-          {
-            expertId: "Offer 与薪酬顾问",
-            stance: "先看固定月薪和加班时薪。",
-            analysis: "名义总包差距小，实际净收益看工时。",
-            blindSpot: "还没确认签字费是否绑定服务期。",
-          },
-        ],
-      },
-    ],
-  };
-
-  const offHtml = render(DecisionSheet, propsFor(live));
-  assert.match(offHtml, /role="switch"[^>]*aria-checked="false"[^>]*>.*专家会诊/);
-  assert.ok(offHtml.includes("问问小径"));
-
-  const onHtml = render(DecisionSheet, propsFor({ ...live, expertConsultation: true }));
-  assert.match(onHtml, /role="switch"[^>]*aria-checked="true"[^>]*>.*专家会诊/);
-
-  const companionHtml = render(Companion, {
-    ...propsFor({ ...live, expertConsultation: true }),
-    readOnly: false,
-    onToggleConsultation() {},
-  });
-  assert.ok(companionHtml.includes("会诊已开"));
-  assert.ok(companionHtml.includes("专家会诊 · 1 位专家参与"));
-  assert.ok(companionHtml.includes("Offer 与薪酬顾问"));
-  assert.ok(companionHtml.includes("先看固定月薪和加班时薪。"));
-  assert.ok(companionHtml.includes("还没确认签字费是否绑定服务期。"));
 });
 
 test("in-flight requests disable wrap-up confirmation and resume import", async () => {

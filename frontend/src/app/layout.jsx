@@ -1,6 +1,5 @@
 import { Button, Tooltip } from "@heroui/react";
 import { BookOpen, Brain, ClipboardList, House, PanelLeftClose, PanelLeftOpen } from "lucide-react";
-import { ExpertIcon } from "../components/ExpertVisuals.jsx";
 import { RecentWorkspaces } from "../pages/RecentWorkspaces.jsx";
 import { AccountAvatar } from "./dialogs.jsx";
 import brandIcon from "../assets/whichway-symbol.png";
@@ -15,7 +14,6 @@ export const SIDEBAR_OVERLAY_MAX_WIDTH = 800;
 const sidebarDestinations = [
   { type: "home", label: "主页", Icon: House },
   { type: "memory", label: "记忆偏好", Icon: Brain },
-  { type: "experts", label: "专家团队", Icon: ExpertIcon },
 ];
 
 export function SidebarTooltip({ label, enabled = true, placement = "right", children }) {

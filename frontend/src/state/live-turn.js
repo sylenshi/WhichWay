@@ -199,7 +199,7 @@ export function mergeBackground(previous, incoming) {
 
 export function appendOrchestration(
   workspace,
-  { text, sources, citedIds, consultations, evidenceProposal, proposals, foundation, speak, visualization },
+  { text, sources, citedIds, evidenceProposal, proposals, foundation, speak, visualization },
 ) {
   const collected = mergeSources(workspace, sources);
   let next = collected.formed ? applyTableProposals(collected, proposals) : collected;
@@ -247,7 +247,6 @@ export function appendOrchestration(
     messages.push({
       ...chatLine("ai", text),
       ...(citedIds?.length && { citedIds }),
-      ...(consultations?.length && { consultations }),
     });
   }
   if (!messages.length) return next;

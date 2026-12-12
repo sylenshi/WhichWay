@@ -1,0 +1,122 @@
+.scenario-carousel {
+  --scenario-ink: #171717;
+  --scenario-muted: #5e5e60;
+  --scenario-line: #e4e4e4;
+  --scenario-subtle: #f4f4f4;
+  position: relative;
+  margin-bottom: 22px;
+}
+.scenario-carousel button:focus-visible {
+  outline-color: var(--scenario-muted);
+}
+.scenario-carousel-track {
+  display: flex;
+  gap: 14px;
+  min-width: 0;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior-inline: contain;
+}
+.scenario-carousel-track::-webkit-scrollbar {
+  display: none;
+}
+.scenario-card {
+  flex: 0 0 max(220px, calc((100% - 42px) / 3.72));
+  overflow: hidden;
+  scroll-snap-align: start;
+  border: 1px solid var(--scenario-line);
+  border-radius: 13px;
+  background: var(--paper);
+}
+.scenario-card-cover {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  isolation: isolate;
+  min-height: 82px;
+  overflow: hidden;
+  padding: 12px 16px;
+}
+.scenario-card-cover h2 {
+  z-index: 1;
+  margin: 0;
+  color: var(--scenario-ink);
+  font-size: 16px;
+  font-weight: 650;
+}
+.scenario-card-lavender {
+  background: #eae2f9;
+}
+.scenario-card-blue {
+  background: #dce9f6;
+}
+.scenario-card-sage {
+  background: #e3ede2;
+}
+.scenario-card-peach {
+  background: #f7e6da;
+}
+.scenario-card-periwinkle {
+  background: #e4e7f7;
+}
+.scenario-card-art {
+  position: absolute;
+  inset-inline-end: -3px;
+  top: -5px;
+  width: 114px;
+  aspect-ratio: 1;
+  background-repeat: no-repeat;
+  background-size: 300% 200%;
+  mask-image: linear-gradient(to right, transparent, #000 19%);
+}
+.scenario-card ul {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 10px 14px 13px;
+  list-style: none;
+}
+.scenario-card li > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  min-height: 27px;
+  padding: 3px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--scenario-muted);
+  text-align: start;
+  font-size: 13px;
+}
+.scenario-card li > button:hover {
+  color: var(--scenario-ink);
+}
+.scenario-card li > button svg {
+  flex: none;
+}
+.scenario-carousel-arrow {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  transform: translateY(-50%);
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--scenario-line);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 2px 8px #0001;
+}
+.scenario-carousel-arrow:hover {
+  background: var(--scenario-subtle);
+}
+.scenario-carousel-arrow.is-prev {
+  inset-inline-start: 5px;
+}
+.scenario-carousel-arrow.is-next {
+  inset-inline-end: 5px;
+}

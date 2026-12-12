@@ -1,16 +1,11 @@
 import { useEffect, useState } from "react";
 import { toast } from "@heroui/react";
-import { ChevronDown, Copy, LoaderCircle, ThumbsDown, ThumbsUp, UsersRound } from "lucide-react";
-import { getExpert } from "../../../shared/experts.mjs";
-import { ExpertAvatar } from "../components/ExpertVisuals.jsx";
+import { Copy, LoaderCircle, ThumbsDown, ThumbsUp } from "lucide-react";
 import brandIcon from "../assets/whichway-symbol.png";
 
 const progressLabels = {
   organizing: ["正在整理上下文", "正在结合当前决策和已确认的信息。"],
   "waiting-model": ["等待模型响应", "正在根据这段对话准备回复。"],
-  "consulting-select": ["正在匹配会诊专家", "小径正在根据当前议题挑选相关专家。"],
-  "consulting-experts": ["专家团正在会诊", "多位专家正从各自专业视角并行分析当前局面。"],
-  "consulting-synthesizing": ["小径正在汇总意见", "正在整合各位专家的共识与分歧，整理结论。"],
   "research-planning": ["正在规划资料查询", "正在确定哪些条件可以用公开资料核实。"],
   researching: ["正在查找公开资料", "正在查询与当前问题相关的资料。"],
   "research-summarizing": ["正在梳理检索结果", "正在整理找到的资料与适用条件。"],
@@ -94,53 +89,5 @@ export function ChatReplyActions({ id, text }) {
         <Copy size={14} />
       </button>
     </div>
-  );
-}
-
-export function ExpertConsultations({ consultations }) {
-  if (!Array.isArray(consultations) || !consultations.length) return null;
-  return (
-    <details className="expert-consultations" open>
-      <summary className="expert-consultations-summary">
-        <UsersRound size={13} aria-hidden="true" />
-        <span>专家会诊 · {consultations.length} 位专家参与</span>
-        <ChevronDown size={13} className="expert-consultations-chevron" aria-hidden="true" />
-      </summary>
-      <ul className="expert-consultations-list">
-        {consultations.map((item, index) => {
-          const expert = getExpert(item.expertId);
-          return (
-            <li key={[item.expertId, index].join("-")}>
-              <details className="expert-consultation-card">
-                <summary className="expert-consultation-toggle">
-                  <span className="expert-consultation-head">
-                    {expert && <ExpertAvatar expert={expert} compact />}
-                    <strong>{expert?.name || item.expertId}</strong>
-                    <span className="expert-consultation-action">
-                      <span className="expert-consultation-expand">展开全文</span>
-                      <span className="expert-consultation-collapse">收起</span>
-                      <ChevronDown size={13} aria-hidden="true" />
-                    </span>
-                  </span>
-                  <span className="expert-consultation-preview" aria-hidden="true">
-                    {[item.stance, item.analysis].filter(Boolean).join("\n")}
-                  </span>
-                </summary>
-                <div className="expert-consultation-body">
-                  {item.stance && <p className="expert-consultation-stance">{item.stance}</p>}
-                  {item.analysis && <p className="expert-consultation-analysis">{item.analysis}</p>}
-                  {item.blindSpot && (
-                    <p className="expert-consultation-blindspot">
-                      <span>盲区提醒</span>
-                      {item.blindSpot}
-                    </p>
-                  )}
-                </div>
-              </details>
-            </li>
-          );
-        })}
-      </ul>
-    </details>
   );
 }

@@ -1,5 +1,4 @@
 import { drawBoard, drawTradeoffCanvas, foundationSnapshot } from "../board/index.js";
-import { runExpertConsultation } from "../experts/consult.js";
 import {
   attachDecisionBackground,
   collectDecisionBackground,
@@ -77,8 +76,8 @@ export async function orchestrate(
   }
   if (request.trigger.type === "summary") return summaryTurn(request, env, signal, meta);
   if (request.trigger.advice) {
-    if (!request.workspace.expertConsultation) onProgress?.("waiting-model");
-    return adviceTurn(request, env, signal, meta, onProgress);
+    onProgress?.("waiting-model");
+    return adviceTurn(request, env, signal, meta);
   }
   if (request.trigger.type === "research")
     return researchTurn(request, env, signal, meta, onProgress).catch((error) => {
@@ -115,10 +114,6 @@ export async function orchestrate(
     const output = completeTurn(finalizeOutput(parsed, request.revision), request);
     return attachDecisionBackground(output, parsed, request.workspace, background);
   };
-  const consultations =
-    request.workspace.formed && request.trigger.type === "chat" && request.workspace.expertConsultation
-      ? await runExpertConsultation(request, env, signal, onProgress, meta)
-      : [];
   const canResearch =
     !guiding &&
     !request.workspace.attachments?.length &&
@@ -137,7 +132,7 @@ export async function orchestrate(
       ? attachBoard(request, result, signal, meta, early)
       : result;
   try {
-    const turn = await generateOnce(request, env, "", signal, onProgress, research, meta, background, consultations);
+    const turn = await generateOnce(request, env, "", signal, onProgress, research, meta, background);
     logEvent({
       ...meta,
       event: "model",
@@ -174,7 +169,6 @@ export async function orchestrate(
         research,
         meta,
         background,
-        consultations,
       );
       logEvent({
         ...meta,

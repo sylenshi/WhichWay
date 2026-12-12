@@ -1,13 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, ScrollShadow } from "@heroui/react";
-import { PanelRight, UsersRound, X } from "lucide-react";
-import { getExpert } from "../../../shared/experts.mjs";
-import { ExpertAvatar } from "../components/ExpertVisuals.jsx";
+import { PanelRight, X } from "lucide-react";
 import brandIcon from "../assets/whichway-symbol.png";
 import { SentDocument, documentOnlyMessage } from "../documents/DocumentAttachment.jsx";
 import { InlineCitations } from "../documents/SourceLibrary.jsx";
-import { isLiveWorkspace } from "../state/index.js";
-import { ChatProgress, ChatReplyActions, ExpertConsultations } from "./ChatResponse.jsx";
+import { ChatProgress, ChatReplyActions } from "./ChatResponse.jsx";
 import { SideComposer } from "./Composer.jsx";
 
 export function Companion({
@@ -18,7 +15,6 @@ export function Companion({
   turn,
   selection,
   onClearSelection,
-  onToggleConsultation,
   onCloseRight,
   send,
 }) {
@@ -62,20 +58,6 @@ export function Companion({
           <span>决策 Copilot</span>
         </div>
         <div className="agent-head-actions">
-          {!readOnly && isLiveWorkspace(workspace) && onToggleConsultation && (
-            <button
-              type="button"
-              role="switch"
-              aria-checked={Boolean(workspace.expertConsultation)}
-              disabled={busy}
-              className={`agent-consult-toggle${workspace.expertConsultation ? " is-on" : ""}`}
-              onClick={onToggleConsultation}
-              title={workspace.expertConsultation ? "专家会诊已开启，点击关闭" : "开启专家会诊"}
-            >
-              <UsersRound size={12} aria-hidden="true" />
-              <span>{workspace.expertConsultation ? "会诊已开" : "专家会诊"}</span>
-            </button>
-          )}
           <Button
             isIconOnly
             variant="ghost"
@@ -100,19 +82,14 @@ export function Companion({
           <div
             className={`chat-message ${m.who === "you" ? "user" : "assistant"}`}
             key={m.id}
-            aria-label={m.who === "you" ? "你" : getExpert(m.expertId)?.name || "小径"}
+            aria-label={m.who === "you" ? "你" : "小径"}
           >
             {m.who !== "you" && (
               <div className="chat-who">
-                {getExpert(m.expertId) ? (
-                  <ExpertAvatar expert={getExpert(m.expertId)} compact />
-                ) : (
-                  <img src={brandIcon} width="16" height="16" alt="" />
-                )}
-                <span>{getExpert(m.expertId)?.name || "小径"}</span>
+                <img src={brandIcon} width="16" height="16" alt="" />
+                <span>小径</span>
               </div>
             )}
-            {m.who !== "you" && <ExpertConsultations consultations={m.consultations} />}
             <p>{m.text}</p>
             <SentDocument attachment={m.attachment} />
             <InlineCitations workspace={workspace} ids={m.citedIds} />

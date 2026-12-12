@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Button } from "@heroui/react";
 import { ArrowRight, Brain, ChevronRight, ClipboardList } from "lucide-react";
-import { DecisionScenarioCarousel } from "./ExpertsPage.jsx";
+import { DecisionScenarioCarousel } from "./DecisionScenarioCarousel.jsx";
 import mascotArt from "../assets/home-xiaojing-brand.webp";
 import brandIcon from "../assets/whichway-symbol.png";
 import educationArt from "../assets/home-sample-education-coral.webp";

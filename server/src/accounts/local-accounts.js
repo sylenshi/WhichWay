@@ -10,7 +10,6 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
-import { parseSavedExpertNames } from "../../../shared/experts.mjs";
 
 import { demoSnapshot } from "./demo-account.js";
 
@@ -21,6 +20,23 @@ const dummySalt = randomBytes(16);
 const dummyHash = scryptSync("whichway-account-dummy", dummySalt, keyLength);
 const digest = (token) => createHash("sha256").update(token).digest("hex");
 const usernamePattern = /^[a-z0-9_]{3,32}$/;
+const expertSnapshotKeys = new Set(["expertTeam", "expertConsultation", "expertId", "consultations"]);
+
+function stripExpertSnapshot(value) {
+  if (Array.isArray(value)) return value.map(stripExpertSnapshot);
+  if (!value || typeof value !== "object") return value;
+  const next = {};
+  for (const [key, child] of Object.entries(value)) {
+    if (expertSnapshotKeys.has(key)) continue;
+    next[key] = stripExpertSnapshot(child);
+  }
+  return next;
+}
+
+function storedSnapshot(snapshot) {
+  const cleaned = stripExpertSnapshot(snapshot);
+  return JSON.stringify({ workspace: cleaned.workspace });
+}
 
 function normalizeUsername(value) {
   if (typeof value !== "string") return null;
@@ -100,6 +116,23 @@ export function createLocalAccounts({ filename, readBody, basePath = "/orchestra
   }
 
   retireZhihuAccounts();
+
+  function scrubStoredSnapshots() {
+    const rows = db.prepare("SELECT account_id, snapshot FROM account_data WHERE snapshot IS NOT NULL").all();
+    const update = db.prepare("UPDATE account_data SET snapshot = ? WHERE account_id = ?");
+    for (const row of rows) {
+      let parsed;
+      try {
+        parsed = JSON.parse(row.snapshot);
+      } catch {
+        continue;
+      }
+      const next = storedSnapshot(parsed);
+      if (next !== row.snapshot) update.run(next, row.account_id);
+    }
+  }
+
+  scrubStoredSnapshots();
 
   function requestIsSecure(req) {
     const forwarded = String(req.headers["x-forwarded-proto"] || "")
@@ -295,7 +328,7 @@ export function createLocalAccounts({ filename, readBody, basePath = "/orchestra
       return reply(res, 200, {
         account,
         version: row?.version || 0,
-        snapshot: row?.snapshot ? JSON.parse(row.snapshot) : null,
+        snapshot: row?.snapshot ? stripExpertSnapshot(JSON.parse(row.snapshot)) : null,
       });
     }
     if (req.headers["x-whichway-account"] !== account.id) {
@@ -311,15 +344,11 @@ export function createLocalAccounts({ filename, readBody, basePath = "/orchestra
         !Number.isSafeInteger(version) ||
         version < 0 ||
         ![11, 12].includes(snapshot?.workspace?.version) ||
-        !Array.isArray(snapshot?.workspace?.workspaces) ||
-        !Array.isArray(snapshot.expertTeam)
+        !Array.isArray(snapshot?.workspace?.workspaces)
       ) {
         return err(res, 400, "保存的数据格式无效。");
       }
-      const stored = JSON.stringify({
-        workspace: snapshot.workspace,
-        expertTeam: parseSavedExpertNames(JSON.stringify(snapshot.expertTeam)),
-      });
+      const stored = storedSnapshot(snapshot);
       db.prepare("INSERT OR IGNORE INTO account_data VALUES (?, 0, NULL)").run(account.id);
       const result = db
         .prepare("UPDATE account_data SET version = version + 1, snapshot = ? WHERE account_id = ? AND version = ?")

@@ -11,11 +11,25 @@ export const defaultArenaIds = (candidates) => {
   return prioritized.slice(0, Math.min(2, prioritized.length)).map((c) => c.id);
 };
 
-export const normalizeWorkspace = ({ expertId: _legacyExpertId, ...w }) => {
+function withoutExpertTrace(message) {
+  if (!message || typeof message !== "object") return message;
+  const { expertId: _expertId, consultations: _consultations, ...rest } = message;
+  return rest;
+}
+
+export const normalizeWorkspace = ({ expertId: _legacyExpertId, expertConsultation: _legacyConsultation, ...w }) => {
   const candidates = Array.isArray(w.candidates) ? w.candidates : [];
   const validArena = Array.isArray(w.arenaIds)
     ? w.arenaIds.filter((id) => candidates.some((c) => c.id === id)).slice(0, 3)
     : [];
+  const chat = Array.isArray(w.chat) ? w.chat.map(withoutExpertTrace) : w.chat;
+  const decisionNodes = Array.isArray(w.decisionNodes)
+    ? w.decisionNodes.map((node) =>
+        Array.isArray(node?.snapshot?.chat)
+          ? { ...node, snapshot: { ...node.snapshot, chat: node.snapshot.chat.map(withoutExpertTrace) } }
+          : node,
+      )
+    : w.decisionNodes;
   return {
     framework: "selection",
     stage: "evidence",
@@ -31,6 +45,8 @@ export const normalizeWorkspace = ({ expertId: _legacyExpertId, ...w }) => {
     branches: Array.isArray(w.branches) ? w.branches : [],
     suggestions: Array.isArray(w.suggestions) ? w.suggestions : [],
     ...w,
+    ...(chat !== undefined && { chat }),
+    ...(decisionNodes !== undefined && { decisionNodes }),
     arenaIds: validArena.length ? validArena : defaultArenaIds(candidates),
     formed: w.formed ?? candidates.length > 0,
   };

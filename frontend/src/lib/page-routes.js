@@ -2,7 +2,6 @@ const paths = {
   home: "/home",
   login: "/login",
   "new-conversation": "/chat",
-  experts: "/experts",
   memory: "/memory",
 };
 

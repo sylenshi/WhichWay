@@ -214,7 +214,6 @@ export function finalizeResearch(result, parsed, request, research) {
       text,
       ...(sources.length && { sources }),
       ...(citedIds.length && { citedIds }),
-      ...(result.copilot?.consultations?.length && { consultations: result.copilot.consultations }),
     },
     tableProposals: [],
     researched: true,
