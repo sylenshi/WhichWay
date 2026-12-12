@@ -20,16 +20,10 @@ async function api(basePath, action, { method = "GET", body, accountId } = {}) {
   return result;
 }
 
-const guestKey = "whichway-dev-guest";
-
-export function LocalAccountDevelopment({ cloud = false }) {
-  const basePath = cloud ? "/orchestrate/account" : "/orchestrate/local";
+export function LocalAccountDevelopment() {
+  const basePath = "/orchestrate/account";
   const [data, setData] = useState(undefined);
   const [error, setError] = useState("");
-  const [guest, setGuest] = useState(() => {
-    try { return sessionStorage.getItem(guestKey) === "yes"; }
-    catch { return false; }
-  });
   const [saveError, setSaveError] = useState(null);
   const [demoPending, setDemoPending] = useState(false);
   const [authPending, setAuthPending] = useState(false);
@@ -44,7 +38,7 @@ export function LocalAccountDevelopment({ cloud = false }) {
   useEffect(() => {
     void load().catch(() => {
       setData(null);
-      setError(cloud ? "无法连接账号服务，请稍后重试。" : "无法连接账号服务，可先以游客身份浏览。");
+      setError("无法连接账号服务，请稍后重试。");
     });
   }, []);
 
@@ -66,7 +60,7 @@ export function LocalAccountDevelopment({ cloud = false }) {
   }, []);
 
   useEffect(() => {
-    if (!cloud || !accountId) return;
+    if (!accountId) return;
     const controller = new AbortController();
     const checkSession = async () => {
       try {
@@ -90,7 +84,7 @@ export function LocalAccountDevelopment({ cloud = false }) {
       window.removeEventListener("pageshow", onPageShow);
       window.removeEventListener(sessionExpiredEvent, endSession);
     };
-  }, [cloud, accountId, basePath, endSession]);
+  }, [accountId, basePath, endSession]);
   const save = useCallback((snapshot) => {
     const queue = saveState.current;
     queue.pending = snapshot;
@@ -106,7 +100,7 @@ export function LocalAccountDevelopment({ cloud = false }) {
             });
             queue.version = version;
           } catch (failure) {
-            if (cloud && failure.status === 401) {
+            if (failure.status === 401) {
               endSession();
               break;
             }
@@ -121,18 +115,7 @@ export function LocalAccountDevelopment({ cloud = false }) {
         queue.request = null;
       }
     })();
-  }, [basePath, accountId, cloud, endSession]);
-
-  function changeGuest(active) {
-    setGuest(active);
-    setError("");
-    try {
-      if (active) sessionStorage.setItem(guestKey, "yes");
-      else sessionStorage.removeItem(guestKey);
-    } catch {
-      // 游客可以继续使用当前页面。
-    }
-  }
+  }, [basePath, accountId, endSession]);
 
   async function logout() {
     try {
@@ -140,11 +123,10 @@ export function LocalAccountDevelopment({ cloud = false }) {
       await queue.request;
       if (queue.failed) return;
       await api(basePath, "logout", { method: "POST", body: {}, accountId });
-      if (cloud) history.replaceState(null, "", "/login");
+      history.replaceState(null, "", "/login");
       setData(null);
-      changeGuest(false);
     } catch (failure) {
-      if (cloud && failure.status === 401) endSession();
+      if (failure.status === 401) endSession();
       else setError(failure.message);
     }
   }
@@ -177,7 +159,7 @@ export function LocalAccountDevelopment({ cloud = false }) {
     }
   }
 
-  const showingLogin = data === null && (cloud || !guest);
+  const showingLogin = data === null;
   useEffect(() => {
     if (!showingLogin) return;
     const showLogin = () => {
@@ -208,17 +190,12 @@ export function LocalAccountDevelopment({ cloud = false }) {
     );
   }
 
-  if (!cloud && guest && data !== undefined) {
-    return <App key="guest" guest onAccountLogout={() => changeGuest(false)} />;
-  }
-
   if (data === undefined && !error) {
     return <main className="login-preview"><p role="status">正在检查会话…</p></main>;
   }
 
   return (
     <LoginPreview error={error} pending={authPending} onSubmit={authenticate}
-      onBrowseAsGuest={cloud ? undefined : () => changeGuest(true)}
-      onDemoLogin={cloud ? startDemo : undefined} demoPending={demoPending} />
+      onDemoLogin={startDemo} demoPending={demoPending} />
   );
 }

@@ -39,7 +39,7 @@ import {
   decisionGraphLayout,
   activeLineageIds,
 } from "./decision-history.js";
-import { assembleProduct, canStartDecisionGuidance, createConversationDraft, formFoundation, initialState, isLiveWorkspace, reducer, loadState, storageKey } from "./state.js";
+import { assembleProduct, canStartDecisionGuidance, createConversationDraft, formFoundation, initialState, isLiveWorkspace, reducer, loadState } from "./state.js";
 import { automaticWrapUpDue, questionBatchTitle } from "./decision-stage.js";
 import { pagePath, pageRoute } from "./page-routes.js";
 import { orchestrationErrorMessage, requestOrchestration, snapshotWorkspace, triggerFrom } from "./orchestrate.js";
@@ -1466,17 +1466,10 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
     viewDecision(w.decision ? historyWorkspace.headDecisionId : null);
   }, [w.id, w.headDecisionId, w.decision, w.resumeDraft]);
   useEffect(() => {
-    if (onAccountSave) {
-      if (savedState.current.workspace === state && savedState.current.expertTeam === accountExpertTeam) return;
-      savedState.current = { workspace: state, expertTeam: accountExpertTeam };
-      onAccountSave(savedState.current);
-      return;
-    }
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(state));
-    } catch {
-      toast.danger("保存失败，请检查浏览器存储设置");
-    }
+    if (!onAccountSave) return;
+    if (savedState.current.workspace === state && savedState.current.expertTeam === accountExpertTeam) return;
+    savedState.current = { workspace: state, expertTeam: accountExpertTeam };
+    onAccountSave(savedState.current);
   }, [state, accountExpertTeam, onAccountSave]);
   useEffect(() => {
     setSelection(null);

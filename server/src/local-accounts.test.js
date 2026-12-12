@@ -25,16 +25,15 @@ function sessionCookie(response, name) {
 
 test("password registration isolates account data and logging in again reopens the same space", async () => {
   let origin;
-  const service = createLocalAccounts({
-    filename: ":memory:",
-    origin: "http://127.0.0.1:5180",
-    readBody,
+  const service = createLocalAccounts({ filename: ":memory:", readBody });
+  const server = http.createServer((req, res) => {
+    req.headers.host = "127.0.0.1:5180";
+    service.handle(req, res, new URL(req.url, origin).pathname);
   });
-  const server = http.createServer((req, res) => service.handle(req, res, new URL(req.url, origin).pathname));
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   origin = `http://127.0.0.1:${server.address().port}`;
-  const api = (path, init) => fetch(`${origin}/orchestrate/local/${path}`, { ...init, redirect: "manual" });
+  const api = (path, init) => fetch(`${origin}/orchestrate/account/${path}`, { ...init, redirect: "manual" });
   const headers = { Origin: "http://127.0.0.1:5180", "Content-Type": "application/json" };
   const register = (username, secret = password) => api("register", {
     method: "POST", headers, body: JSON.stringify({ username, password: secret }),
@@ -55,8 +54,8 @@ test("password registration isolates account data and logging in again reopens t
 
     const created = await register("User_A");
     assert.equal(created.status, 201);
-    const firstCookie = sessionCookie(created, "whichway_dev_session");
-    assert.match(created.headers.getSetCookie().find((item) => item.startsWith("whichway_dev_session=")), /HttpOnly/);
+    const firstCookie = sessionCookie(created, "whichway_session");
+    assert.match(created.headers.getSetCookie().find((item) => item.startsWith("whichway_session=")), /HttpOnly/);
     assert.equal((await register("user_a")).status, 409);
 
     const wrong = await login("user_a", "wrong-password");
@@ -66,7 +65,7 @@ test("password registration isolates account data and logging in again reopens t
     assert.equal((await wrong.clone().json()).error, (await missing.json()).error);
 
     const second = await register("user_b");
-    const cookieB = sessionCookie(second, "whichway_dev_session");
+    const cookieB = sessionCookie(second, "whichway_session");
     const load = async (cookie) => (await api("data", { headers: { Cookie: cookie } })).json();
     const accountA = (await load(firstCookie)).account;
     const accountB = (await load(cookieB)).account;
@@ -85,7 +84,7 @@ test("password registration isolates account data and logging in again reopens t
     assert.equal((await load(cookieB)).snapshot, null);
 
     const again = await login("user_a");
-    const returned = await load(sessionCookie(again, "whichway_dev_session"));
+    const returned = await load(sessionCookie(again, "whichway_session"));
     assert.equal(returned.account.id, accountA.id);
     assert.deepEqual(returned.snapshot, input.snapshot);
     assert.equal((await api("data")).status, 401);
@@ -131,7 +130,7 @@ test("cloud account snapshots survive service restarts and reappear on a second 
   previous.close();
 
   const basePath = "/orchestrate/account";
-  const options = { filename, origin, basePath, cloud: true, readBody };
+  const options = { filename, basePath, readBody };
   let service = createLocalAccounts(options);
   const server = http.createServer((req, res) => {
     req.headers.host = new URL(origin).host;

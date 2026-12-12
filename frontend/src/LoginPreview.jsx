@@ -16,7 +16,7 @@ export function LoginPreview({
     ? "登录后可跨设备同步决策、记忆和专家团。"
     : onDemoLogin
       ? "使用账号密码登录，可在不同设备同步决策、记忆和专家团。"
-      : "使用账号密码登录。游客记录仍保存在当前浏览器。";
+      : "使用账号密码登录。决策、记忆和专家团保存在服务端。";
 
   function choose(next) {
     setMode(next);

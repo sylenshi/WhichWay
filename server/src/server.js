@@ -1,5 +1,6 @@
 import http from "node:http";
 import { readFileSync } from "node:fs";
+import path from "node:path";
 import { parseEnv } from "node:util";
 import { fileURLToPath } from "node:url";
 import { ORCHESTRATE_TIMEOUT_MS, orchestrate } from "./agent.js";
@@ -124,8 +125,6 @@ async function respondToDocument(req, res) {
 }
 
 async function loadAccounts() {
-  const cloud = process.env.WHICHWAY_CLOUD_ACCOUNTS === "1";
-  if (!cloud && process.env.WHICHWAY_LOCAL_ACCOUNTS !== "1") return null;
   const { createLocalAccounts } = await import("./local-accounts.js");
   let config = {};
   try {
@@ -134,27 +133,12 @@ async function loadAccounts() {
     if (error.code !== "ENOENT") throw error;
   }
   const settings = { ...config, ...process.env };
-  const origin = cloud ? settings.WHICHWAY_PUBLIC_ORIGIN : settings.WHICHWAY_LOCAL_ORIGIN || "http://127.0.0.1:5180";
-  if (cloud && (!origin || !origin.startsWith("https://") || new URL(origin).origin !== origin)) {
-    throw new Error("WHICHWAY_PUBLIC_ORIGIN must be an HTTPS origin");
-  }
-  const allowedOrigins = new Set([origin, ...(cloud
-    ? (settings.WHICHWAY_ADDITIONAL_ORIGINS || "").split(",").map(value => value.trim()).filter(Boolean)
-    : [])]);
-  if (cloud && [...allowedOrigins].some(value => !value.startsWith("https://") || new URL(value).origin !== value)) {
-    throw new Error("Additional public origins must be HTTPS origins");
-  }
-  const basePath = cloud ? "/orchestrate/account" : "/orchestrate/local";
-  const filename = cloud ? settings.WHICHWAY_ACCOUNT_DB : settings.WHICHWAY_LOCAL_DB ||
-    fileURLToPath(new URL("../local-data/accounts.sqlite", import.meta.url));
-  if (cloud && !filename?.startsWith("/")) {
-    throw new Error("WHICHWAY_ACCOUNT_DB must be an absolute persistent database path");
-  }
+  const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+  const filename = path.resolve(projectRoot, settings.WHICHWAY_ACCOUNT_DB || "server/local-data/accounts.sqlite");
+  const basePath = "/orchestrate/account";
   return {
-    basePath, ...(cloud && { protectedOrigin: origin }),
-    service: createLocalAccounts({
-      filename, origin, readBody, basePath, cloud, allowedOrigins,
-    }),
+    basePath,
+    service: createLocalAccounts({ filename, readBody, basePath }),
   };
 }
 
@@ -173,7 +157,7 @@ const server = http.createServer(async (req, res) => {
     }
     return;
   }
-  if (accounts?.protectedOrigin && ["/orchestrate", documentEndpoint, resumeEndpoint].includes(path)) {
+  if (["/orchestrate", documentEndpoint, resumeEndpoint].includes(path)) {
     if (!accounts.service.session(req)) return accounts.service.authRequired(res);
     if (req.method !== "GET" && !accounts.service.isSameOrigin(req)) {
       res.writeHead(403, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });

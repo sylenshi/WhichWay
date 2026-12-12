@@ -39,10 +39,8 @@ function isUniqueViolation(error) {
 }
 
 export function createLocalAccounts({
-  filename, origin, readBody, allowedOrigins = new Set([origin]),
-  basePath = "/orchestrate/local", cloud = false,
+  filename, readBody, basePath = "/orchestrate/account",
 }) {
-  const sessionCookie = cloud ? "__Host-whichway_session" : "whichway_dev_session";
   mkdirSync(dirname(filename), { recursive: true, mode: 0o700 });
   const db = new DatabaseSync(filename);
   db.exec(`
@@ -92,10 +90,20 @@ export function createLocalAccounts({
 
   retireZhihuAccounts();
 
+  function requestIsSecure(req) {
+    const forwarded = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim();
+    if (forwarded) return forwarded === "https";
+    return (req.headers.origin || "").startsWith("https://");
+  }
+
   function isSameOrigin(req) {
     const requestOrigin = req.headers.origin;
-    if (!allowedOrigins.has(requestOrigin)) return false;
-    return !cloud || new URL(requestOrigin).host === req.headers.host;
+    if (!requestOrigin || !req.headers.host) return false;
+    try {
+      return new URL(requestOrigin).host === req.headers.host;
+    } catch {
+      return false;
+    }
   }
 
   function cookieValue(req, name) {
@@ -106,7 +114,7 @@ export function createLocalAccounts({
   }
 
   function cookieToken(req) {
-    return cookieValue(req, sessionCookie);
+    return cookieValue(req, "__Host-whichway_session") || cookieValue(req, "whichway_session");
   }
 
   function session(req) {
@@ -120,9 +128,12 @@ export function createLocalAccounts({
         AND (d.account_id IS NOT NULL OR a.password_hash != '')`).get(digest(token), Date.now(), Date.now()) || null;
   }
 
-  const secure = origin.startsWith("https:") ? "; Secure" : "";
-  const sessionPath = cloud ? "/" : "/orchestrate";
-  const sessionHeader = (token) => `${sessionCookie}=${token}; HttpOnly; SameSite=Lax; Path=${sessionPath}; Max-Age=${token ? sessionSeconds : 0}${secure}`;
+  const sessionHeader = (req, token) => {
+    const https = requestIsSecure(req);
+    const name = https ? "__Host-whichway_session" : "whichway_session";
+    const secure = https ? "; Secure" : "";
+    return `${name}=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${token ? sessionSeconds : 0}${secure}`;
+  };
 
   function issueSession(req, accountId) {
     const previous = cookieToken(req);
@@ -153,13 +164,13 @@ export function createLocalAccounts({
       db.exec("ROLLBACK");
       throw error;
     }
-    return reply(res, 201, { ok: true }, token);
+    return reply(res, 201, { ok: true }, token, req);
   }
 
-  function reply(res, status, data, token) {
+  function reply(res, status, data, token, req) {
     const headers = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
     if (token !== undefined) {
-      headers["Set-Cookie"] = sessionHeader(token);
+      headers["Set-Cookie"] = sessionHeader(req, token);
     }
     res.writeHead(status, headers);
     res.end(JSON.stringify(data));
@@ -184,7 +195,7 @@ export function createLocalAccounts({
       if (isUniqueViolation(error)) return err(res, 409, "这个账号已经注册。");
       throw error;
     }
-    return reply(res, 201, { ok: true }, issueSession(req, accountId));
+    return reply(res, 201, { ok: true }, issueSession(req, accountId), req);
   }
 
   async function login(req, res, body) {
@@ -194,16 +205,16 @@ export function createLocalAccounts({
       : null;
     const passwordAccount = row?.salt && row.password_hash ? row : null;
     if (!await credentialsMatch(body?.password, passwordAccount)) return invalidCredentials(res);
-    return reply(res, 200, { ok: true }, issueSession(req, row.id));
+    return reply(res, 200, { ok: true }, issueSession(req, row.id), req);
   }
 
   async function handle(req, res, path) {
     if (!path.startsWith(basePath + "/")) return err(res, 404, "接口不存在。");
     const action = path.slice(basePath.length + 1);
     const method = req.method;
-    const demoLogin = cloud && action === "demo" && method === "POST";
+    const demoLogin = action === "demo" && method === "POST";
     const credentials = method === "POST" && (action === "register" || action === "login");
-    if (!["data", "logout"].includes(action) && !(cloud && action === "session" && method === "GET") && !demoLogin && !credentials) {
+    if (!["data", "logout"].includes(action) && !(action === "session" && method === "GET") && !demoLogin && !credentials) {
       return err(res, 404, "接口不存在。");
     }
     if (method !== "GET" && (!isSameOrigin(req) ||
@@ -236,7 +247,7 @@ export function createLocalAccounts({
     }
     if (method === "POST" && action === "logout") {
       db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(digest(cookieToken(req)));
-      return reply(res, 200, { ok: true }, "");
+      return reply(res, 200, { ok: true }, "", req);
     }
     if (method === "PUT" && action === "data") {
       const { version, snapshot } = body || {};

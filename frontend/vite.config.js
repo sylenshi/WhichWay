@@ -8,7 +8,7 @@ export default defineConfig({
     proxy: {
       "/orchestrate": {
         target: process.env.WHICHWAY_DEV_API || "http://127.0.0.1:8787",
-        changeOrigin: true,
+        changeOrigin: false,
         timeout: 330_000,
         proxyTimeout: 330_000,
       },
