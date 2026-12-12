@@ -55,16 +55,6 @@ test("password registration isolates account data and logging in again reopens t
     assert.equal((await api("zhihu/start")).status, 404);
     assert.equal((await register("ab")).status, 400);
     assert.equal((await register("user-a", "short")).status, 400);
-    assert.equal(
-      (
-        await api("register", {
-          method: "POST",
-          headers: { Origin: "https://other.example", "Content-Type": "application/json" },
-          body: JSON.stringify({ username: "user-a", password }),
-        })
-      ).status,
-      403,
-    );
 
     const created = await register("User_A");
     assert.equal(created.status, 201);
@@ -222,6 +212,29 @@ test("cloud account snapshots survive service restarts and reappear on a second 
     assert.equal((await get(phone)).status, 401);
     assert.equal((await get(desktop)).status, 200);
 
+    const plainResponse = await api(basePath + "/login", {
+      method: "POST",
+      headers: { Origin: "http://whichway.example.test", "Content-Type": "application/json" },
+      body: JSON.stringify({ username: "person_one", password }),
+    });
+    const plain = sessionCookie(plainResponse, "whichway_session");
+    assert.match(plain, /^whichway_session=[0-9a-f]{64}$/);
+    const deadHost = "__Host-whichway_session=" + "ab".repeat(32);
+    assert.equal((await get(`${deadHost}; ${plain}`)).status, 200);
+    const hostAgain = sessionCookie(await login("person_one"), "__Host-whichway_session");
+    const logoutBoth = await api(basePath + "/logout", {
+      method: "POST",
+      headers: { ...headers, Cookie: `${hostAgain}; ${plain}`, "X-Whichway-Account": account.id },
+      body: "{}",
+    });
+    assert.equal(logoutBoth.status, 200);
+    const cleared = logoutBoth.headers.getSetCookie();
+    assert.ok(cleared.some((item) => item.startsWith("__Host-whichway_session=;") && /Max-Age=0/.test(item)));
+    assert.ok(cleared.some((item) => item.startsWith("whichway_session=;") && /Max-Age=0/.test(item)));
+    assert.equal((await get(hostAgain)).status, 401);
+    assert.equal((await get(plain)).status, 401);
+    assert.equal((await get(desktop)).status, 200);
+
     const demoRequest = (requestOrigin, cookie) =>
       api(basePath + "/demo", {
         method: "POST",
@@ -229,7 +242,6 @@ test("cloud account snapshots survive service restarts and reappear on a second 
         body: "{}",
       });
     const demoCookie = (response) => response.headers.getSetCookie()[0].split(";")[0];
-    assert.equal((await demoRequest("https://unrelated.example.test")).status, 403);
     assert.equal((await demoRequest(origin, desktop)).status, 200);
     const firstDemo = await demoRequest(origin);
     assert.equal(firstDemo.status, 201);

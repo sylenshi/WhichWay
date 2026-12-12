@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { assembleProduct, productState, reducer } from "./index.js";
-import { decisionSnapshot } from "../lib/decision-history.js";
+import { decisionSnapshot, workspaceAtDecision } from "../lib/decision-history.js";
 import { snapshotWorkspace, triggerFrom } from "../lib/orchestrate.js";
 
 const active = (state) => state.workspaces.find((workspace) => workspace.id === state.activeWorkspaceId);
@@ -946,4 +946,93 @@ test("expert consultation toggle persists per workspace, flows into snapshots, a
 
   state = send(state, "SET_EXPERT_CONSULTATION", false);
   assert.equal(active(state).expertConsultation, false);
+});
+
+test("a closed decision ignores a late orchestration result", () => {
+  let state = send(productState(), "SEND_CHAT", "我想选择深造方向");
+  state = send(state, "APPLY_TURN", { revision: "1", copilot: { text: "草案" }, foundation });
+  state = send(state, "ACCEPT_INSIGHT", active(state).chat.at(-1).insight.id);
+  const markdown = "## 当前进展\n先记下来";
+  state = send(state, "APPLY_TURN", {
+    revision: String(active(state).revision),
+    copilot: { text: "纪要已整理" },
+    wrapUp: { state: "ready", markdown },
+  });
+  state = send(state, "CONFIRM_WRAP_UP", { state: "ready", markdown });
+  const closed = active(state);
+  assert.equal(closed.closure.status, "closed");
+  const late = send(state, "APPLY_TURN", {
+    revision: String(closed.revision),
+    speak: true,
+    copilot: {
+      text: "这句不该写进已经收尾的决策。",
+      sources: [{ id: "late", title: "迟到来源", kind: "网页", date: "2026-01-01", text: "不该写入", url: "" }],
+    },
+    tableProposals: [{ op: "add-candidate", candidate: { label: "新选项" } }],
+  });
+  assert.equal(active(late), closed);
+});
+
+test("restoring another branch drops advice that belonged to the previous one", () => {
+  let state = send(productState(), "SEND_CHAT", "实习要不要离开");
+  const card = {
+    kind: "choice",
+    purpose: "fact",
+    question: "你打算怎么走？",
+    options: [
+      { id: "quit", label: "先离职" },
+      { id: "stay", label: "边做边找" },
+    ],
+  };
+  state = send(state, "APPLY_TURN", { revision: "1", copilot: { text: "草案" }, foundation: { ...foundation, card } });
+  state = send(state, "ACCEPT_INSIGHT", active(state).chat.at(-1).insight.id);
+  state = send(state, "ANSWER_CHOICE", { choiceId: "stay" });
+  const nodeId = active(state).decisionNodes.at(-1).id;
+  const advised = {
+    ...state,
+    workspaces: state.workspaces.map((workspace) =>
+      workspace.id === state.activeWorkspaceId
+        ? {
+            ...workspace,
+            choiceAdvice: { question: "你打算怎么走？", optionId: "stay" },
+            clozeAdvice: [{ stepId: "q1", question: "旧建议" }],
+            guidancePending: true,
+            branchDrafts: {
+              ...(workspace.branchDrafts || {}),
+              [nodeId]: { question: "暂存题", formed: true, closure: null },
+            },
+          }
+        : workspace,
+    ),
+  };
+  const switched = active(send(advised, "SWITCH_TO_NODE_BRANCH", { nodeId }));
+  assert.equal(switched.choiceAdvice, null);
+  assert.equal(switched.clozeAdvice, null);
+  assert.equal(switched.guidancePending, false);
+  const reopened = active(send(advised, "ACTIVATE_BRANCH_DRAFT", { baseNodeId: nodeId }));
+  assert.equal(reopened.question, "暂存题");
+  assert.equal(reopened.choiceAdvice, null);
+  assert.equal(reopened.clozeAdvice, null);
+  assert.equal(reopened.guidancePending, false);
+  const viewed = workspaceAtDecision(advised.workspaces.find((workspace) => workspace.id === advised.activeWorkspaceId), nodeId);
+  assert.equal(viewed.choiceAdvice, null);
+  assert.equal(viewed.clozeAdvice, null);
+  assert.equal(viewed.guidancePending, false);
+});
+
+test("a stale memory edit does not replace entries imported under a newer revision", () => {
+  const state = productState();
+  const revision = state.memoryProfile?.revision ?? 0;
+  const imported = send(state, "UPDATE_MEMORY_PROFILE", {
+    operation: "import",
+    revision,
+    entries: [{ section: "偏好", text: "简历里新增的一条偏好" }],
+  });
+  assert.equal(imported.memoryProfile.revision, revision + 1);
+  const stale = send(imported, "UPDATE_MEMORY_PROFILE", {
+    operation: "edit",
+    revision,
+    edits: [{ operation: "add", section: "偏好", text: "这次编辑不该写上" }],
+  });
+  assert.equal(stale, imported);
 });

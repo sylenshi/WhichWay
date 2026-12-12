@@ -18,7 +18,7 @@ const uploadTypes = new Map([
   ["docx", resumeDocxType],
 ]);
 
-export function ResumeImport({ onImport }) {
+export function ResumeImport({ onImport, disabled = false }) {
   const fileInput = useRef(null);
   const pending = useRef(null);
   const [file, setFile] = useState(null);
@@ -46,7 +46,7 @@ export function ResumeImport({ onImport }) {
 
   async function parse(event) {
     event.preventDefault();
-    if (pending.current || (!file && !text.trim())) return;
+    if (disabled || pending.current || (!file && !text.trim())) return;
     clearDraft();
     const controller = new AbortController();
     pending.current = controller;
@@ -103,6 +103,7 @@ export function ResumeImport({ onImport }) {
   }
 
   function save() {
+    if (disabled) return;
     const result = onImport(selected.map(({ section, text }) => ({ section, text })));
     if (result.error) {
       setError(result.error);
@@ -130,7 +131,7 @@ export function ResumeImport({ onImport }) {
         </div>
         <img className="memory-header-character" src={exploringArt} alt="" />
       </header>
-      <div className="memory-panel resume-import-panel" aria-busy={busy}>
+      <div className="memory-panel resume-import-panel" aria-busy={busy || disabled}>
         <form className="resume-import-form" onSubmit={parse}>
           <div className="resume-import-field">
             <label htmlFor="resume-file">上传简历文件</label>
@@ -138,7 +139,7 @@ export function ResumeImport({ onImport }) {
               id="resume-file"
               ref={fileInput}
               type="file"
-              disabled={busy}
+              disabled={busy || disabled}
               accept=".pdf,.docx,.txt,.md,.markdown,.tex"
               aria-describedby="resume-formats"
               onChange={(event) => {
@@ -157,7 +158,7 @@ export function ResumeImport({ onImport }) {
               rows={4}
               maxLength={resumeTextLimit}
               value={text}
-              disabled={busy}
+              disabled={busy || disabled}
               onChange={(event) => {
                 setText(event.target.value);
                 setFile(null);
@@ -167,7 +168,7 @@ export function ResumeImport({ onImport }) {
             />
           </div>
           <div className="memory-actions">
-            <button className="memory-primary" type="submit" disabled={busy || (!file && !text.trim())}>
+            <button className="memory-primary" type="submit" disabled={busy || disabled || (!file && !text.trim())}>
               {busy ? (
                 <>
                   <LoaderCircle className="resume-parse-spinner" size={14} aria-hidden="true" />
@@ -211,6 +212,7 @@ export function ResumeImport({ onImport }) {
               <label className="resume-draft-entry" key={index}>
                 <input
                   type="checkbox"
+                  disabled={disabled}
                   checked={entry.selected}
                   onChange={(event) => {
                     const checked = event.target.checked;
@@ -227,7 +229,7 @@ export function ResumeImport({ onImport }) {
               </label>
             ))}
             <div className="memory-actions">
-              <button type="button" className="memory-primary" onClick={save} disabled={!selected.length}>
+              <button type="button" className="memory-primary" onClick={save} disabled={disabled || !selected.length}>
                 保存 {selected.length} 条到记忆
               </button>
               <button type="button" onClick={clearDraft}>

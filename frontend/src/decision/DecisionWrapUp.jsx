@@ -125,7 +125,7 @@ export function DecisionWrapUp({ workspace, send, readOnly, onResume, busy, prev
           <div className="wrap-up-actions">
             <Button
               size="sm"
-              isDisabled={!markdown.trim() || (state === "waiting" && !reviewCondition.trim() && !reviewDate)}
+              isDisabled={busy || !markdown.trim() || (state === "waiting" && !reviewCondition.trim() && !reviewDate)}
               onPress={() => send("CONFIRM_WRAP_UP", { state, markdown, reviewCondition, reviewDate })}
             >
               {state === "waiting" ? "设为待回看" : "确认收尾"}
@@ -134,7 +134,7 @@ export function DecisionWrapUp({ workspace, send, readOnly, onResume, busy, prev
               <Button size="sm" variant="ghost" onPress={() => setEditing(!editing)}>
                 {editing ? "预览" : "编辑纪要"}
               </Button>
-              <Button size="sm" variant="ghost" onPress={() => send("DISMISS_WRAP_UP")}>
+              <Button size="sm" variant="ghost" isDisabled={busy} onPress={() => send("DISMISS_WRAP_UP")}>
                 继续讨论
               </Button>
             </div>

@@ -1,4 +1,4 @@
-import { BodyLimitError, readBody } from "../http/body.js";
+import { BodyLimitError, BodyTimeoutError, readBody } from "../http/body.js";
 import { parseResume, ResumeError } from "../resume/parse.js";
 import {
   resumeDocxType,
@@ -10,8 +10,15 @@ import {
 } from "../../../shared/resume.mjs";
 
 export async function respondToResume(req, res) {
-  const sendResume = (status, body) => {
-    if (res.destroyed) return;
+  const sendResume = (status, body, error) => {
+    if (typeof error?.close === "function") {
+      res.once("finish", () => error.close());
+      res.once("close", () => error.close());
+    }
+    if (res.destroyed) {
+      error?.close?.();
+      return;
+    }
     res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
     res.end(JSON.stringify(body));
   };
@@ -40,9 +47,14 @@ export async function respondToResume(req, res) {
     if (controller.signal.aborted) return;
     if (timeout.aborted) sendResume(504, { error: "解析超时，请稍后重试或缩短简历正文。" });
     else if (error instanceof BodyLimitError)
-      sendResume(413, {
-        error: type === "application/json" ? resumeTextTooLongMessage : resumeFileTooLargeMessage,
-      });
+      sendResume(
+        413,
+        {
+          error: type === "application/json" ? resumeTextTooLongMessage : resumeFileTooLargeMessage,
+        },
+        error,
+      );
+    else if (error instanceof BodyTimeoutError) sendResume(408, { error: "上传中断，请重试。" }, error);
     else if (error instanceof ResumeError) sendResume(error.status, { error: error.message });
     else sendResume(502, { error: "AI 服务未能完成解析。请检查模型配置，或稍后重试。" });
   }

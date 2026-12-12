@@ -21,6 +21,8 @@ import "../styles/density-pass.css";
 import "../decision/decision-refinement.css";
 import "../cells/cell-overlays.css";
 import { emptyMemoryProfile, memoryForChat } from "../lib/memory-profile.js";
+
+const branchKeyOf = (workspace) => `${workspace?.headDecisionId || ""}:${workspace?.draftBaseId || ""}`;
 import { FeedbackDialog } from "../account/FeedbackDialog.jsx";
 import { ArchivedDecisions } from "../pages/ArchivedDecisions.jsx";
 import { LoginPreview } from "../pages/LoginPreview.jsx";
@@ -217,12 +219,13 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
     const isCurrent = () => pendingTurns.current.get(workspaceId) === token;
     const currentWorkspace = () => stateRef.current.workspaces.find((item) => item.id === workspaceId);
     const revision = String(workspace.revision || 0);
+    const branchKey = branchKeyOf(workspace);
     const speak = type === "SEND_CHAT" || type === "REQUEST_RESEARCH";
     pendingTurns.current.get(workspaceId)?.controller.abort();
     pendingTurns.current.set(workspaceId, token);
     setTurns((previous) => ({
       ...previous,
-      [workspaceId]: { status: "pending", type, revision, startedAt: Date.now(), stages: [] },
+      [workspaceId]: { status: "pending", type, revision, branchKey, startedAt: Date.now(), stages: [] },
     }));
     const timer = setTimeout(() => controller.abort(), 310000);
     try {
@@ -252,7 +255,8 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
       const current = currentWorkspace();
       if (!current || current.archived) return;
       if (String(current.revision || 0) !== revision) {
-        if (attempt < 1) return runTurn(current, type, payload, attempt + 1);
+        const closed = current.closure && current.closure.status !== "draft";
+        if (attempt < 1 && !closed) return runTurn(current, type, payload, attempt + 1);
         return;
       }
       if (String(result?.revision) !== revision) throw new Error("这次没有生成，工作区保持原样。");
@@ -269,7 +273,7 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
         else
           setTurns((previous) => ({
             ...previous,
-            [workspaceId]: { status: "failed", type, payload, revision, error: message },
+            [workspaceId]: { status: "failed", type, payload, revision, branchKey, error: message },
           }));
       }
     } finally {
@@ -344,7 +348,13 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
       void runTurn(nextWorkspace, type, payload);
       return;
     }
-    if (pending && ["ACTIVATE_BRANCH_DRAFT", "BEGIN_DECISION_DRAFT", "SWITCH_TO_NODE_BRANCH"].includes(type)) return;
+    if (
+      pending &&
+      ["ACTIVATE_BRANCH_DRAFT", "BEGIN_DECISION_DRAFT", "SWITCH_TO_NODE_BRANCH", "CONFIRM_WRAP_UP", "DISMISS_WRAP_UP"].includes(
+        type,
+      )
+    )
+      return;
     dispatch({ type, payload });
   };
   const closeSummary = (workspaceId) => {
@@ -371,11 +381,14 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
     activeTurn &&
     !["SEND_CHAT", "REQUEST_RESEARCH", "REQUEST_WRAP_UP"].includes(activeTurn.type) &&
     activeTurn.revision === String(w.revision || 0) &&
+    activeTurn.branchKey === branchKeyOf(w) &&
     !w.archived
       ? {
           ...activeTurn,
           onRetry: () => {
-            if (!pendingTurns.current.has(w.id)) void runTurn(w, activeTurn.type, activeTurn.payload);
+            const current = stateRef.current.workspaces.find((item) => item.id === w.id);
+            if (pendingTurns.current.has(w.id) || !current || branchKeyOf(current) !== activeTurn.branchKey) return;
+            void runTurn(current, activeTurn.type, activeTurn.payload);
           },
         }
       : null;

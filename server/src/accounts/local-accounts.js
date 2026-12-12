@@ -45,6 +45,8 @@ function isUniqueViolation(error) {
   return error?.errcode === 2067 || /UNIQUE constraint failed/.test(error?.message || "");
 }
 
+const sessionCookieNames = ["__Host-whichway_session", "whichway_session"];
+
 export function createLocalAccounts({ filename, readBody, basePath = "/orchestrate/account" }) {
   mkdirSync(dirname(filename), { recursive: true, mode: 0o700 });
   const db = new DatabaseSync(filename);
@@ -107,16 +109,6 @@ export function createLocalAccounts({ filename, readBody, basePath = "/orchestra
     return (req.headers.origin || "").startsWith("https://");
   }
 
-  function isSameOrigin(req) {
-    const requestOrigin = req.headers.origin;
-    if (!requestOrigin || !req.headers.host) return false;
-    try {
-      return new URL(requestOrigin).host === req.headers.host;
-    } catch {
-      return false;
-    }
-  }
-
   function cookieValue(req, name) {
     const cookie = (req.headers.cookie || "")
       .split(";")
@@ -126,25 +118,25 @@ export function createLocalAccounts({ filename, readBody, basePath = "/orchestra
     return value && /^[0-9a-f]{64}$/.test(value) ? value : undefined;
   }
 
-  function cookieToken(req) {
-    return cookieValue(req, "__Host-whichway_session") || cookieValue(req, "whichway_session");
+  function presentedSessionTokens(req) {
+    return sessionCookieNames.map((name) => cookieValue(req, name)).filter(Boolean);
   }
 
   function session(req) {
-    const token = cookieToken(req);
-    if (!token) return null;
-    return (
-      db
-        .prepare(
-          `SELECT a.id,
+    const lookup = db.prepare(
+      `SELECT a.id,
       CASE WHEN d.account_id IS NOT NULL THEN '体验账号' ELSE a.username END AS username
       FROM sessions s JOIN accounts a ON a.id = s.account_id
       LEFT JOIN demo_accounts d ON d.account_id = a.id
       WHERE s.token_hash = ? AND s.expires_at > ? AND (d.account_id IS NULL OR d.expires_at > ?)
         AND (d.account_id IS NOT NULL OR a.password_hash != '')`,
-        )
-        .get(digest(token), Date.now(), Date.now()) || null
     );
+    const now = Date.now();
+    for (const token of presentedSessionTokens(req)) {
+      const row = lookup.get(digest(token), now, now);
+      if (row) return row;
+    }
+    return null;
   }
 
   const sessionHeader = (req, token) => {
@@ -154,9 +146,27 @@ export function createLocalAccounts({ filename, readBody, basePath = "/orchestra
     return `${name}=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${token ? sessionSeconds : 0}${secure}`;
   };
 
+  function clearSessionCookies() {
+    return [
+      "__Host-whichway_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0; Secure",
+      "whichway_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0",
+    ];
+  }
+
+  function sessionCookies(req, token) {
+    if (!token) return clearSessionCookies();
+    const https = requestIsSecure(req);
+    const active = https ? "__Host-whichway_session" : "whichway_session";
+    return [sessionHeader(req, token), ...clearSessionCookies().filter((item) => !item.startsWith(`${active}=`))];
+  }
+
+  function revokePresentedSessions(req) {
+    const revoke = db.prepare("DELETE FROM sessions WHERE token_hash = ?");
+    for (const token of presentedSessionTokens(req)) revoke.run(digest(token));
+  }
+
   function issueSession(req, accountId) {
-    const previous = cookieToken(req);
-    if (previous) db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(digest(previous));
+    revokePresentedSessions(req);
     db.prepare("DELETE FROM sessions WHERE expires_at <= ?").run(Date.now());
     const token = randomBytes(32).toString("hex");
     db.prepare("INSERT INTO sessions VALUES (?, ?, ?)").run(
@@ -199,7 +209,7 @@ export function createLocalAccounts({ filename, readBody, basePath = "/orchestra
   function reply(res, status, data, token, req) {
     const headers = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
     if (token !== undefined) {
-      headers["Set-Cookie"] = sessionHeader(req, token);
+      headers["Set-Cookie"] = sessionCookies(req, token);
     }
     res.writeHead(status, headers);
     res.end(JSON.stringify(data));
@@ -256,15 +266,19 @@ export function createLocalAccounts({ filename, readBody, basePath = "/orchestra
     ) {
       return err(res, 404, "接口不存在。");
     }
-    if (method !== "GET" && (!isSameOrigin(req) || req.headers["content-type"]?.split(";")[0] !== "application/json")) {
-      return err(res, 403, "该请求只能从问径同源页面发起。");
+    if (method !== "GET" && req.headers["content-type"]?.split(";")[0] !== "application/json") {
+      return err(res, 400, "请求格式无效或内容过大。");
     }
     if (demoLogin) return startDemo(req, res);
     let body;
     if (method === "POST" || method === "PUT") {
       try {
         body = JSON.parse((await readBody(req, method === "PUT" ? 8 * 1024 * 1024 : 4096)).toString());
-      } catch {
+      } catch (error) {
+        if (typeof error?.close === "function") {
+          res.once("finish", () => error.close());
+          res.once("close", () => error.close());
+        }
         return err(res, 400, "请求格式无效或内容过大。");
       }
     }
@@ -288,7 +302,7 @@ export function createLocalAccounts({ filename, readBody, basePath = "/orchestra
       return err(res, 409, "当前浏览器会话已切换，请重新加载。");
     }
     if (method === "POST" && action === "logout") {
-      db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(digest(cookieToken(req)));
+      revokePresentedSessions(req);
       return reply(res, 200, { ok: true }, "", req);
     }
     if (method === "PUT" && action === "data") {
@@ -316,5 +330,5 @@ export function createLocalAccounts({ filename, readBody, basePath = "/orchestra
     return err(res, 404, "接口不存在。");
   }
 
-  return { handle, session, authRequired, isSameOrigin, close: () => db.close() };
+  return { handle, session, authRequired, close: () => db.close() };
 }

@@ -883,3 +883,37 @@ test("live cards render the expert consultation switch next to ask-xiaojing and 
   assert.ok(companionHtml.includes("先看固定月薪和加班时薪。"));
   assert.ok(companionHtml.includes("还没确认签字费是否绑定服务期。"));
 });
+
+test("in-flight requests disable wrap-up confirmation and resume import", async () => {
+  const { DecisionWrapUp } = await server.ssrLoadModule("/src/decision/DecisionWrapUp.jsx");
+  const { ResumeImport } = await server.ssrLoadModule("/src/documents/ResumeImport.jsx");
+  const workspace = {
+    id: "wrap",
+    title: "去留",
+    closure: { status: "draft", markdown: "先记下来", state: "ready" },
+    cells: {},
+    sources: [],
+  };
+  const busy = render(DecisionWrapUp, { workspace, send() {}, busy: true });
+  assert.match(busy, /<button\b[^>]*disabled[^>]*>[\s\S]*?确认收尾[\s\S]*?<\/button>/);
+  assert.match(busy, /<button\b[^>]*disabled[^>]*>[\s\S]*?继续讨论[\s\S]*?<\/button>/);
+  const idle = render(DecisionWrapUp, { workspace, send() {}, busy: false });
+  assert.doesNotMatch(idle, /<button\b[^>]*disabled[^>]*>[\s\S]*?确认收尾[\s\S]*?<\/button>/);
+  assert.doesNotMatch(idle, /<button\b[^>]*disabled[^>]*>[\s\S]*?继续讨论[\s\S]*?<\/button>/);
+
+  const locked = render(ResumeImport, {
+    onImport() {
+      return { count: 0 };
+    },
+    disabled: true,
+  });
+  const open = render(ResumeImport, {
+    onImport() {
+      return { count: 0 };
+    },
+  });
+  const fileTag = (html) => html.match(/<input\b[^>]*id="resume-file"[^>]*>/)?.[0] || "";
+  assert.match(fileTag(locked), /disabled/);
+  assert.doesNotMatch(fileTag(open), /disabled/);
+  assert.match(locked, /<button\b[^>]*disabled[^>]*>[\s\S]*?解析简历[\s\S]*?<\/button>/);
+});

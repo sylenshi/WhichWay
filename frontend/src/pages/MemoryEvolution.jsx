@@ -118,9 +118,11 @@ export function MemoryEvolution({ profile, navigation, onUpdate }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const pendingRef = useRef(null);
+  const profileRef = useRef(profile);
   const fieldRef = useRef(null);
   const titleRef = useRef(null);
   const entries = profile.entries;
+  profileRef.current = profile;
 
   useEffect(
     () => () => {
@@ -143,6 +145,7 @@ export function MemoryEvolution({ profile, navigation, onUpdate }) {
   };
   const change = (operation, payload) => onUpdate({ operation, revision: profile.revision, ...payload });
   const importEntries = (imported) => {
+    if (pendingRef.current) return { error: "记忆正在更新，请稍后再导入。" };
     const key = ({ section, text }) => JSON.stringify([section, text]);
     const existing = new Set(entries.map(key));
     const distinct = new Set(imported.map(key).filter((item) => !existing.has(item)));
@@ -185,6 +188,10 @@ export function MemoryEvolution({ profile, navigation, onUpdate }) {
         !edits.some(({ operation }) => operation === "add")
       ) {
         setMessage("请使用「重置」清空全部个人画像。");
+        return;
+      }
+      if (String(profileRef.current.revision) !== revision) {
+        setMessage("记忆已在这次更新期间发生变化，这次没有写入。请按当前内容重试。");
         return;
       }
       change("edit", { edits });
@@ -288,7 +295,7 @@ export function MemoryEvolution({ profile, navigation, onUpdate }) {
           )}
         </div>
       </section>
-      <ResumeImport onImport={importEntries} />
+      <ResumeImport onImport={importEntries} disabled={busy} />
       {dialog === "import" && (
         <MemoryImport
           onClose={() => setDialog("")}

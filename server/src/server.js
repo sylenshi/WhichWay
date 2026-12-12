@@ -49,10 +49,6 @@ const server = http.createServer(async (req, res) => {
   }
   if (["/orchestrate", documentEndpoint, resumeEndpoint].includes(path)) {
     if (!accounts.service.session(req)) return accounts.service.authRequired(res);
-    if (req.method !== "GET" && !accounts.service.isSameOrigin(req)) {
-      res.writeHead(403, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
-      return res.end(JSON.stringify({ error: "业务请求须从问径同源页面发起。" }));
-    }
   }
   if (path === documentEndpoint) {
     await respondToDocument(req, res);
@@ -66,7 +62,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.requestTimeout = ORCHESTRATE_TIMEOUT_MS + 30_000;
-server.headersTimeout = ORCHESTRATE_TIMEOUT_MS + 40_000;
+server.headersTimeout = 60_000;
 server.timeout = 0;
 server.listen(port, host, () => {
   console.log(`orchestrate listening on http://${host}:${port}`);

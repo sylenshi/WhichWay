@@ -1,4 +1,4 @@
-import { decisionSnapshot } from "../lib/decision-history.js";
+import { clearedBranchAdvice, decisionSnapshot } from "../lib/decision-history.js";
 
 export const makeId = (prefix) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 export const date = () => new Date().toLocaleDateString("zh-CN");
@@ -74,6 +74,7 @@ export function activateBranchFromNode(w, startNodeId) {
       headDecisionId: tip.id,
       draftBaseId: tip.id,
       branchDrafts: nextDrafts,
+      ...clearedBranchAdvice,
     };
   }
   return {
@@ -91,6 +92,7 @@ export function activateBranchFromNode(w, startNodeId) {
     headDecisionId: tip.id,
     draftBaseId: tip.id,
     branchDrafts: nextDrafts,
+    ...clearedBranchAdvice,
   };
 }
 

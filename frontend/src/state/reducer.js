@@ -1,5 +1,5 @@
 import { applyMemoryEdits, emptyMemoryProfile, mergeMemoryEntries } from "../lib/memory-profile.js";
-import { decisionSnapshot, ensureDecisionHistory } from "../lib/decision-history.js";
+import { clearedBranchAdvice, decisionSnapshot, ensureDecisionHistory } from "../lib/decision-history.js";
 import { automaticWrapUpDue, decisionRoundCount, limitStageCard } from "../lib/decision-stage.js";
 import { nextColdStage } from "../lib/demo-cold.js";
 import { nextThesisQuestion, branchThesisAfterRevision } from "../lib/demo-thesis.js";
@@ -584,6 +584,7 @@ export function reducer(state, action) {
             headDecisionId: parentId,
             draftBaseId: parentId,
             branchDrafts: nextDrafts,
+            ...clearedBranchAdvice,
           };
         }
 
@@ -1115,6 +1116,7 @@ export function reducer(state, action) {
             revision: (w.revision || 0) + 1,
             decision: null,
             cardSnapshot: undefined,
+            ...clearedBranchAdvice,
             activeStepLabel: "回看与继续",
             pendingNodeTitle: false,
             stage: "evidence",
@@ -1171,6 +1173,7 @@ export function reducer(state, action) {
         case "APPLY_TURN": {
           if (!isLiveWorkspace(w)) return w;
           if (String(p?.revision ?? "") !== String(w.revision || 0)) return w;
+          if (w.closure && w.closure.status !== "draft") return w;
           const text = p?.copilot?.text || "";
           const speak = p?.speak === true || p?.researched;
           if (
@@ -1222,7 +1225,6 @@ export function reducer(state, action) {
           const board = normalizeBoard(p.board);
           if (board) next = { ...next, board: { ...board, supplement: true } };
           if (!w.formed || p.researchOnly) return next;
-          if (w.closure && w.closure.status !== "draft") return next;
           if (w.guided) {
             next = {
               ...next,

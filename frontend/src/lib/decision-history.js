@@ -1,4 +1,10 @@
 const copy = (value) => JSON.parse(JSON.stringify(value));
+
+export const clearedBranchAdvice = {
+  choiceAdvice: null,
+  clozeAdvice: null,
+  guidancePending: false,
+};
 const fields = [
   "demoScenario",
   "demoStage",
@@ -93,6 +99,7 @@ export function workspaceAtDecision(workspace, nodeId) {
     background: snapshot.background ?? null,
     board: Object.prototype.hasOwnProperty.call(node.snapshot || {}, "board") ? snapshot.board || null : null,
     visualization: snapshot.visualization ?? null,
+    ...clearedBranchAdvice,
     id: workspace.id,
   };
 }

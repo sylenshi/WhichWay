@@ -1,4 +1,4 @@
-import { readBody } from "../http/body.js";
+import { BodyLimitError, BodyTimeoutError, readBody } from "../http/body.js";
 import { logEvent } from "../model/log.js";
 import { requestSchema } from "../model/schema.js";
 import { ORCHESTRATE_TIMEOUT_MS, orchestrate } from "../orchestration/index.js";
@@ -39,8 +39,16 @@ export async function respondToOrchestrate(req, res, path) {
   let payload;
   try {
     payload = JSON.parse((await readBody(req, 1_000_000)).toString("utf8") || "{}");
-  } catch {
-    send(res, 400, { error: "请求内容无法读取。", reason: "invalid-request" });
+  } catch (error) {
+    if (typeof error?.close === "function") {
+      res.once("finish", () => error.close());
+      res.once("close", () => error.close());
+    }
+    const stalled = error instanceof BodyTimeoutError;
+    send(res, stalled ? 408 : error instanceof BodyLimitError ? 413 : 400, {
+      error: stalled ? "上传中断，请重试。" : "请求内容无法读取。",
+      reason: "invalid-request",
+    });
     return;
   }
   const parsed = requestSchema.safeParse(payload);
