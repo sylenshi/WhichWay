@@ -1,3 +1,4 @@
+import { logEvent } from "./log.js";
 import { timeInstructions } from "./time.js";
 import { chargeModelCall } from "../billing/index.js";
 import { z } from "zod";
@@ -24,6 +25,26 @@ export function modelProviderOptions(env) {
 }
 
 export async function generateModelJson(env, instructions, schema, input, signal, maxOutputTokens) {
+  const start = Date.now();
+  let outcome = "ok";
+  try {
+    return await sendJson(env, instructions, schema, input, signal, maxOutputTokens);
+  } catch (error) {
+    outcome = error.name;
+    throw error;
+  } finally {
+    logEvent({
+      event: "model-call",
+      tier: env.tier,
+      model: env.model,
+      effort: env.reasoningEffort,
+      outcome,
+      durationMs: Date.now() - start,
+    });
+  }
+}
+
+async function sendJson(env, instructions, schema, input, signal, maxOutputTokens) {
   const response = await fetch(env.chatURL, {
     method: "POST",
     headers: { Authorization: `Bearer ${env.apiKey}`, "Content-Type": "application/json" },

@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,8 +15,10 @@ export function resetLog() {
   }
 }
 
+export const turnLog = new AsyncLocalStorage();
+
 export function logEvent(entry) {
-  const line = JSON.stringify({ time: new Date().toISOString(), ...entry });
+  const line = JSON.stringify({ time: new Date().toISOString(), ...turnLog.getStore(), ...entry });
   console.log(line);
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });

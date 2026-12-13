@@ -146,3 +146,11 @@ export function galleryEntry(history, view, nodeId) {
     tree,
   });
 }
+
+// Include only information used by canvas planning. Chat-only revisions don't invalidate the analysis.
+export function canvasInputKey({goal,title,candidates,criteria,cells,sources,attachments,decisionStage,nodes,background},branch) {
+  const input=JSON.stringify([branch,goal,title,candidates,criteria,cells,sources,attachments,decisionStage?.answers,nodes,background?.findings]);
+  let hash=2166136261;
+  for(let i=0;i<input.length;i++) hash=Math.imul(hash^input.charCodeAt(i),16777619);
+  return "v2:"+input.length+":"+hash;
+}

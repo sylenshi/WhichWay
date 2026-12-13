@@ -18,7 +18,7 @@ export function resolveEnv(file, runtime = {}) {
     if (defaults && baseURL !== defaults.baseURL && !apiKey)
       throw new Error(prefix + "API_KEY is required for a different endpoint");
     const reasoningEffort = (key(prefix + "REASONING_EFFORT") || effort).toLowerCase();
-    if (!["off", "low", "medium", "high"].includes(reasoningEffort))
+    if (!["off", "low", "medium", "high", "xhigh", "max"].includes(reasoningEffort))
       throw new Error("Invalid " + prefix + "REASONING_EFFORT");
     return {
       tier,

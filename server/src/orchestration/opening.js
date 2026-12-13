@@ -50,7 +50,9 @@ export async function enrichOpening(result, draft, env, signal, meta, onProgress
     onProgress?.("research-summarizing", { label: "整理开场依据", text: sources.length + " 条公开资料" });
     const light = modelFor(env, "light");
     // 开场只做证据摘录与短文归纳，避免高强度推理耗尽等待时间。
-    const reasoningEffort = ["medium", "high", "xhigh"].includes(light.reasoningEffort) ? "low" : light.reasoningEffort;
+    const reasoningEffort = ["medium", "high", "xhigh", "max"].includes(light.reasoningEffort)
+      ? "low"
+      : light.reasoningEffort;
     const { brief } = await generateModelJson(
       { ...light, reasoningEffort },
       instructions,
@@ -58,7 +60,14 @@ export async function enrichOpening(result, draft, env, signal, meta, onProgress
       {
         personalSummary,
         goal: foundation.goal,
-        sources: sources.map(({ id, title, url, date, retrievedAt, text }) => ({ id, title, url, date, retrievedAt, text })),
+        sources: sources.map(({ id, title, url, date, retrievedAt, text }) => ({
+          id,
+          title,
+          url,
+          date,
+          retrievedAt,
+          text: text.slice(0, 360),
+        })),
       },
       AbortSignal.any([signal, AbortSignal.timeout(30000)]),
       3000,

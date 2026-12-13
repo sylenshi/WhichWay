@@ -1,9 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { Bookmark, Download } from "lucide-react";
 import { availableTemplates, templates } from "../../../shared/canvas.mjs";
+import { mergeSources } from "../state/live-turn.js";
 import { isLiveWorkspace } from "../state/index.js";
 import { requestOrchestration, snapshotWorkspace } from "../lib/orchestrate.js";
-import { canvasView, evidenceRecords, fallbackCanvas, galleryEntry, publicCanvas } from "./canvas-data.js";
+import {
+  canvasInputKey,
+  canvasView,
+  evidenceRecords,
+  fallbackCanvas,
+  galleryEntry,
+  publicCanvas,
+} from "./canvas-data.js";
 import { CanvasDialog, CanvasView } from "./CanvasView.jsx";
 import { printCanvas } from "./canvas-export.js";
 import "./canvas.css";
@@ -207,8 +215,8 @@ export function CanvasPanel({ workspace: w, history, send, busy, readOnly, onSel
   const editable = writable && !readOnly && w.formed;
   const revision = String(w.revision || 0);
   const branch = w.draftBaseId || w.headDecisionId || "";
-  const turn = JSON.stringify([w.id, branch, revision]);
   const snapshot = snapshotWorkspace(w);
+  const turn = canvasInputKey(snapshot, branch);
   const allowed = availableTemplates(snapshot);
   const current = w.decisionCanvas;
   const canvas = current?.hidden ? null : current || fallbackCanvas(w);
@@ -224,66 +232,63 @@ export function CanvasPanel({ workspace: w, history, send, busy, readOnly, onSel
       return;
     }
     const controller = new AbortController();
-    const timer = setTimeout(
-      async () => {
-        const { snapshot, w, send, current, branch, revision } = latest.current;
-        setProgress("正在分析…");
-        setNotice("");
-        try {
-          const result = await requestOrchestration(
-            {
-              revision,
-              workspace: snapshot,
-              trigger: {
-                type: "decision-canvas",
-                turn,
-                previous: current?.template,
-                priorTitle: current?.title,
-                refresh: dirty,
-                auto,
-                records: evidenceRecords(w, snapshot),
-              },
-            },
-            controller.signal,
-            {
-              onProgress: (stage) => {
-                if (controller.signal.aborted) return;
-                setProgress(stage === "retrying" ? "正在重试画板生成…" : stage === "checking" ? "正在核对依据…" : "正在查证…");
-              },
-            },
-          );
-          if (controller.signal.aborted) return;
-          if (result.revision !== revision) throw Error("stale canvas");
-          const next =
-            result.action === "keep"
-              ? current
-              : result.action === "hide"
-                ? { hidden: true, version: 1 }
-                : result.canvas;
-          send("CANVAS_RESULT", {
-            workspaceId: w.id,
+    const timer = setTimeout(async () => {
+      const { snapshot, w, send, current, branch, revision } = latest.current;
+      setProgress("正在分析…");
+      setNotice("");
+      try {
+        const result = await requestOrchestration(
+          {
             revision,
-            branch,
-            turn,
-            edit: w.canvasEdit,
-            canvas: next,
-            sources: result.sources,
-          });
-        } catch {
-          if (!controller.signal.aborted) setNotice("画板更新失败，下轮将自动重试。");
-        } finally {
-          if (!controller.signal.aborted) {
-            setProgress("");
-          }
+            workspace: snapshot,
+            trigger: {
+              type: "decision-canvas",
+              turn,
+              previous: current?.template,
+              priorTitle: current?.title,
+              refresh: dirty,
+              auto,
+              records: evidenceRecords(w, snapshot),
+            },
+          },
+          controller.signal,
+          {
+            onProgress: (stage) => {
+              if (controller.signal.aborted) return;
+              setProgress(
+                stage === "retrying" ? "正在重试画板生成…" : stage === "checking" ? "正在核对依据…" : "正在查证…",
+              );
+            },
+          },
+        );
+        if (controller.signal.aborted) return;
+        if (result.revision !== revision) throw Error("stale canvas");
+        const next =
+          result.action === "keep" ? current : result.action === "hide" ? { hidden: true, version: 1 } : result.canvas;
+        send("CANVAS_RESULT", {
+          workspaceId: w.id,
+          revision,
+          branch,
+          turn: result.sources?.length
+            ? canvasInputKey(snapshotWorkspace(mergeSources(w, result.sources)), branch)
+            : turn,
+          edit: w.canvasEdit,
+          canvas: next,
+          sources: result.sources,
+        });
+      } catch {
+        if (!controller.signal.aborted) setNotice("画板更新失败，下轮将自动重试。");
+      } finally {
+        if (!controller.signal.aborted) {
+          setProgress("");
         }
-      },
-      450,
-    );
+      }
+    }, 450);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [turn, auto, dirty, ready, w.canvasEdit]);
+  }, [turn, revision, auto, dirty, ready, w.canvasEdit]);
   const save = () => {
     const entry = galleryEntry(history, view, selectedNodeId);
     if (!canStore(entry)) {

@@ -98,7 +98,8 @@ export async function respondToOrchestrate(req, res, path) {
     res.writeHead(200, { ...headers, "Content-Type": `${progressType}; charset=utf-8`, "Cache-Control": "no-store" });
   }
   try {
-    const result = await orchestrate(parsed.data, signal, meta, { onProgress, includeLegacyBoard: !streamed });
+    const onDraft = streamed ? (result) => writeEvent({ type: "turn", result }) : undefined;
+    const result = await orchestrate(parsed.data, signal, meta, { onProgress, onDraft, includeLegacyBoard: !streamed });
     if (result.revision !== parsed.data.revision) {
       logEvent({ ...meta, event: "finish", outcome: "revision", durationMs: Date.now() - started });
       finish(502, { error: "这次回复与当前进度不匹配，请重试。", reason: "revision" });

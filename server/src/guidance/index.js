@@ -78,7 +78,7 @@ export function goalCard() {
   };
 }
 
-function firstFactCard(workspace) {
+export function firstFactCard(workspace) {
   const criterion = workspace.criteria?.find(({ hardLine }) => hardLine) || workspace.criteria?.[0];
   return factCard(
     "key-condition",
@@ -115,7 +115,7 @@ export async function resolveGuidanceGoal(request, env, signal, meta) {
     try {
       const chat = (workspace.chat || []).filter(({ who }) => who === "you").slice(-12);
       ({ goal } = await generateModelJson(
-        env,
+        modelFor(env, "light"),
         "只找用户明确说过的最终期望结果或最看重的结果。复用用户的措辞。若只说了处境、选项或焦虑，goal 返回空字符串。",
         goalSchema,
         { title: workspace.title, chat },
@@ -210,6 +210,7 @@ export async function collectDecisionBackground(request, env, signal, meta, onPr
       : research.responses.some((response) => response.status === "empty")
         ? "empty"
         : "unavailable";
+    if (sources.length <= 8) return { status, version: 1, queries: plan.map((q) => q.query), sources };
     return summarizeBackground(
       request,
       env,

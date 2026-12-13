@@ -1060,3 +1060,21 @@ test("time metadata travels only on the active branch and survives the recent ch
   assert.deepEqual(snapshot.timeMentions,[{sentAt:createdAt,expression:"明年3月"}]);
   assert.ok(!JSON.stringify(snapshot).includes("私密项目"));
 });
+
+test("instant opening card survives late evidence and rejects stale versions", () => {
+  let state = send(productState(), "SEND_CHAT", "读研还是直接秋招");
+  const draft = { ...foundation, guided: true, instantCard: true };
+  const turn = { revision: "1", copilot: { text: "草案" }, foundation: draft };
+  state = send(state, "APPLY_TURN", turn);
+  const msg = active(state).chat.at(-1);
+  state = send(state, "ACCEPT_INSIGHT", msg.insight.id);
+  assert.equal(active(state).guidancePending, false);
+  assert.equal(active(state).pendingQuestions[0].id, "q1");
+  const evidence = { ...turn, copilot: { sources: [{ id: "web1", title: "学校", url: "https://example.org/" }] } };
+  const stale = send(state, "OPENING_EVIDENCE", { ...evidence, revision: "0" });
+  assert.equal(active(stale), active(state));
+  const next = active(send(state, "OPENING_EVIDENCE", evidence));
+  assert.ok(next.sources.some((s) => s.id === "web1"));
+  assert.equal(next.chat.length, active(state).chat.length);
+  assert.equal(next.pendingQuestions, active(state).pendingQuestions);
+});

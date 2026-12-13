@@ -160,6 +160,14 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
   paneWidthsRef.current = paneWidths;
   const stateRef = useRef(state);
   const pendingTurns = useRef(new Map());
+  const openingJobs = useRef(new Map());
+  useEffect(() => {
+    const jobs = openingJobs.current;
+    return () => {
+      for (const job of jobs.values()) job.abort();
+      jobs.clear();
+    };
+  }, []);
   // 提交回答会分配节点和来源 ID。请求快照和页面必须使用同一次归约的结果。
   const dispatch = (action) => {
     const next = reducer(stateRef.current, action);
@@ -242,6 +250,7 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
     const branchKey = branchKeyOf(workspace);
     const speak = type === "SEND_CHAT" || type === "REQUEST_RESEARCH";
     pendingTurns.current.get(workspaceId)?.controller.abort();
+    openingJobs.current.get(workspaceId)?.abort();
     pendingTurns.current.set(workspaceId, token);
     setTurns((previous) => ({
       ...previous,
@@ -261,6 +270,30 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
         });
       };
       const personalMemory = type === "SEND_CHAT" ? memoryForChat(stateRef.current.memoryProfile) : "";
+      let preview;
+      const onTurn = (draft) => {
+        const current = currentWorkspace();
+        if (
+          !draft?.foundation ||
+          !isCurrent() ||
+          current?.formed ||
+          !current ||
+          current.archived ||
+          String(current.revision || 0) !== revision ||
+          draft.revision !== revision ||
+          branchKeyOf(current) !== branchKey
+        )
+          return;
+        dispatch({ type: "APPLY_TURN", workspaceId, payload: { ...draft, openPanel: !!payload?.openPanel, speak } });
+        preview = currentWorkspace();
+        openingJobs.current.set(workspaceId, controller);
+        pendingTurns.current.delete(workspaceId);
+        setTurns((prev) => {
+          const next = { ...prev };
+          delete next[workspaceId];
+          return next;
+        });
+      };
       const result = await requestOrchestration(
         {
           revision,
@@ -269,8 +302,18 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
           ...(personalMemory && { personalMemory }),
         },
         controller.signal,
-        { onProgress },
+        { onProgress, onTurn },
       );
+      if (preview && result.revision === revision && result.copilot?.sources?.length) {
+        const current = currentWorkspace();
+        if (current && !current.archived && branchKeyOf(current) === branchKey && current.revision === preview.revision)
+          dispatch({
+            type: "OPENING_EVIDENCE",
+            workspaceId,
+            payload: { ...result, revision, openPanel: !!payload?.openPanel },
+          });
+        return;
+      }
       if (!isCurrent()) return;
       const current = currentWorkspace();
       if (!current || current.archived) return;
@@ -299,6 +342,7 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
       }
     } finally {
       clearTimeout(timer);
+      if (openingJobs.current.get(workspaceId) === controller) openingJobs.current.delete(workspaceId);
       onAccountRefresh?.();
       if (isCurrent()) {
         pendingTurns.current.delete(workspaceId);
@@ -535,6 +579,7 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
     if (["archive", "delete"].includes(payload.operation)) {
       const ids = new Set(payload.ids);
       for (const id of ids) {
+        openingJobs.current.get(id)?.abort();
         const pending = pendingTurns.current.get(id);
         pendingTurns.current.delete(id);
         pending?.controller.abort();

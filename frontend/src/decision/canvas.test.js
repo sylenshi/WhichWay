@@ -1,3 +1,4 @@
+import { canvasInputKey } from "./canvas-data.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { canvasView, galleryEntry, fallbackCanvas, evidenceRecords, publicCanvas } from "./canvas-data.js";
@@ -148,4 +149,12 @@ test("only public references survive in new and legacy canvas displays and expor
   assert.deepEqual(clean.sources.map((s) => s.id), ["a"]);
   assert.doesNotMatch(JSON.stringify(clean), /用户原话|私人笔记/);
   assert.equal(legacy.items.length, 1);
+});
+
+test("canvas ignores chat-only revisions and reacts to decision changes", () => {
+  const w = snapshotWorkspace(fixture());
+  const key = canvasInputKey(w, "a");
+  assert.equal(key, canvasInputKey({ ...w, chat: [{ text: "解释一下" }], revision: 8 }, "a"));
+  assert.notEqual(key, canvasInputKey(w, "b"));
+  assert.notEqual(key, canvasInputKey({ ...w, goal: "换一个目标" }, "a"));
 });

@@ -131,7 +131,10 @@ export function formFoundation(workspace, foundation) {
   const next = {
     ...workspace,
     formed: true,
-    ...(foundation.guided && { guided: true, guidancePending: Boolean(foundation.goal) }),
+    ...(foundation.guided && {
+      guided: true,
+      guidancePending: Boolean(foundation.goal && !(foundation.instantCard && foundation.card)),
+    }),
     decisionStage: { id: makeId("stage"), answers: [] },
     framework: "selection",
     tableKind: "comparison",

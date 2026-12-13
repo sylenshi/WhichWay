@@ -1,3 +1,4 @@
+import { needsResearch, routeModel } from "./routing.js";
 import { withDecisionTime } from "../model/time.js";
 import { decisionCanvas } from "../board/canvas.js";
 import { drawBoard, drawTradeoffCanvas, foundationSnapshot } from "../board/index.js";
@@ -5,18 +6,18 @@ import {
   attachDecisionBackground,
   collectDecisionBackground,
   goalCard,
+  firstFactCard,
   isGuidanceTurn,
   resolveGuidanceGoal,
 } from "../guidance/index.js";
 import { loadEnv, modelFor } from "../model/env.js";
-import { logEvent } from "../model/log.js";
+import { logEvent, turnLog } from "../model/log.js";
 import { finalizeOutput } from "../model/schema.js";
 import { createResearch } from "../research/index.js";
 import { generateReferenceDetail } from "../visualization/index.js";
 import { completeTurn, wrapUpPolicy } from "./complete-turn.js";
 import {
   adviceTurn,
-  checkChatClosure,
   coldTurn,
   editMemory,
   fail,
@@ -41,18 +42,17 @@ async function attachBoard(request, result, signal, meta, early) {
 }
 
 export async function orchestrate(request, signal, meta, options) {
-  return withDecisionTime(request, () => runTurn(request, signal, meta, options));
+  return turnLog.run(meta, () => withDecisionTime(request, () => runTurn(request, signal, meta, options)));
 }
 
 async function runTurn(
   request,
   signal = AbortSignal.timeout(ORCHESTRATE_TIMEOUT_MS),
   meta = {},
-  { onProgress, includeLegacyBoard = true } = {},
+  { onProgress, onDraft, includeLegacyBoard = true } = {},
 ) {
-  const started = Date.now();
   const standard = loadEnv();
-  const env = modelFor(standard, "strong");
+  const env = routeModel(request, standard);
   if (request.trigger.type === "memory-edit") return editMemory(request, standard, signal, onProgress);
   if (request.trigger.type === "cell-detail") {
     return {
@@ -60,7 +60,8 @@ async function runTurn(
       markdown: await generateReferenceDetail(request.workspace, request.trigger.context, signal, meta),
     };
   }
-  if (request.trigger.type === "decision-canvas") return decisionCanvas(request, standard, env, signal, meta, onProgress);
+  if (request.trigger.type === "decision-canvas")
+    return decisionCanvas(request, standard, modelFor(standard, "strong"), signal, meta, onProgress);
   if (request.trigger.type === "tradeoff-canvas") {
     return {
       revision: request.revision,
@@ -79,7 +80,7 @@ async function runTurn(
           : "当前决策",
   });
   if (!request.workspace.formed && request.trigger.type === "chat") {
-    const result = await coldTurn(request, env, signal, meta, onProgress);
+    const result = await coldTurn(request, env, signal, meta, onProgress, onDraft);
     return includeLegacyBoard && result.foundation ? attachBoard(request, result, signal, meta) : result;
   }
   if (request.trigger.type === "summary") return summaryTurn(request, env, signal, meta);
@@ -94,12 +95,8 @@ async function runTurn(
   if (wrapUpPolicy(request).forced) {
     request = await resolveGuidanceGoal(request, env, signal, meta);
     onProgress?.("summarizing", { label: "决策目标", text: request.workspace.goal });
-    const summary = await summaryTurn(request, env, signal, meta);
+    const summary = await summaryTurn(request, modelFor(standard, "strong"), signal, meta);
     return { ...summary, ...(request.workspace.goal && { goal: request.workspace.goal }) };
-  }
-  if (request.trigger.type === "chat" && wrapUpPolicy(request).allowed && !request.trigger.context) {
-    const closure = await checkChatClosure(request, env, signal, meta);
-    if (closure) return closure;
   }
   const guiding = isGuidanceTurn(request);
   if (guiding) {
@@ -111,8 +108,31 @@ async function runTurn(
       };
     }
   }
-  const background = guiding ? await collectDecisionBackground(request, env, signal, meta, onProgress) : null;
-  if (guiding || ["cloze-answer", "fact-batch", "choice-answer", "choice-confirm", "resume"].includes(request.trigger.type))
+  const w = request.workspace;
+  if (
+    guiding &&
+    request.trigger.type === "guide-start" &&
+    w.goal &&
+    w.criteria?.length &&
+    !w.decisionStage?.answers?.length &&
+    !w.nodes?.length &&
+    !w.background
+  ) {
+    return {
+      ...finalizeOutput(
+        { copilot: { text: "先核实一个会影响选择的条件。" }, card: firstFactCard(w) },
+        request.revision,
+      ),
+      goal: w.goal,
+      nextStageTitle: "核实关键条件",
+    };
+  }
+  const background =
+    guiding && needsResearch(request) ? await collectDecisionBackground(request, env, signal, meta, onProgress) : null;
+  if (
+    guiding ||
+    ["cloze-answer", "fact-batch", "choice-answer", "choice-confirm", "resume"].includes(request.trigger.type)
+  )
     onProgress?.("planning", {
       text: request.workspace.goal,
       label: "用来判断下一题的目标",
@@ -124,6 +144,7 @@ async function runTurn(
   };
   const canResearch =
     !guiding &&
+    needsResearch(request) &&
     !request.workspace.attachments?.length &&
     ["chat", "cloze-answer", "fact-batch", "choice-answer", "choice-confirm"].includes(request.trigger.type);
   const research = canResearch
@@ -141,6 +162,7 @@ async function runTurn(
     includeLegacyBoard && !result.researchOnly && !result.wrapUp
       ? attachBoard(request, result, signal, meta, early)
       : result;
+  const generationStart = Date.now();
   try {
     const turn = await generateOnce(request, env, "", signal, onProgress, research, meta, background);
     logEvent({
@@ -148,7 +170,7 @@ async function runTurn(
       event: "model",
       attempt: 1,
       outcome: "ok",
-      durationMs: Date.now() - started,
+      durationMs: Date.now() - generationStart,
       proposals: turn.proposals,
       dropped: turn.dropped,
     });
@@ -160,7 +182,7 @@ async function runTurn(
       event: "model",
       attempt: 1,
       outcome: first.reason,
-      durationMs: Date.now() - started,
+      durationMs: Date.now() - generationStart,
       detail: first.detail,
     });
     if (first.reason !== "validation") {

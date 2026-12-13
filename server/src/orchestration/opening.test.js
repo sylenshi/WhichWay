@@ -12,7 +12,19 @@ const env = {
   zhihuAccessSecret: "d",
 };
 
-for (const mode of ["ok", "limit", "invalid", "duplicate", "mismatch", "unknown", "excess", "unavailable", "private", "first"]) {
+for (const mode of [
+  "ok",
+  "stream",
+  "limit",
+  "invalid",
+  "duplicate",
+  "mismatch",
+  "unknown",
+  "excess",
+  "unavailable",
+  "private",
+  "first",
+]) {
   test("opening research and first card handoff " + mode, async (t) => {
     const calls = [];
     t.mock.method(globalThis, "fetch", async (target, options) => {
@@ -30,14 +42,25 @@ for (const mode of ["ok", "limit", "invalid", "duplicate", "mismatch", "unknown"
           return body.Count
             ? Response.json({
                 Result: {
-                  WebResults: items.map((item) => ({ Title: item.title, Url: item.url, Summary: item.passage, PublishTime: "1970-01-01" })),
+                  WebResults: items.map((item) => ({
+                    Title: item.title,
+                    Url: item.url,
+                    Summary: item.passage,
+                    PublishTime: "1970-01-01",
+                  })),
                 },
               })
             : Response.json({ Response: { Pages: items } });
         }
         if (body.Count)
-          return Response.json({ Result: { WebResults: [{ Title: "岗位要求", Url: url, Summary: mode === "mismatch" ? "日常实习" + quote : quote }] } });
-        return Response.json({ Response: { Pages: [{ title: "岗位要求", url, passage: mode === "mismatch" ? "日常实习" + quote : quote }] } });
+          return Response.json({
+            Result: {
+              WebResults: [{ Title: "岗位要求", Url: url, Summary: mode === "mismatch" ? "日常实习" + quote : quote }],
+            },
+          });
+        return Response.json({
+          Response: { Pages: [{ title: "岗位要求", url, passage: mode === "mismatch" ? "日常实习" + quote : quote }] },
+        });
       }
       const input = JSON.parse(body.messages[1].content);
       assert.equal(body.reasoning_effort, input.sources ? "low" : "high");
@@ -69,6 +92,7 @@ for (const mode of ["ok", "limit", "invalid", "duplicate", "mismatch", "unknown"
           };
       return Response.json({ choices: [{ message: { content: JSON.stringify(output) } }] });
     });
+    let preview;
     const result = await coldTurn(
       {
         revision: "2",
@@ -78,6 +102,13 @@ for (const mode of ["ok", "limit", "invalid", "duplicate", "mismatch", "unknown"
       env,
       AbortSignal.timeout(2000),
       {},
+      undefined,
+      mode === "stream"
+        ? (draft) => {
+            preview = draft;
+            assert.equal(calls.length, 0);
+          }
+        : undefined,
     );
     assert.deepEqual(
       calls.sort(),
@@ -85,12 +116,22 @@ for (const mode of ["ok", "limit", "invalid", "duplicate", "mismatch", "unknown"
     );
     if (mode === "first") return assert.equal(result.foundation, null);
     assert.equal(result.foundation.personalSummary, mode === "mismatch" ? "暑期实习" : personalSummary);
+    if (mode === "stream") {
+      assert.equal(preview.foundation.instantCard, true);
+      assert.equal(preview.foundation.card.kind, "cloze-set");
+      assert.equal(preview.foundation.brief, undefined);
+      assert.ok(result.foundation.brief);
+      return;
+    }
     assert.equal(result.foundation.card, null);
     assert.equal(result.foundation.publicQuery, undefined);
     if (mode === "ok" || mode === "limit") {
       assert.equal(result.copilot.sources.length, mode === "limit" ? 10 : 1);
       assert.equal(result.foundation.brief.references.length, mode === "limit" ? 3 : 1);
-      assert.deepEqual(result.copilot.citedIds, result.foundation.brief.references.map((ref) => ref.sourceId));
+      assert.deepEqual(
+        result.copilot.citedIds,
+        result.foundation.brief.references.map((ref) => ref.sourceId),
+      );
       assert.ok(result.copilot.sources.every((source) => !source.date));
     } else assert.equal(result.foundation.brief, undefined);
   });

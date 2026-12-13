@@ -30,9 +30,12 @@ function holdOpeningDraft(result, turns, openPanel) {
   if ((openPanel || turns >= minColdTurns) && readyDraft(result.foundation)) {
     return {
       ...result,
-      copilot: { ...result.copilot, text: result.foundation.goal
-        ? "打开下方卡片进入面板，我会结合你的目标查证资料，再生成第一张决策卡。"
-        : "打开下方卡片进入面板，我们先明确这次决策的目标。" },
+      copilot: {
+        ...result.copilot,
+        text: result.foundation.goal
+          ? "打开下方卡片进入面板，先核实关键条件，相关资料会按需补充。"
+          : "打开下方卡片进入面板，我们先明确这次决策的目标。",
+      },
     };
   }
   const text = result.copilot?.text || "";

@@ -1196,12 +1196,27 @@ export function reducer(state, action) {
           };
         }
 
+        case "OPENING_EVIDENCE": {
+          if (!isLiveWorkspace(w) || w.archived || w.decision || w.closure || String(w.revision || 0) !== p.revision)
+            return w;
+          if (p.openPanel && w.formed) return mergeSources(w, p.copilot.sources);
+          const line = w.chat.findLast((m) => m.insight?.foundation && m.insight.revision === p.revision);
+          if (!line || line.insight.foundation.title !== p.foundation?.title) return w;
+          if (w.formed) return line.insight.status === "已记下" ? mergeSources(w, p.copilot.sources) : w;
+          return {
+            ...mergeSources(w, p.copilot.sources),
+            chat: w.chat.map((m) => (m === line ? { ...m, insight: { ...m.insight, foundation: p.foundation } } : m)),
+          };
+        }
         case "APPLY_TURN": {
           if (!isLiveWorkspace(w)) return w;
           if (String(p?.revision ?? "") !== String(w.revision || 0)) return w;
           if (w.closure && w.closure.status !== "draft") return w;
           if (p.openPanel && !w.formed && p.foundation) {
-            return crystallize(mergeSources(w, p.copilot?.sources), { crystallize: "foundation", foundation: p.foundation });
+            return crystallize(mergeSources(w, p.copilot?.sources), {
+              crystallize: "foundation",
+              foundation: p.foundation,
+            });
           }
           const text = p?.copilot?.text || "";
           const speak = p?.speak === true || p?.researched;

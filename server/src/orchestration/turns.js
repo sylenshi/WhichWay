@@ -8,7 +8,13 @@ import { entryLimit, memorySections } from "../../../shared/memory.mjs";
 import { Agent } from "@mastra/core/agent";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
-import { attachDecisionBackground, guideOpening, guidedInstructions, isGuidanceTurn } from "../guidance/index.js";
+import {
+  attachDecisionBackground,
+  firstFactCard,
+  guideOpening,
+  guidedInstructions,
+  isGuidanceTurn,
+} from "../guidance/index.js";
 import { logEvent } from "../model/log.js";
 import { generateModelJson, modelProviderOptions } from "../model/model-json.js";
 import {
@@ -29,7 +35,6 @@ import {
 } from "./complete-turn.js";
 import {
   adviceInstructions,
-  chatClosingInstructions,
   coldInstructionsFor,
   documentGuidance,
   instructions,
@@ -44,7 +49,17 @@ import {
 const coldModelTimeout = 30_000;
 const taskModelTimeout = 25_000;
 
-const chatClosingSchema = summaryOutputSchema.extend({ wrapUp: summaryOutputSchema.shape.wrapUp.nullable() });
+const questionSchema = modelOutputSchema.pick({ copilot: true });
+const guidedSchema = modelOutputSchema.pick({
+  copilot: true,
+  card: true,
+  nodeTitle: true,
+  nextStageTitle: true,
+  wrapUp: true,
+  tableProposals: true,
+  findings: true,
+});
+
 
 const researchPlanSchema = z.object({
   queries: z
@@ -85,13 +100,22 @@ function limitedSignal(signal, duration) {
   return signal ? AbortSignal.any([signal, deadline]) : deadline;
 }
 
+export function compactWorkspace(w, t) {
+  if (t.type === "summary" || t.advice || t.type === "choice-confirm") return w;
+  const refs = new Set(w.cells?.flatMap((c) => c.sourceIds || []));
+  const sources = w.sources
+    ?.filter((s, i) => refs.has(s.id) || i >= w.sources.length - 8)
+    .map((s) => modelSource(s, 360));
+  return { ...w, sources, chat: w.chat?.slice(-6) };
+}
+
 function turnContext(request, background) {
   const { trigger, workspace } = request;
   const { rounds, prior, allowed } = wrapUpPolicy(request);
   const backgroundSources = background?.sources.map((source) => modelSource(source, 460));
   return {
     trigger,
-    workspace,
+    workspace: compactWorkspace(workspace, trigger),
     ...(workspace.formed && { sessionProgress: { rounds, automaticSummaries: prior, canSummarize: allowed } }),
     ...(background && {
       backgroundStatus: background.status,
@@ -136,15 +160,15 @@ export async function generateOnce(request, env, extra, signal, onProgress, rese
   const tools = extra ? undefined : research?.tools;
   const agentInstructions =
     instructions +
-    documentGuidance +
+    (request.workspace.attachments?.length ? documentGuidance : "") +
     (request.workspace.guided ? `\n\n${guidedInstructions}` : "") +
     (research ? researchInstruction : "");
   let parsed;
-  if (guiding) {
+  if (guiding || (!tools && !research && env.tier === "standard")) {
     parsed = await generateModelJson(
       env,
       agentInstructions,
-      modelOutputSchema,
+      guiding ? guidedSchema : modelOutputSchema,
       {
         ...turnContext(request, background),
         ...(extra && { correction: extra }),
@@ -153,6 +177,7 @@ export async function generateOnce(request, env, extra, signal, onProgress, rese
       3800,
     );
   } else {
+    const agentStart = Date.now();
     const generated = await createAgent(env, agentInstructions, tools).generate(
       promptFor(request, extra, extra ? research?.responses : undefined),
       {
@@ -171,6 +196,14 @@ export async function generateOnce(request, env, extra, signal, onProgress, rese
         },
       },
     );
+    logEvent({
+      ...meta,
+      event: "agent-generation",
+      tier: env.tier,
+      effort: env.reasoningEffort,
+      steps: generated.steps?.length,
+      durationMs: Date.now() - agentStart,
+    });
     chargeModelCall(env.tier, mastraUsage(generated), { model: env.model });
     parsed = modelOutputSchema.parse(generated.object);
   }
@@ -261,9 +294,11 @@ export async function adviceTurn(request, env, signal, meta) {
   );
 }
 
-export async function coldTurn(request, env, signal, meta, onProgress) {
+export async function coldTurn(request, env, signal, meta, onProgress, onDraft) {
   const { workspace, trigger, revision } = request;
-  const chat = (workspace.chat || []).slice(-12).map(({ who, text, sentAt }) => ({ who, sentAt, text: text.slice(0, 2000) }));
+  const chat = (workspace.chat || [])
+    .slice(-12)
+    .map(({ who, text, sentAt }) => ({ who, sentAt, text: text.slice(0, 2000) }));
   const turns = coldTurns(workspace);
   const forceDraft = trigger.openPanel || turns >= maxColdTurns;
   const offersDraft = /(?:框架|决策草案|决策单|决策台)/u;
@@ -281,12 +316,18 @@ export async function coldTurn(request, env, signal, meta, onProgress) {
     ...(workspace.attachments?.length && { attachments: workspace.attachments }),
     ...(request.personalMemory && { personalMemory: request.personalMemory }),
   };
-  const instructions = coldInstructionsFor(workspace) + memoryGuidance + documentGuidance;
+  const first = turns < minColdTurns && !forceDraft;
+  const instructions =
+    (first
+      ? "只返回 copilot.text。只选一个未知变量，问一句简短的话。禁止用“和”“以及”“分别”合并多个问题，不生成草案，不作假设，不重问已知事实。"
+      : coldInstructionsFor(workspace)) +
+    (request.personalMemory ? memoryGuidance : "") +
+    (workspace.attachments?.length ? documentGuidance : "");
   try {
     let parsed = await generateModelJson(
       env,
       instructions,
-      coldOutputSchema,
+      first ? questionSchema : coldOutputSchema,
       { ...input, ...((forceDraft || accepted) && { action: "请直接返回完整 foundation，不再追问。" }) },
       limitedSignal(signal, coldModelTimeout),
       2200,
@@ -314,6 +355,18 @@ export async function coldTurn(request, env, signal, meta, onProgress) {
     }
     const result = completeTurn(output, request);
     if (!result.foundation) return result;
+    if (onDraft && result.foundation.goal && result.foundation.table?.criteria?.length) {
+      result.foundation = {
+        ...result.foundation,
+        card: firstFactCard({ goal: result.foundation.goal, criteria: result.foundation.table.criteria }),
+        instantCard: true,
+      };
+    }
+    if (draft?.publicQuery)
+      onDraft?.({
+        ...result,
+        foundation: { ...result.foundation, personalSummary: draft.personalSummary || result.foundation.goal },
+      });
     return enrichOpening(result, draft, env, signal, meta, onProgress);
   } catch (error) {
     if (signal?.aborted) throw fail(error, signal);
@@ -362,26 +415,6 @@ export async function summaryTurn(request, env, signal, meta) {
       detail: String(error?.message || error).slice(0, 300),
     });
     return completeTurn(finalizeOutput({ copilot }, request.revision), request);
-  }
-}
-
-export async function checkChatClosure(request, env, signal, meta) {
-  try {
-    const { wrapUp } = await generateModelJson(
-      env,
-      chatClosingInstructions + documentGuidance,
-      chatClosingSchema,
-      turnContext(request),
-      limitedSignal(signal, 12_000),
-      2100,
-    );
-    return wrapUp
-      ? completeTurn(finalizeOutput({ copilot: { text: "已整理纪要。" }, wrapUp }, request.revision), request)
-      : null;
-  } catch (error) {
-    if (signal.aborted) throw fail(error, signal);
-    logEvent({ ...meta, event: "chat-closing-fallback", outcome: failureReason(error) });
-    return null;
   }
 }
 
