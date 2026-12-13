@@ -53,15 +53,15 @@ test("decision background uses real citations and keeps personal outcomes unveri
   assert.equal(result.tableProposals[0].nextCheck, "问带教");
 });
 
-test("the sixth user turn closes discovery and proposes a draft even if the model keeps asking", () => {
+test("the third user turn closes discovery and proposes a draft even if the model keeps asking", () => {
   const trigger = { type: "chat", text: "暂时还没想好方向" };
   const result = { copilot: { text: "还要补充什么？" }, foundation: null };
-  const workspace = { formed: false, coldStartTurns: 5 };
+  const workspace = { formed: false, coldStartTurns: 2 };
   assert.equal(completeTurn(result, { trigger, workspace }), result);
-  const sixth = completeTurn(result, { trigger, workspace: { ...workspace, coldStartTurns: 6 } });
-  assert.equal(sixth.foundation.card.kind, "cloze-set");
-  assert.ok(sixth.foundation.title.length <= 8);
-  assert.doesNotMatch(sixth.copilot.text, /？/);
+  const third = completeTurn(result, { trigger, workspace: { ...workspace, coldStartTurns: 3 } });
+  assert.equal(third.foundation.card.kind, "cloze-set");
+  assert.ok(third.foundation.title.length <= 8);
+  assert.doesNotMatch(third.copilot.text, /？/);
 });
 
 test("the first turn keeps asking and does not open a draft", () => {
@@ -534,9 +534,20 @@ test("a dismissed opening draft travels with the cold-start snapshot and steers 
   assert.equal(requestSchema.parse(base).workspace.draftDismissed, undefined);
   const broken = requestSchema.parse({ ...base, workspace: { ...base.workspace, draftDismissed: "实习去留" } });
   assert.equal(broken.workspace.draftDismissed, undefined);
-  // 只有真的收起过草案，提示词才多出这一段；第 6 轮必须给草案的规矩不变。
+  // 只有真的收起过草案，提示词才多出这一段；第 3 轮必须给草案的规矩不变。
   assert.ok(!coldInstructionsFor(requestSchema.parse(base).workspace).includes("dismissedDraft"));
   const guided = coldInstructionsFor(carried.workspace);
   assert.ok(guided.includes("dismissedDraft"));
-  assert.match(guided, /turn 达到 6 时仍然必须给出草案/);
+  assert.match(guided, /turn 达到 3 时仍然必须给出草案/);
+});
+
+test("direct entry overrides the first-turn hold and uses a fallback if generation fails", () => {
+  const trigger = { type: "chat", text: "准备产品实习", openPanel: true };
+  const workspace = { formed: false, coldStartTurns: 1 };
+  const fallback = completeTurn({ copilot: { text: "还要问什么？" } }, { trigger, workspace });
+  assert.ok(fallback.foundation.card);
+  const foundation = { ...fallback.foundation, title: "实习准备" };
+  assert.equal(completeTurn({ foundation }, { trigger, workspace }).foundation.title, "实习准备");
+  assert.match(coldInstructionsFor(workspace), /目标规划型/);
+  assert.match(coldInstructionsFor(workspace), /多方案选择型/);
 });

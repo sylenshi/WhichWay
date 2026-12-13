@@ -1,3 +1,4 @@
+import { coldTurns, maxColdTurns } from "../../../shared/cold-start.mjs";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "@heroui/react";
 import { Plus, Sparkles } from "lucide-react";
@@ -29,7 +30,20 @@ export function Icebreaker({
   const fieldRef = useRef(null);
   const grown = message.length > 0;
   const lastInsight = workspace.chat?.at(-1)?.insight;
-  const mustReview = (workspace.coldStartTurns || 0) >= 6 && lastInsight?.foundation && lastInsight.status === "待确认";
+  const turns = coldTurns(workspace);
+  const mustReview = !readOnly && turns >= maxColdTurns;
+  const draft = lastInsight?.foundation && lastInsight.status === "待确认" ? lastInsight : null;
+  const directEntry = !readOnly && turns > 0 && (!draft || draft.quiet) && (
+    <button
+      className="cabin-open-panel"
+      type="button"
+      disabled={busy || (!mustReview && (canSend || !document.ready))}
+      onClick={() => (draft ? send("ACCEPT_INSIGHT", draft.id) : send("OPEN_PANEL"))}
+    >
+      <Sparkles size={15} aria-hidden="true" />
+      直接进入决策面板
+    </button>
+  );
   // 收起过一次的草案不整卡弹出，只在输入框上方留一条提示，想看再点开。
   const quietDraft =
     !readOnly && !mustReview && lastInsight?.quiet && lastInsight.status === "待确认" ? lastInsight : null;
@@ -86,13 +100,14 @@ export function Icebreaker({
               {m.insight && !m.insight.quiet && !workspace.archived && (!readOnly || onOpenExample) && (
                 <InsightCard
                   insight={m.insight}
+                  sources={workspace.sources}
                   onAccept={() => {
                     if (readOnly) {
                       onOpenExample(m.insight.foundation);
                       return;
                     }
                     send("ACCEPT_INSIGHT", m.insight.id);
-                    toast.success("已开启长程陪跑面板");
+                    toast.success("已开启决策面板");
                   }}
                   onDismiss={
                     readOnly || (mustReview && m.insight === lastInsight)
@@ -114,7 +129,9 @@ export function Icebreaker({
       </div>
 
       <footer className="cabin-dock">
-        {readOnly || mustReview ? (
+        {mustReview && directEntry ? (
+          <div className="cabin-dock-inner">{directEntry}</div>
+        ) : readOnly || mustReview ? (
           <div className="cabin-dock-inner">
             <div className="cabin-composer is-locked">
               <button type="button" className="cabin-plus" disabled aria-label="上传资料">
@@ -156,6 +173,7 @@ export function Icebreaker({
                 <span>小径AI 整理了一份草案「{quietDraft.title}」，想看看就点开</span>
               </button>
             )}
+            {directEntry}
             <DocumentDraft document={document} />
             <div className={`cabin-composer ${grown ? "is-grown" : ""}`}>
               <DocumentUploadButton document={document} disabled={busy} />

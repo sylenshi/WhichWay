@@ -40,6 +40,7 @@ function ReferenceRow({ entry, action }) {
             {open ? "收起摘要" : "查看摘要"}
           </button>
         )}
+        {entry.excerpt && open && <small className="reference-source-excerpt">原文节选 · {entry.excerpt}</small>}
         {excerpt && (!entry.url || open) && <small className="reference-source-excerpt">{excerpt}</small>}
       </div>
       {action && (

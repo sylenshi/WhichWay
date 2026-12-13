@@ -1,20 +1,17 @@
-import { useId, useState } from "react";
 import { Button } from "@heroui/react";
-import { ChartNoAxesColumnIncreasing, Library, Table2, Target } from "lucide-react";
-import { SourceLibrary } from "../documents/SourceLibrary.jsx";
+import { Target } from "lucide-react";
 import { ensureDecisionHistory } from "../lib/decision-history.js";
 import { isLiveWorkspace } from "../state/index.js";
-import { ArenaWorkbench } from "./ArenaWorkbench.jsx";
 import { BranchGraph } from "./BranchGraph.jsx";
-import { DecisionBoard, DecisionComparison } from "./DecisionBoard.jsx";
 import { SingleDecisionCard } from "./CoachingWorkbench.jsx";
 import { DecisionWrapUp } from "./DecisionWrapUp.jsx";
-import { useTradeoffCanvas } from "./use-tradeoff-canvas.js";
+
+import { CanvasPanel } from "./CanvasPanel.jsx";
 
 export function DecisionSheet({
   workspace,
   historyWorkspace,
-  selection,
+  canStoreCanvas,
   onSelect,
   send,
   selectedNodeId,
@@ -29,20 +26,6 @@ export function DecisionSheet({
 }) {
   const history = historyWorkspace || ensureDecisionHistory(workspace);
   const comparisonReadOnly = readOnly || Boolean(workspace.closure && workspace.closure.status !== "draft");
-  const hasComparisonMatrix = workspace.guided || (workspace.candidates || []).length > 0;
-  const [comparisonView, setComparisonView] = useState("chart");
-  const comparisonId = useId();
-  const live = isLiveWorkspace(workspace);
-  const hasCanvas = workspace.guided || (live && !workspace.demoScenario && !workspace.showcase);
-  const canvas = useTradeoffCanvas(
-    workspace,
-    hasCanvas &&
-      !readOnly &&
-      !busy &&
-      comparisonView === "chart" &&
-      (workspace.candidates?.length > 0 || Boolean(workspace.goal)),
-  );
-
   return (
     <>
       <div className="page-heading compact">
@@ -105,77 +88,18 @@ export function DecisionSheet({
         <DecisionWrapUp workspace={workspace} preview={summaryPreview} onClosePreview={onCloseSummary} />
       )}
 
-      {hasComparisonMatrix && (
-        <section className="comparison-panel" aria-label="方案对照">
-          <div className="comparison-header">
-            <div className="comparison-switch" role="group" aria-label="切换方案对照视图">
-              <button
-                type="button"
-                aria-pressed={comparisonView === "chart"}
-                aria-controls={comparisonId}
-                onClick={() => setComparisonView("chart")}
-              >
-                <ChartNoAxesColumnIncreasing size={15} aria-hidden="true" /> 取舍图
-              </button>
-              <button
-                type="button"
-                aria-pressed={comparisonView === "table"}
-                aria-controls={comparisonId}
-                onClick={() => setComparisonView("table")}
-              >
-                <Table2 size={15} aria-hidden="true" /> 对比表
-              </button>
-              <button
-                type="button"
-                aria-pressed={comparisonView === "sources"}
-                aria-controls={comparisonId}
-                onClick={() => setComparisonView("sources")}
-              >
-                <Library size={15} aria-hidden="true" /> 参考源
-              </button>
-            </div>
-            {canvas.drawing && (
-              <span className="comparison-status" role="status">
-                正在绘制取舍图…
-              </span>
-            )}
-          </div>
-          <div id={comparisonId} className="comparison-content">
-            {comparisonView === "sources" ? (
-              <SourceLibrary workspace={workspace} />
-            ) : comparisonView === "table" ? (
-              live || workspace.guided ? (
-                <DecisionComparison
-                  workspace={workspace}
-                  onSelect={onSelect}
-                  send={send}
-                  readOnly={comparisonReadOnly}
-                  busy={busy}
-                />
-              ) : (
-                <ArenaWorkbench
-                  workspace={workspace}
-                  selection={selection}
-                  onSelect={onSelect}
-                  send={send}
-                  readOnly={comparisonReadOnly}
-                  busy={busy}
-                />
-              )
-            ) : (
-              <DecisionBoard
-                workspace={workspace}
-                onSelect={onSelect}
-                send={send}
-                readOnly={comparisonReadOnly}
-                busy={busy}
-                canvas={hasCanvas ? canvas.board : undefined}
-                onRetryCanvas={canvas.retry}
-              />
-            )}
-          </div>
-        </section>
-      )}
+      <CanvasPanel
+        key={workspace.draftBaseId || workspace.headDecisionId || "root"}
+        workspace={workspace}
+        history={history}
+        send={send}
+        busy={busy}
+        readOnly={comparisonReadOnly}
+        onSelect={onSelect}
+        onViewNode={onViewNode}
+        selectedNodeId={selectedNodeId}
+        canStore={canStoreCanvas}
+      />
     </>
   );
 }

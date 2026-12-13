@@ -1,3 +1,4 @@
+import { mergeSources } from "./live-turn.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { assembleProduct, productState, reducer } from "./index.js";
@@ -130,7 +131,7 @@ test("a foundation stays as a proposal until the user opens the space", () => {
   assert.equal(workspace.formed, false);
   assert.equal(workspace.candidates.length, 0);
   assert.equal(workspace.chat.at(-1).insight.crystallize, "foundation");
-  assert.equal(workspace.chat.at(-1).insight.pivots[1].text, foundation.card.questions[0].question);
+  assert.equal(workspace.chat.at(-1).insight.pivots, undefined);
 
   const stale = send(state, "APPLY_TURN", {
     revision: "0",
@@ -370,9 +371,9 @@ test("a dismissed opening draft stops popping up as a card until it really chang
     },
   });
   assert.equal(active(state).chat.at(-1).insight.quiet, undefined);
-  // 第 6 轮起不再降频：哪怕和收起的那份一样，草案也整卡弹出，输入随即锁定。
+  // 第 3 轮起不再降频：哪怕和收起的那份一样，草案也整卡弹出，输入随即锁定。
   const late = structuredClone(state);
-  active(late).coldStartTurns = 5;
+  active(late).coldStartTurns = 2;
   const sent = send(late, "SEND_CHAT", "再说说。");
   state = send(sent, "APPLY_TURN", {
     revision: String(active(sent).revision),
@@ -380,7 +381,7 @@ test("a dismissed opening draft stops popping up as a card until it really chang
     foundation,
   });
   assert.equal(active(state).chat.at(-1).insight.quiet, undefined);
-  assert.equal(active(state).coldStartTurns, 6);
+  assert.equal(active(state).coldStartTurns, 3);
   assert.deepEqual(send(state, "SEND_CHAT", "还想再聊一句"), state);
 });
 
@@ -568,6 +569,7 @@ test("a custom fact choice gets its own node and informs the next request", () =
     type: "choice-answer",
     question: card.question,
     value: "可先支付 5 万",
+    answeredAt: work.decisionStage.answers.at(-1).answeredAt,
   });
 });
 
@@ -603,7 +605,7 @@ test("a fact batch saves every response together and advances past another fact 
     type: "fact-batch",
     answers: questions
       .slice(0, 2)
-      .map(({ question, focus }, index) => ({ question, focus, value: answers[index].value })),
+      .map(({ question, focus }, index) => ({ question, focus, value: answers[index].value, answeredAt: work.decisionStage.answers[index].answeredAt })),
   });
   state = send(state, "APPLY_TURN", {
     revision: String(work.revision),
@@ -976,7 +978,10 @@ test("restoring another branch drops advice that belonged to the previous one", 
   assert.equal(reopened.choiceAdvice, null);
   assert.equal(reopened.clozeAdvice, null);
   assert.equal(reopened.guidancePending, false);
-  const viewed = workspaceAtDecision(advised.workspaces.find((workspace) => workspace.id === advised.activeWorkspaceId), nodeId);
+  const viewed = workspaceAtDecision(
+    advised.workspaces.find((workspace) => workspace.id === advised.activeWorkspaceId),
+    nodeId,
+  );
   assert.equal(viewed.choiceAdvice, null);
   assert.equal(viewed.clozeAdvice, null);
   assert.equal(viewed.guidancePending, false);
@@ -997,4 +1002,61 @@ test("a stale memory edit does not replace entries imported under a newer revisi
     edits: [{ operation: "add", section: "偏好", text: "这次编辑不该写上" }],
   });
   assert.equal(stale, imported);
+});
+
+test("旧工作区再次查到同一网页时补充原文，不改变来源 ID 或旧快照", () => {
+  const source = { id: "source-1", title: "招生公告", url: "https://example.edu.cn/", kind: "公开网页", text: "摘要" };
+  const old = { sources: [source] };
+  const enriched = { ...source, excerpt: "原文节选", sourceType: "官方原始资料" };
+  const next = mergeSources(old, [enriched]);
+  assert.deepEqual(next.sources, [enriched]);
+  assert.equal(old.sources[0].excerpt, undefined);
+  assert.equal(mergeSources(next, [enriched]), next);
+  assert.equal(snapshotWorkspace(next).sources[0].excerpt, "原文节选");
+});
+
+test("direct entry keeps the original chat and does not add a turn", () => {
+  const state = send(productState(), "SEND_CHAT", "准备产品实习");
+  const w = active(state);
+  const trigger = triggerFrom("SEND_CHAT", { text: "准备产品实习", openPanel: true }, w);
+  assert.equal(trigger.openPanel, true);
+  const next = active(send(state, "APPLY_TURN", { revision: "1", foundation, openPanel: true }));
+  assert.equal(next.formed, true);
+  assert.deepEqual(next.chat, w.chat);
+  assert.equal(next.coldStartTurns, 1);
+});
+
+test("opening evidence survives both panel entry paths without preempting guide-start", () => {
+  const source = { id: "public-1", kind: "公开网页", title: "招聘", url: "https://jobs.example.org/", text: "岗位职责" };
+  for (const openPanel of [true, false]) {
+    let state = send(productState(), "SEND_CHAT", "准备产品实习");
+    state = send(state, "APPLY_TURN", {
+      revision: "1", openPanel,
+      copilot: { text: "草案已整理", sources: [source] },
+      foundation: { ...foundation, guided: true, card: null },
+    });
+    if (!openPanel) state = send(state, "ACCEPT_INSIGHT", active(state).chat.at(-1).insight.id);
+    assert.equal(active(state).activeCard, null);
+    assert.equal(active(state).guidancePending, true);
+    assert.equal(snapshotWorkspace(active(state)).sources[0].id, source.id);
+    assert.equal(active(state).background?.status, undefined);
+  }
+});
+
+test("time metadata travels only on the active branch and survives the recent chat limit", () => {
+  const createdAt = "2026-12-03T02:00:00Z";
+  const state = send(productState(), "SEND_CHAT", "明年3月面试");
+  const w = active(state);
+  assert.ok(Number.isFinite(Date.parse(w.chat.at(-1).sentAt)));
+  const snapshot = snapshotWorkspace({
+    ...w, createdAt, headDecisionId: "a",
+    decisionNodes: [{id:"a",title:"当前分支",confirmedAt:createdAt},{id:"b",title:"其他分支",confirmedAt:"2026-12-07T00:00:00Z"}],
+    chat:[{who:"you",text:"私密项目明年3月面试",sentAt:createdAt},...Array.from({length:12},()=>w.chat.at(-1))],
+  });
+  assert.equal(snapshot.createdAt,createdAt);
+  assert.equal(snapshot.nodes.length,1);
+  assert.equal(snapshot.nodes[0].confirmedAt,createdAt);
+  assert.equal(snapshot.chat.at(-1).sentAt,w.chat.at(-1).sentAt);
+  assert.deepEqual(snapshot.timeMentions,[{sentAt:createdAt,expression:"明年3月"}]);
+  assert.ok(!JSON.stringify(snapshot).includes("私密项目"));
 });

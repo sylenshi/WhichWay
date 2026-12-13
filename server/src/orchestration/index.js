@@ -1,3 +1,5 @@
+import { withDecisionTime } from "../model/time.js";
+import { decisionCanvas } from "../board/canvas.js";
 import { drawBoard, drawTradeoffCanvas, foundationSnapshot } from "../board/index.js";
 import {
   attachDecisionBackground,
@@ -6,7 +8,7 @@ import {
   isGuidanceTurn,
   resolveGuidanceGoal,
 } from "../guidance/index.js";
-import { loadEnv } from "../model/env.js";
+import { loadEnv, modelFor } from "../model/env.js";
 import { logEvent } from "../model/log.js";
 import { finalizeOutput } from "../model/schema.js";
 import { createResearch } from "../research/index.js";
@@ -38,25 +40,31 @@ async function attachBoard(request, result, signal, meta, early) {
   return { ...result, board: null };
 }
 
-export async function orchestrate(
+export async function orchestrate(request, signal, meta, options) {
+  return withDecisionTime(request, () => runTurn(request, signal, meta, options));
+}
+
+async function runTurn(
   request,
   signal = AbortSignal.timeout(ORCHESTRATE_TIMEOUT_MS),
   meta = {},
   { onProgress, includeLegacyBoard = true } = {},
 ) {
   const started = Date.now();
-  const env = loadEnv();
-  if (request.trigger.type === "memory-edit") return editMemory(request, env, signal, onProgress);
+  const standard = loadEnv();
+  const env = modelFor(standard, "strong");
+  if (request.trigger.type === "memory-edit") return editMemory(request, standard, signal, onProgress);
   if (request.trigger.type === "cell-detail") {
     return {
       revision: request.revision,
       markdown: await generateReferenceDetail(request.workspace, request.trigger.context, signal, meta),
     };
   }
+  if (request.trigger.type === "decision-canvas") return decisionCanvas(request, standard, env, signal, meta, onProgress);
   if (request.trigger.type === "tradeoff-canvas") {
     return {
       revision: request.revision,
-      board: request.workspace.formed ? await drawTradeoffCanvas(request.workspace, env, signal, meta) : null,
+      board: request.workspace.formed ? await drawTradeoffCanvas(request.workspace, standard, signal, meta) : null,
     };
   }
   const latestAnswer = request.trigger.answers?.at(-1) || request.trigger;
@@ -71,7 +79,7 @@ export async function orchestrate(
           : "当前决策",
   });
   if (!request.workspace.formed && request.trigger.type === "chat") {
-    const result = await coldTurn(request, env, signal, meta);
+    const result = await coldTurn(request, env, signal, meta, onProgress);
     return includeLegacyBoard && result.foundation ? attachBoard(request, result, signal, meta) : result;
   }
   if (request.trigger.type === "summary") return summaryTurn(request, env, signal, meta);
@@ -104,7 +112,7 @@ export async function orchestrate(
     }
   }
   const background = guiding ? await collectDecisionBackground(request, env, signal, meta, onProgress) : null;
-  if (guiding)
+  if (guiding || ["cloze-answer", "fact-batch", "choice-answer", "choice-confirm", "resume"].includes(request.trigger.type))
     onProgress?.("planning", {
       text: request.workspace.goal,
       label: "用来判断下一题的目标",
@@ -120,7 +128,9 @@ export async function orchestrate(
     ["chat", "cloze-answer", "fact-batch", "choice-answer", "choice-confirm"].includes(request.trigger.type);
   const research = canResearch
     ? createResearch({
+        env,
         secret: env.zhihuAccessSecret,
+        keys: env.searchKeys,
         signal,
         onProgress,
         onTool: (details) => logEvent({ ...meta, event: "research", ...details }),

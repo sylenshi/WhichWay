@@ -8,6 +8,7 @@ const progressLabels = {
   "waiting-model": ["等待模型响应", "正在根据这段对话准备回复。"],
   "research-planning": ["正在规划资料查询", "正在确定哪些条件可以用公开资料核实。"],
   researching: ["正在查找公开资料", "正在查询与当前问题相关的资料。"],
+  "research-filtering": ["正在筛选资料", "正在合并重复资料并核对相关性。"],
   "research-summarizing": ["正在梳理检索结果", "正在整理找到的资料与适用条件。"],
   planning: ["正在拟定下一步", "正在整理可以推进当前决策的问题。"],
   summarizing: ["正在整理纪要", "正在汇总已有选择与待确认事项。"],

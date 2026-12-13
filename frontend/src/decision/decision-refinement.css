@@ -283,9 +283,20 @@
 }
 .card-turn-heading {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr);
+  grid-template-columns: 40px minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
+}
+.card-turn-time,
+.card-turn-actions span {
+  color: var(--decision-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 600px) {
+  .card-turn-time {
+    grid-column: 2;
+  }
 }
 .card-turn-heading h2 {
   margin: 0;
@@ -424,6 +435,9 @@
 }
 .card-turn-actions {
   display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
   justify-content: flex-end;
 }
 @keyframes card-turn-enter {

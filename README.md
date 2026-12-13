@@ -20,7 +20,7 @@
 Copy-Item .env.example .env
 ```
 
-在 `.env` 中填写兼容 OpenAI Chat Completions 的服务地址 `WHICHWAY_AI_BASE_URL`、模型名 `WHICHWAY_AI_MODEL` 和密钥 `WHICHWAY_AI_API_KEY`。如需公开检索，再填写 `ZHIHU_ACCESS_SECRET`。
+在 `.env` 中填写兼容 OpenAI Chat Completions 的服务地址 `WHICHWAY_AI_BASE_URL`、模型名 `WHICHWAY_AI_MODEL` 和密钥 `WHICHWAY_AI_API_KEY`。如需公开检索，按[检索配置](docs/开发/统一检索.md)填写任一渠道的密钥。
 
 **2. 启动后端**
 

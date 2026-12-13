@@ -1,3 +1,8 @@
+import { timeInstructions } from "../model/time.js";
+import { enrichOpening } from "./opening.js";
+import { coldTurns, maxColdTurns } from "../../../shared/cold-start.mjs";
+import { modelSource } from "../research/refine.js";
+import { modelFor } from "../model/env.js";
 import { entryLimit, memorySections } from "../../../shared/memory.mjs";
 import { Agent } from "@mastra/core/agent";
 import { setTimeout as delay } from "node:timers/promises";
@@ -12,7 +17,7 @@ import {
   modelOutputSchema,
   summaryOutputSchema,
 } from "../model/schema.js";
-import { createResearch, executeResearchPlan } from "../research/index.js";
+import { createResearch, executeResearchPlan, hasSearch } from "../research/index.js";
 import {
   acceptAdvice,
   adviceCard,
@@ -35,7 +40,7 @@ import {
   summaryInstructions,
 } from "./instructions.js";
 
-const coldModelTimeout = 18_000;
+const coldModelTimeout = 30_000;
 const taskModelTimeout = 25_000;
 
 const chatClosingSchema = summaryOutputSchema.extend({ wrapUp: summaryOutputSchema.shape.wrapUp.nullable() });
@@ -46,6 +51,11 @@ const researchPlanSchema = z.object({
       z.object({
         tool: z.enum(["global_search", "zhihu_search", "explore_zhihu_question"]),
         query: z.string().trim().min(2).max(100),
+        host: z
+          .string()
+          .regex(/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i)
+          .max(253)
+          .optional(),
         count: z.number().int().min(1).max(20).optional(),
       }),
     )
@@ -57,7 +67,7 @@ function createAgent(env, agentInstructions, tools) {
   return new Agent({
     id: "whichway-orchestrator",
     name: "问径编排",
-    instructions: agentInstructions,
+    instructions: agentInstructions + "\n" + timeInstructions(),
     model: {
       providerId: "custom",
       modelId: env.model,
@@ -77,12 +87,7 @@ function limitedSignal(signal, duration) {
 function turnContext(request, background) {
   const { trigger, workspace } = request;
   const { rounds, prior, allowed } = wrapUpPolicy(request);
-  const backgroundSources = background?.sources.map(({ id, title, kind, text }) => ({
-    id,
-    title,
-    kind,
-    text: text.slice(0, 460),
-  }));
+  const backgroundSources = background?.sources.map((source) => modelSource(source, 460));
   return {
     trigger,
     workspace,
@@ -254,17 +259,20 @@ export async function adviceTurn(request, env, signal, meta) {
   );
 }
 
-export async function coldTurn(request, env, signal, meta) {
+export async function coldTurn(request, env, signal, meta, onProgress) {
   const { workspace, trigger, revision } = request;
-  const chat = (workspace.chat || []).slice(-12).map(({ who, text }) => ({ who, text: text.slice(0, 2000) }));
+  const chat = (workspace.chat || []).slice(-12).map(({ who, text, sentAt }) => ({ who, sentAt, text: text.slice(0, 2000) }));
+  const turns = coldTurns(workspace);
+  const forceDraft = trigger.openPanel || turns >= maxColdTurns;
   const offersDraft = /(?:框架|决策草案|决策单|决策台)/u;
   const previous = chat.filter(({ who }) => who === "ai").at(-1)?.text || "";
   const accepted =
-    workspace.coldStartTurns >= minColdTurns &&
+    turns >= minColdTurns &&
     offersDraft.test(previous) &&
     /^(?:好[的啊呀]?|行|可以|同意|来吧|开始|搭吧|那就开始)[\s，,。！!]*$/u.test(trigger.text.trim());
   const input = {
-    turn: workspace.coldStartTurns,
+    turn: turns,
+    ...(trigger.openPanel && { openPanel: true }),
     chat,
     ...(chat.at(-1)?.text !== trigger.text && { latest: trigger.text }),
     ...(workspace.draftDismissed && { dismissedDraft: workspace.draftDismissed }),
@@ -277,15 +285,12 @@ export async function coldTurn(request, env, signal, meta) {
       env,
       instructions,
       coldOutputSchema,
-      { ...input, ...(accepted && { action: "用户已同意开启，请直接返回 foundation。" }) },
+      { ...input, ...((forceDraft || accepted) && { action: "请直接返回完整 foundation，不再追问。" }) },
       limitedSignal(signal, coldModelTimeout),
       2200,
     );
-    if (
-      !parsed.foundation &&
-      workspace.coldStartTurns >= minColdTurns &&
-      (accepted || (offersDraft.test(parsed.copilot.text) && /搭|整理好了|开启|打开/u.test(parsed.copilot.text)))
-    ) {
+    const promised = offersDraft.test(parsed.copilot.text) && /搭|整理好了|开启|打开/u.test(parsed.copilot.text);
+    if (!parsed.foundation && (forceDraft || accepted || (turns >= minColdTurns && promised))) {
       parsed = await generateModelJson(
         env,
         instructions,
@@ -299,8 +304,15 @@ export async function coldTurn(request, env, signal, meta) {
       );
       if (!parsed.foundation) throw new Error("准备好的草案缺少结构化数据");
     }
-    const result = completeTurn(finalizeOutput(parsed, revision), request);
-    return result.foundation ? { ...result, foundation: guideOpening(result.foundation) } : result;
+    const draft = parsed.foundation;
+    const output = finalizeOutput(parsed, revision);
+    if (draft) {
+      const { title, goal, table } = output.foundation;
+      output.foundation = guideOpening({ title, goal, table });
+    }
+    const result = completeTurn(output, request);
+    if (!result.foundation) return result;
+    return enrichOpening(result, draft, env, signal, meta, onProgress);
   } catch (error) {
     if (signal?.aborted) throw fail(error, signal);
     logEvent({
@@ -321,7 +333,9 @@ export async function coldTurn(request, env, signal, meta) {
       finalizeOutput({ copilot: { text: `完整梳理暂时没完成。先补齐一个关键信息：${question}` } }, revision),
       request,
     );
-    return result.foundation ? { ...result, foundation: guideOpening(result.foundation) } : result;
+    if (!result.foundation) return result;
+    const personalSummary = chat.find((m) => m.who === "you")?.text.slice(0, 120);
+    return { ...result, foundation: { ...guideOpening(result.foundation), personalSummary } };
   }
 }
 
@@ -372,18 +386,19 @@ export async function checkChatClosure(request, env, signal, meta) {
 export async function researchTurn(request, env, signal, meta, onProgress) {
   const { trigger, workspace, revision } = request;
   const base = (text) => ({ ...finalizeOutput({ copilot: { text } }, revision), researchOnly: true });
-  if (!env.zhihuAccessSecret) return base("知乎检索尚未配置。请配置检索密钥后重试。");
+  if (!hasSearch(env)) return base("公开检索尚未配置。");
   const target = trigger.context && {
     ...trigger.context,
     candidateLabel: workspace.candidates?.find(({ id }) => id === trigger.context.candidateId)?.label,
     criterionLabel: workspace.criteria?.find(({ id }) => id === trigger.context.criterionId)?.label,
   };
   const plan = await generateModelJson(
-    env,
+    modelFor(env, "standard"),
     researchPlanInstructions,
     researchPlanSchema,
     {
       target,
+      goal: workspace.goal,
       title: workspace.title,
       nodeTitle: workspace.nodeTitle,
       card: workspace.card,
@@ -396,14 +411,16 @@ export async function researchTurn(request, env, signal, meta, onProgress) {
   );
   if (!plan.queries.length) return base("当前没有明确的公开检索目标。可以指定一个方案和对比维度后再查。");
   const research = createResearch({
+    env,
     secret: env.zhihuAccessSecret,
+    keys: env.searchKeys,
     signal,
     onProgress,
     onTool: (details) => logEvent({ ...meta, event: "research", ...details }),
   });
   await executeResearchPlan(research, plan.queries);
-  const sources = [...research.sources.values()].map((source) => ({ ...source, text: source.text.slice(0, 360) }));
-  const missing = base("这次知乎没有找到可引用的资料。");
+  const sources = [...research.sources.values()].map((source) => modelSource(source));
+  const missing = base("这次没有找到可引用的资料。");
   if (!sources.length) return finalizeResearch(missing, { copilot: missing.copilot }, request, research);
   let parsed;
   try {
@@ -414,6 +431,7 @@ export async function researchTurn(request, env, signal, meta, onProgress) {
       researchOutputSchema,
       {
         target,
+        goal: workspace.goal,
         title: workspace.title,
         card: workspace.card?.question,
         candidates: workspace.candidates,

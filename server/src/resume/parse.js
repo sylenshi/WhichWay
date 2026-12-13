@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import { dirname, join, sep } from "node:path";
+import { dirname, join } from "node:path";
 import { SaxesParser } from "saxes";
 import yauzl from "yauzl";
 import { z } from "zod";
@@ -44,9 +44,9 @@ async function readPdf(body, signal) {
   const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const document = getDocument({
     data: Uint8Array.from(body),
-    cMapUrl: join(pdfRoot, "cmaps") + sep,
+    cMapUrl: join(pdfRoot, "cmaps") + "/",
     cMapPacked: true,
-    standardFontDataUrl: join(pdfRoot, "standard_fonts") + sep,
+    standardFontDataUrl: join(pdfRoot, "standard_fonts") + "/",
     useSystemFonts: true,
     stopAtErrors: true,
     verbosity: 0,

@@ -2,6 +2,22 @@ import { createHash } from "node:crypto";
 import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
 
+import { createRefiner, modelSource } from "./refine.js";
+import { providers, searchWeb } from "./providers.js";
+
+export function hasSearch(env) {
+  return Boolean(env.zhihuAccessSecret || Object.keys(providers).some((name) => env.searchKeys?.[name]));
+}
+
+function siteKind(host) {
+  if (zhihuHost.test(host)) return "知乎";
+  if (/(^|\.)tieba\.baidu\.com$/.test(host)) return "百度贴吧";
+  if (host === "mp.weixin.qq.com") return "微信公众号";
+  if (/(^|\.)xiaohongshu\.com$/.test(host)) return "小红书";
+  if (/(^|\.)bilibili\.com$/.test(host)) return "哔哩哔哩";
+  return "公开网页";
+}
+
 const baseUrl = "https://developer.zhihu.com";
 const zhihuHost = /(^|\.)zhihu\.com$/i;
 const segmenter = new Intl.Segmenter("zh-CN", { granularity: "word" });
@@ -11,17 +27,17 @@ const hostSchema = z
   .trim()
   .max(253)
   .regex(/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i);
-// 条数按知乎接口上限：站内搜索最多 10，全网搜索最多 20，同一问题的回答取一页 20。
+// 条数按公开检索上限：站内搜索最多 10，全网搜索最多 20，同一问题的回答取一页 20。
 const searchCount = { zhihu: 10, global: 20, answers: 20, recommendations: 10 };
 const lookupBudget = 8;
 const errorMessage = {
-  unconfigured: "知乎检索尚未配置。",
-  unauthorized: "知乎接口鉴权或授权失败。",
-  limited: "知乎接口触发频率限制或额度已用完。",
-  timeout: "知乎接口响应超时。",
-  unavailable: "知乎接口暂时无法返回资料。",
+  unconfigured: "公开检索尚未配置。",
+  unauthorized: "公开检索鉴权或授权失败。",
+  limited: "公开检索触发频率限制或额度已用完。",
+  timeout: "公开检索响应超时。",
+  unavailable: "公开检索暂时无法返回资料。",
   invalid_question: "请提供一个知乎问题链接或一个明确的主题。",
-  budget: "本轮知乎查询次数已用完。",
+  budget: "本轮查询次数已用完。",
 };
 
 function plainText(value, max) {
@@ -83,20 +99,22 @@ function sourceFrom(item, retrievedAt, question, index) {
   const date =
     Number.isFinite(timestamp) && timestamp > 0 && timestamp < 10_000_000_000
       ? new Date(timestamp * 1000).toISOString().slice(0, 10)
-      : undefined;
+      : String(item.date || "").match(/^\d{4}-\d{2}-\d{2}/)?.[0];
   return {
     id: `source-${createHash("sha256").update(canonical.href).digest("hex").slice(0, 16)}`,
     title: plainText(item.Title, 160) || (question ? `${question.title} · 回答 ${index + 1}` : link.hostname),
-    kind: question ? "知乎回答" : zhihuHost.test(link.hostname) ? "知乎站内" : "公开网页",
+    kind: question ? "知乎回答" : siteKind(link.hostname),
     url: link.href,
     text,
-    ...(date && { date }),
+    ...(date && date !== "1970-01-01" && { date }),
     ...(item.AuthorName && { author: plainText(item.AuthorName, 80) }),
     retrievedAt,
   };
 }
 
-export function createResearch({ secret, signal, onProgress, onTool, fetcher = fetch }) {
+export function createResearch({ env, secret, keys = {}, signal, onProgress, onTool, fetcher = fetch }) {
+  const refine = env ? createRefiner({ env, keys, signal, fetcher, onTool }) : null;
+  const plannedTools = {};
   const lookups = new Map();
   const sources = new Map();
   const responses = [];
@@ -133,10 +151,68 @@ export function createResearch({ secret, signal, onProgress, onTool, fetcher = f
     return job;
   }
 
+  function lookup(name, input) {
+    const { query, count, host } = input;
+    if (name === "zhihu")
+      return request("/api/v1/content/global_search", {
+        Query: query,
+        Count: count,
+        ...(host && { Filter: 'host=="' + host + '"' }),
+      });
+    const id = JSON.stringify([name, query, count, host]);
+    if (lookups.has(id)) return lookups.get(id);
+    if (lookups.size >= lookupBudget) return { error: "budget" };
+    const timeout = AbortSignal.timeout(8000);
+    const job = searchWeb(name, keys[name], input, fetcher, signal ? AbortSignal.any([signal, timeout]) : timeout);
+    lookups.set(id, job);
+    return job;
+  }
+
+  async function web({ query, host, count }) {
+    const limit = clampCount(count, searchCount.global, searchCount.global);
+    host = host?.toLowerCase();
+    const order = /政策|政府|法规|论文|学术|新闻/.test(query)
+      ? ["yuanbao", "zhipu", "doubao", "zhihu"]
+      : ["doubao", "zhipu", "yuanbao", "zhihu"];
+    const available = order.filter((name) => (name === "zhihu" ? secret : keys[name]));
+    if (!available.length) return { error: "unconfigured" };
+    const ranked = new Map();
+    let error;
+    // 每次先查两个渠道。按各自的排名融合，避免慢接口改变引用顺序。
+    while (available.length && !ranked.size && !signal?.aborted) {
+      const batch = available.splice(0, 2);
+      const results = await Promise.all(batch.map((name) => lookup(name, { query, count: limit, host })));
+      for (const result of results) {
+        if (result.error) {
+          error ||= result.error;
+          continue;
+        }
+        const seen = new Set();
+        for (const [i, item] of result.items.slice(0, limit).entries()) {
+          const source = sourceFrom(item, retrievedAt);
+          if (!source || seen.has(source.id)) continue;
+          const domain = new URL(source.url).hostname;
+          if (host && domain !== host && !domain.endsWith("." + host)) continue;
+          seen.add(source.id);
+          const entry = ranked.get(source.id) || { source, score: 0 };
+          entry.score += 1 / (61 + i);
+          if (source.text.length > entry.source.text.length) entry.source = source;
+          ranked.set(source.id, entry);
+        }
+      }
+    }
+    if (!ranked.size && error) return { error };
+    const sorted = [...ranked.values()].sort((a, b) => b.score - a.score);
+    return { sources: sorted.slice(0, limit).map((entry) => entry.source) };
+  }
+
   function readSources(items, question) {
+    return items.map((item, index) => sourceFrom(item, retrievedAt, question, index)).filter(Boolean);
+  }
+
+  function saveSources(items) {
     const found = new Map();
-    for (const [index, item] of items.entries()) {
-      const source = sourceFrom(item, retrievedAt, question, index);
+    for (const source of items) {
       if (!source) continue;
       const saved = sources.get(source.id) || source;
       sources.set(saved.id, saved);
@@ -146,27 +222,28 @@ export function createResearch({ secret, signal, onProgress, onTool, fetcher = f
   }
 
   function tool(id, description, inputSchema, run) {
-    return createTool({
-      id,
-      description,
-      inputSchema,
-      execute: async (input) => {
-        const started = Date.now();
-        onProgress?.("researching");
-        const { error, ...data } = await run(input);
-        const result = error
-          ? { status: error, message: errorMessage[error], ...data }
-          : { status: data.sources?.length ? "ok" : "empty", ...data };
-        responses.push({ tool: id, ...result });
-        onTool?.({
-          tool: id,
-          outcome: result.status,
-          count: data.sources?.length || 0,
-          durationMs: Date.now() - started,
-        });
-        return result;
-      },
-    });
+    async function execute(input, planned) {
+      const started = Date.now();
+      onProgress?.("researching");
+      const { error, ...data } = await run(input);
+      if (!planned && data.sources) {
+        const found = refine ? await refine(data.sources, [input.query || input.topic || "同题回答"]) : data.sources;
+        data.sources = saveSources(found).map((source) => modelSource(source, 900));
+      }
+      const result = error
+        ? { status: error, message: errorMessage[error], ...data }
+        : { status: data.sources?.length ? "ok" : "empty", ...data };
+      if (!planned) responses.push({ tool: id, ...result });
+      onTool?.({
+        tool: id,
+        outcome: result.status,
+        count: data.sources?.length || 0,
+        durationMs: Date.now() - started,
+      });
+      return result;
+    }
+    plannedTools[id] = (input) => execute(input, true);
+    return createTool({ id, description, inputSchema, execute: (input) => execute(input, false) });
   }
 
   const tools = {
@@ -180,26 +257,19 @@ export function createResearch({ secret, signal, onProgress, onTool, fetcher = f
       async ({ query, count }) => {
         const limit = clampCount(count, searchCount.zhihu, searchCount.zhihu);
         const result = await request("/api/v1/content/zhihu_search", { Query: query, Count: limit });
+        if (result.error && hasSearch({ searchKeys: keys })) return web({ query, count: limit, host: "zhihu.com" });
         return result.error ? result : { sources: readSources(result.items.slice(0, limit)) };
       },
     ),
     global_search: tool(
       "global_search",
-      "搜索公开网页查找发布方的规则、公告或招聘要求。可传官方域名 host 限定结果，引用时核对实际发布方。query 只传公开关键词。count 为返回条数，最大 20；不传则用 20。",
+      "跨网站检索原始公告、招聘要求、公开数据或社区经验。可传官方域名 host 限定结果，引用时核对实际发布方。query 只传公开关键词。count 为返回条数，最大 20；不传则用 20。",
       z.object({
         query: querySchema,
         host: hostSchema.optional(),
         count: z.number().int().min(1).max(searchCount.global).optional(),
       }),
-      async ({ query, host, count }) => {
-        const limit = clampCount(count, searchCount.global, searchCount.global);
-        const result = await request("/api/v1/content/global_search", {
-          Query: query,
-          Count: limit,
-          ...(host && { Filter: `host=="${host.toLowerCase()}"` }),
-        });
-        return result.error ? result : { sources: readSources(result.items.slice(0, limit)) };
-      },
+      web,
     ),
     explore_zhihu_question: tool(
       "explore_zhihu_question",
@@ -212,6 +282,7 @@ export function createResearch({ secret, signal, onProgress, onTool, fetcher = f
       async ({ topic, questionUrl: inputUrl, count }) => {
         if (Boolean(topic) === Boolean(inputUrl)) return { error: "invalid_question" };
         const answerLimit = clampCount(count, searchCount.answers, searchCount.answers);
+
         let candidates = [];
         let question = null;
         if (topic) {
@@ -219,6 +290,10 @@ export function createResearch({ secret, signal, onProgress, onTool, fetcher = f
             Query: topic,
             Count: searchCount.recommendations,
           });
+          if (result.error && hasSearch({ searchKeys: keys })) {
+            const fallback = await web({ query: topic, host: "zhihu.com", count: answerLimit });
+            return { ...fallback, message: "已改用站内搜索，未展开同一问题的回答。" };
+          }
           if (result.error) return result;
           const recommended = result.items.slice(0, searchCount.recommendations).flatMap((item) => {
             const url = questionUrl(item?.Url);
@@ -248,16 +323,49 @@ export function createResearch({ secret, signal, onProgress, onTool, fetcher = f
     ),
   };
 
-  return { tools, responses, sources };
+  // 等全部查询完成，按计划顺序合并，避免接口响应先后影响精排和读取预算。
+  async function executePlan(queries) {
+    let finished = 0;
+    const results = await Promise.all(
+      queries.map(async ({ tool, query, count, host }) => {
+        const input = { ...(host && tool === "global_search" && { host }), ...(count && { count }) };
+        const result = await (tool === "explore_zhihu_question"
+          ? plannedTools.explore_zhihu_question({ topic: query, ...input })
+          : plannedTools[tool]({ query, ...input }));
+        finished += 1;
+        onProgress?.("researching", { label: "查询进度", text: `已完成 ${finished} / ${queries.length} 项查询` });
+        return result;
+      }),
+    );
+
+    const unique = new Map();
+    for (const result of results) {
+      for (const source of result.sources || []) {
+        if (!unique.has(source.id) || unique.get(source.id).text.length < source.text.length)
+          unique.set(source.id, source);
+      }
+    }
+    const items = [...unique.values()];
+    if (refine && items.length) onProgress?.("research-filtering", { label: "待筛选", text: `${items.length} 条公开资料` });
+    const ranked = refine
+      ? await refine(
+          items,
+          queries.map((q) => q.query),
+        )
+      : items;
+    saveSources(ranked);
+    for (const result of results) {
+      if (!result.sources) continue;
+      const ids = new Set(result.sources.map((s) => s.id));
+      result.sources = ranked.filter((s) => ids.has(s.id));
+      if (!result.sources.length) result.status = "empty";
+    }
+    results.forEach((result, i) => responses.push({ tool: queries[i].tool, ...result }));
+    return results;
+  }
+  return { tools, responses, sources, executePlan };
 }
 
 export function executeResearchPlan(research, queries) {
-  return Promise.all(
-    queries.map(({ tool, query, count }) => {
-      const input = { ...(count && { count }) };
-      return tool === "explore_zhihu_question"
-        ? research.tools.explore_zhihu_question.execute({ topic: query, ...input })
-        : research.tools[tool].execute({ query, ...input });
-    }),
-  );
+  return research.executePlan(queries);
 }

@@ -4,6 +4,18 @@ import { activeLineageIds, decisionGraphLayout } from "../lib/decision-history.j
 import { questionBatchTitle } from "../lib/decision-stage.js";
 import { isLiveWorkspace } from "../state/index.js";
 
+function nodeTime(node) {
+  return node.confirmedAt
+    ? new Date(node.confirmedAt).toLocaleString("zh-CN", {
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : node.date;
+}
+
 export function BranchGraph({ workspace, selectedNodeId, onViewNode, send }) {
   const confirmedNodes = workspace.decisionNodes || [];
   const live = isLiveWorkspace(workspace);
@@ -162,7 +174,7 @@ export function BranchGraph({ workspace, selectedNodeId, onViewNode, send }) {
               className="decision-graph-canvas"
               style={{
                 width: Math.max(380, maxX + 108),
-                height: 60 + maxLane * 60,
+                height: 72 + maxLane * 60,
               }}
             >
               <svg width="100%" height="100%" aria-hidden="true">
@@ -196,7 +208,7 @@ export function BranchGraph({ workspace, selectedNodeId, onViewNode, send }) {
                     type="button"
                     key={node.id}
                     data-node-id={node.id}
-                    title={branchAnswer ? `${node.title}\n${branchAnswer}` : node.title}
+                    title={[node.title, branchAnswer, nodeTime(node)].filter(Boolean).join("\n")}
                     className={`decision-node ${isSelected ? "selected" : ""} ${inLineage ? "in-lineage" : "off-lineage"} ${isCurrentConfirmed ? "current" : ""} ${node.isActiveDraft ? "draft-node" : ""} ${node.isStashedDraft ? "stashed-draft-node" : ""} ${node.muted ? "muted-node" : ""}`}
                     style={{ left: node.x - 89, top: node.y - 5 }}
                     aria-label={
@@ -222,7 +234,9 @@ export function BranchGraph({ workspace, selectedNodeId, onViewNode, send }) {
                   >
                     <i />
                     <span>{node.title}</span>
-                    {branchAnswer && <small>{branchAnswer}</small>}
+                    {!node.isActiveDraft && !node.isStashedDraft && (
+                      <small>{[nodeTime(node), branchAnswer].filter(Boolean).join(" · ")}</small>
+                    )}
                   </button>
                 );
               })}
@@ -248,7 +262,7 @@ export function BranchGraph({ workspace, selectedNodeId, onViewNode, send }) {
           <summary>早期过程记录 · {workspace.legacyBranches.length}</summary>
           {workspace.legacyBranches.map((node) => (
             <div key={node.id}>
-              <small>{node.date}</small>
+              <small>{nodeTime(node)}</small>
               <span>{node.title || node.label}</span>
               <p>{node.detail}</p>
             </div>

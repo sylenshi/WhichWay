@@ -12,6 +12,8 @@ const sourceSchema = z.object({
   text: z.string().max(900),
   author: z.string().max(80).optional(),
   date: z.string().max(40).optional(),
+  excerpt: z.string().max(900).optional(),
+  sourceType: z.string().max(30).optional(),
   retrievedAt: z.string().max(40).optional(),
 });
 
@@ -181,7 +183,10 @@ export const modelOutputSchema = z.object({
 });
 
 export const coldOutputSchema = modelOutputSchema.pick({ copilot: true, foundation: true }).extend({
-  foundation: foundationSchema.nullable().optional().catch(null),
+  foundation: foundationSchema.omit({ card: true, nodeTitle: true }).extend({
+    personalSummary: z.string().trim().max(120).catch(""),
+    publicQuery: z.string().trim().max(48).catch(""),
+  }).nullable().optional().catch(null),
 });
 export const adviceOutputSchema = modelOutputSchema.pick({
   copilot: true,
@@ -189,7 +194,9 @@ export const adviceOutputSchema = modelOutputSchema.pick({
   recommendations: true,
 });
 export const summaryOutputSchema = modelOutputSchema.pick({ wrapUp: true }).required().extend({ wrapUp: wrapUpSchema });
+const timestamp = z.string().datetime({ offset: true }).optional().catch(undefined);
 const stageAnswerSchema = z.object({
+  answeredAt: timestamp,
   question: z.string().min(1),
   value: z.string().min(1),
   focus: z.string().optional(),
@@ -213,6 +220,7 @@ export const requestSchema = z.object({
       type: z.literal("chat"),
       text: z.string().min(1),
       context: contextSchema,
+      openPanel: z.boolean().optional(),
       advice: z.boolean().optional(),
       adviceStepId: z.string().max(100).optional(),
     }),
@@ -249,10 +257,26 @@ export const requestSchema = z.object({
     z.object({ type: z.literal("cell-detail"), context: contextSchema.unwrap().unwrap() }),
     z.object({ type: z.literal("summary") }),
     z.object({ type: z.literal("tradeoff-canvas") }),
+    z.object({
+      type: z.literal("decision-canvas"),
+      template: z.string().max(20).optional(),
+      previous: z.string().max(20).optional(),
+      priorTitle: z.string().max(180).optional(),
+      refresh: z.boolean().optional(),
+      auto: z.boolean().optional(),
+      turn: z.string().max(200),
+      question: z.string().trim().min(2).max(160).optional(),
+      records: z
+        .array(z.object({ id: z.string().max(120), text: z.string().max(600), title: z.string().max(200) }))
+        .max(20)
+        .optional(),
+    }),
     z.object({ type: z.literal("guide-start") }),
     z.object({ type: z.literal("resume"), advanced: z.boolean().optional() }),
   ]),
   workspace: z.object({
+    createdAt: timestamp,
+    timeMentions: z.array(z.object({ expression: z.string().max(20), sentAt: timestamp })).max(12).optional().catch(undefined),
     title: z.string().optional(),
     goal: z.string().optional(),
     attachments: z
@@ -293,6 +317,7 @@ export const requestSchema = z.object({
         z.object({
           id: z.string(),
           parentId: z.string().nullable().optional(),
+          confirmedAt: timestamp,
           title: z.string(),
           choice: z.string().optional(),
           choiceId: z.string().optional(),
@@ -315,7 +340,7 @@ export const requestSchema = z.object({
     cells: z.array(z.record(z.string(), z.any())).optional(),
     sources: z.array(sourceSchema).max(48).optional(),
     card: z.any().nullable().optional(),
-    chat: z.array(z.object({ who: z.string(), text: z.string() })).optional(),
+    chat: z.array(z.object({ who: z.string(), text: z.string(), sentAt: timestamp })).optional(),
   }),
 });
 

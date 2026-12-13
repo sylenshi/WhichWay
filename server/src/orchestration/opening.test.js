@@ -1,0 +1,97 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { coldTurn } from "./turns.js";
+
+const personalSummary = "你希望在三月前打磨简历，准备产品实习。";
+const quote = "负责产品需求调研与分析";
+const url = "https://jobs.example.org/intern";
+const env = {
+  reasoningEffort: "high",
+  chatURL: "https://model.example.org",
+  searchKeys: { doubao: "a", yuanbao: "b", zhipu: "c" },
+  zhihuAccessSecret: "d",
+};
+
+for (const mode of ["ok", "limit", "invalid", "duplicate", "mismatch", "unknown", "excess", "unavailable", "private", "first"]) {
+  test("opening research and first card handoff " + mode, async (t) => {
+    const calls = [];
+    t.mock.method(globalThis, "fetch", async (target, options) => {
+      const body = JSON.parse(options.body);
+      if (target !== env.chatURL) {
+        calls.push(target.hostname);
+        assert.equal(body.Query, "产品实习 招聘要求");
+        if (mode === "unavailable") throw Error("offline");
+        if (["limit", "duplicate", "unknown", "excess"].includes(mode)) {
+          const items = Array.from({ length: body.Count || body.Cnt }, (_, i) => ({
+            title: "岗位要求",
+            url: url + "/" + target.hostname + "/" + i,
+            passage: quote,
+          }));
+          return body.Count
+            ? Response.json({
+                Result: {
+                  WebResults: items.map((item) => ({ Title: item.title, Url: item.url, Summary: item.passage, PublishTime: "1970-01-01" })),
+                },
+              })
+            : Response.json({ Response: { Pages: items } });
+        }
+        if (body.Count)
+          return Response.json({ Result: { WebResults: [{ Title: "岗位要求", Url: url, Summary: mode === "mismatch" ? "日常实习" + quote : quote }] } });
+        return Response.json({ Response: { Pages: [{ title: "岗位要求", url, passage: mode === "mismatch" ? "日常实习" + quote : quote }] } });
+      }
+      const input = JSON.parse(body.messages[1].content);
+      assert.equal(body.reasoning_effort, input.sources ? "low" : "high");
+      const output = input.sources
+        ? {
+            brief: {
+              situation: "你正在准备实习。",
+              finding: "岗位涉及用户调研。",
+              nextStep: "可梳理调研经历。",
+              references: input.sources.slice(0, mode === "excess" ? 4 : 3).map(({ id }, index) => ({
+                quote: mode === "invalid" ? "没有出现在检索摘要里的内容" : quote,
+                sourceId: mode === "duplicate" ? input.sources[0].id : mode === "unknown" && index ? "fake" : id,
+              })),
+            },
+          }
+        : {
+            copilot: { text: "你的目标是什么？" },
+            foundation: {
+              title: "暑期实习",
+              goal: "拿到产品实习",
+              personalSummary: mode === "mismatch" ? "暑期实习" : personalSummary,
+              publicQuery: mode === "private" ? "手机号13800000000" : "产品实习 招聘要求",
+              table: {
+                candidates: [{ id: "a", label: "简历", explanation: "打磨" }],
+                criteria: [{ id: "b", label: "进度", hardLine: false }],
+                cells: [],
+              },
+            },
+          };
+      return Response.json({ choices: [{ message: { content: JSON.stringify(output) } }] });
+    });
+    const result = await coldTurn(
+      {
+        revision: "2",
+        trigger: { type: "chat", text: "产品实习" },
+        workspace: { formed: false, coldStartTurns: mode === "first" ? 1 : 2, chat: [] },
+      },
+      env,
+      AbortSignal.timeout(2000),
+      {},
+    );
+    assert.deepEqual(
+      calls.sort(),
+      ["private", "first"].includes(mode) ? [] : ["api.wsa.cloud.tencent.com", "open.feedcoopapi.com"],
+    );
+    if (mode === "first") return assert.equal(result.foundation, null);
+    assert.equal(result.foundation.personalSummary, mode === "mismatch" ? "暑期实习" : personalSummary);
+    assert.equal(result.foundation.card, null);
+    assert.equal(result.foundation.publicQuery, undefined);
+    if (mode === "ok" || mode === "limit") {
+      assert.equal(result.copilot.sources.length, mode === "limit" ? 10 : 1);
+      assert.equal(result.foundation.brief.references.length, mode === "limit" ? 3 : 1);
+      assert.deepEqual(result.copilot.citedIds, result.foundation.brief.references.map((ref) => ref.sourceId));
+      assert.ok(result.copilot.sources.every((source) => !source.date));
+    } else assert.equal(result.foundation.brief, undefined);
+  });
+}

@@ -1,3 +1,4 @@
+import { coldTurns, maxColdTurns } from "../../../shared/cold-start.mjs";
 import { applyMemoryEdits, emptyMemoryProfile, mergeMemoryEntries } from "../lib/memory-profile.js";
 import { clearedBranchAdvice, decisionSnapshot, ensureDecisionHistory } from "../lib/decision-history.js";
 import { automaticWrapUpDue, decisionRoundCount, limitStageCard } from "../lib/decision-stage.js";
@@ -36,6 +37,7 @@ import {
   canStartDecisionGuidance,
   chatLine,
   mergeBackground,
+  mergeSources,
   appendOrchestration,
   retitleHead,
   saveWrapUp,
@@ -334,6 +336,32 @@ export function reducer(state, action) {
         return w;
 
       switch (action.type) {
+        case "CANVAS_RESULT":
+          if (
+            p.workspaceId !== w.id ||
+            p.edit !== w.canvasEdit ||
+            String(w.revision || 0) !== p.revision ||
+            (w.draftBaseId || w.headDecisionId || "") !== p.branch
+          )
+            return w;
+          return {
+            ...mergeSources(w, p.sources),
+            decisionCanvas: p.canvas,
+            canvasAnalyzedTurn: p.turn,
+            canvasDirty: false,
+          };
+        case "GALLERY_ADD":
+          if (p.workspaceId !== w.id) return w;
+          return { ...w, canvasGallery: [p, ...(w.canvasGallery || [])] };
+        case "GALLERY_RENAME":
+          return {
+            ...w,
+            canvasGallery: (w.canvasGallery || []).map((entry) =>
+              entry.id === p.id ? { ...entry, title: p.title } : entry,
+            ),
+          };
+        case "GALLERY_DELETE":
+          return { ...w, canvasGallery: (w.canvasGallery || []).filter((entry) => entry.id !== p) };
         case "SET_FRAMEWORK":
           return { ...w, framework: p };
         case "TOGGLE_ARENA_CANDIDATE": {
@@ -575,6 +603,7 @@ export function reducer(state, action) {
             awaitingNextCard: Boolean(snap.awaitingNextCard),
             pendingNodeTitle: false,
             batchReplay: snap.batchReplay ?? null,
+            decisionCanvas: snap.decisionCanvas ?? null,
             visualization: snap.visualization ?? null,
             background: snap.background ?? null,
             id: w.id,
@@ -640,6 +669,7 @@ export function reducer(state, action) {
           const nextState = {
             ...w,
             ...base,
+            decisionCanvas: base.decisionCanvas ?? null,
             visualization: base.visualization ?? null,
             background: base.background ?? null,
             id: w.id,
@@ -670,6 +700,7 @@ export function reducer(state, action) {
             parentId: targetNode.parentId || null,
             date: decidedAt,
             title: nodeTitle,
+            confirmedAt: new Date().toISOString(),
             origin: "confirmed",
             snapshot: decisionSnapshot(nextState),
           };
@@ -718,6 +749,7 @@ export function reducer(state, action) {
           const nextState = {
             ...w,
             ...base,
+            decisionCanvas: base.decisionCanvas ?? null,
             visualization: base.visualization ?? null,
             id: w.id,
             pendingQuestions: [],
@@ -743,6 +775,7 @@ export function reducer(state, action) {
             parentId: targetNode.parentId || null,
             date: decidedAt,
             title: nodeTitle,
+            confirmedAt: new Date().toISOString(),
             origin: "confirmed",
             snapshot: decisionSnapshot(nextState),
           };
@@ -786,6 +819,7 @@ export function reducer(state, action) {
               decisionRounds: inherited.decisionRounds,
               decisionStage: { id: makeId("stage"), answers: [] },
             }),
+            decisionCanvas: inherited.decisionCanvas ?? null,
             visualization: inherited.visualization ?? null,
             id: w.id,
             cardSnapshot: undefined,
@@ -848,6 +882,7 @@ export function reducer(state, action) {
             parentId: parentKey,
             date: decision.decidedAt,
             title: nodeTitle,
+            confirmedAt: new Date().toISOString(),
             origin: "confirmed",
             snapshot: decisionSnapshot(next),
           };
@@ -898,14 +933,8 @@ export function reducer(state, action) {
           if (!text?.trim()) return w;
           if (isLiveWorkspace(w)) {
             if (w.closure && w.closure.status !== "draft") return w;
-            const coldStartTurns = w.coldStartTurns ?? (w.chat || []).filter(({ who }) => who === "you").length;
-            if (
-              !w.formed &&
-              coldStartTurns >= 6 &&
-              w.chat.at(-1)?.insight?.foundation &&
-              w.chat.at(-1).insight.status === "待确认"
-            )
-              return w;
+            const coldStartTurns = coldTurns(w);
+            if (!w.formed && coldStartTurns >= maxColdTurns) return w;
             // 第一句话当前的话题名，侧栏里一眼能认出是哪一场；成形后由草案的标题接手。
             const topic = !w.formed && defaultTitlePattern.test(w.title) ? topicTitle(text) : "";
             return {
@@ -1171,6 +1200,9 @@ export function reducer(state, action) {
           if (!isLiveWorkspace(w)) return w;
           if (String(p?.revision ?? "") !== String(w.revision || 0)) return w;
           if (w.closure && w.closure.status !== "draft") return w;
+          if (p.openPanel && !w.formed && p.foundation) {
+            return crystallize(mergeSources(w, p.copilot?.sources), { crystallize: "foundation", foundation: p.foundation });
+          }
           const text = p?.copilot?.text || "";
           const speak = p?.speak === true || p?.researched;
           if (

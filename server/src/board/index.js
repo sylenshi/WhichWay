@@ -1,3 +1,4 @@
+import { timeInstructions } from "../model/time.js";
 import { Agent } from "@mastra/core/agent";
 import { z } from "zod";
 import { loadEnv } from "../model/env.js";
@@ -40,7 +41,7 @@ function getBoardAgent() {
   boardAgent = new Agent({
     id: "whichway-board",
     name: "问径画板",
-    instructions,
+    instructions: () => instructions + "\n" + timeInstructions(),
     model: {
       providerId: "custom",
       modelId: env.model,

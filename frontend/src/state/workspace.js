@@ -66,6 +66,7 @@ export function activateBranchFromNode(w, startNodeId) {
       closure: stashed.closure ?? null,
       decisionRounds: stashed.decisionRounds,
       background: stashed.background ?? null,
+      decisionCanvas: stashed.decisionCanvas ?? null,
       visualization: stashed.visualization ?? null,
       id: w.id,
       decision: null,
@@ -86,6 +87,7 @@ export function activateBranchFromNode(w, startNodeId) {
     closure: tip.snapshot?.closure ?? null,
     decisionRounds: tip.snapshot?.decisionRounds,
     background: tip.snapshot?.background ?? null,
+    decisionCanvas: tip.snapshot?.decisionCanvas ?? null,
     visualization: tip.snapshot?.visualization ?? null,
     id: w.id,
     decisionNodes: w.decisionNodes,
@@ -101,7 +103,17 @@ export const updateWorkspace = (state, fn, workspaceId = state.activeWorkspaceId
   workspaces: state.workspaces.map((w) => {
     if (w.id !== workspaceId) return w;
     const next = fn(w);
-    return next === w ? w : { ...next, updatedAt: new Date().toISOString() };
+    if (next === w) return w;
+    const changed =
+      w.cells !== next.cells ||
+      w.criteria !== next.criteria ||
+      w.candidates !== next.candidates ||
+      (w.sources !== next.sources && w.decisionCanvas === next.decisionCanvas);
+    return {
+      ...next,
+      ...(changed && { canvasDirty: true, canvasEdit: (w.canvasEdit || 0) + 1 }),
+      updatedAt: new Date().toISOString(),
+    };
   }),
 });
 export const event = (title, detail, kind = "记录") => ({
@@ -185,9 +197,10 @@ export const blankWorkspace = (id) => ({
   chat: [
     {
       id: makeId("chat"),
+      sentAt: new Date().toISOString(),
       who: "ai",
       steps: [],
-      text: "说说你接下来几个月面临的分岔口。你现在在比较哪几条路，哪一件最让你拿不准？",
+      text: "你接下来想实现什么目标，或者正在比较哪几条路？说说你最拿不准的地方。",
     },
   ],
 });

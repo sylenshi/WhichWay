@@ -1,4 +1,4 @@
-import { useEffect, useId, useReducer, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button, Toast, toast } from "@heroui/react";
 import { Archive, CircleCheck, LogOut, MessageSquare, PanelRight } from "lucide-react";
 import { ensureDecisionHistory, workspaceAtDecision } from "../lib/decision-history.js";
@@ -81,7 +81,7 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
     const signedIn = Boolean(account || guest);
     sessionRoute.current = { signedIn, ended: hasEndedSession(signedIn) };
   }
-  const [state, dispatch] = useReducer(reducer, undefined, () => {
+  const [state, setState] = useState(() => {
     const saved = account ? assembleProduct(initialSnapshot?.workspace) : loadState() || initialState;
     const route = browserRoute(saved.workspaces, sessionRoute.current);
     return route.type === "workspace"
@@ -153,12 +153,17 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
   paneWidthsRef.current = paneWidths;
   const stateRef = useRef(state);
   const pendingTurns = useRef(new Map());
-  stateRef.current = state;
+  // 提交回答会分配节点和来源 ID。请求快照和页面必须使用同一次归约的结果。
+  const dispatch = (action) => {
+    const next = reducer(stateRef.current, action);
+    stateRef.current = next;
+    setState(next);
+    return next;
+  };
 
   const activateView = (nextView) => {
     if (nextView.type === "workspace" && nextView.workspaceId !== stateRef.current.activeWorkspaceId) {
       const action = { type: "SWITCH_WORKSPACE", payload: nextView.workspaceId };
-      stateRef.current = reducer(stateRef.current, action);
       dispatch(action);
     }
     setSelection(null);
@@ -202,7 +207,12 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
     state.workspaces.find((x) => x.id === state.activeWorkspaceId) ||
     state.workspaces[0];
   const activeTurn = turns[w.id];
-  const pendingText = activeTurn?.stages?.at(-1)?.stage === "researching" ? "正在查找资料…" : "正在整理…";
+  const pendingStage = activeTurn?.stages?.at(-1)?.stage;
+  const pendingText = pendingStage === "researching"
+    ? "正在查找公开资料…"
+    : pendingStage === "research-summarizing"
+      ? "正在核对资料，整理决策摘要…"
+      : "正在整理…";
   const busy = activeTurn?.status === "pending";
   const failChatTurn = (workspaceId, revision, type, error) => {
     const current = stateRef.current;
@@ -263,11 +273,12 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
         return;
       }
       if (String(result?.revision) !== revision) throw new Error("这次没有生成，工作区保持原样。");
+      if (payload?.openPanel && !result.foundation) throw new Error("面板生成失败，请重试。");
       if (type === "REQUEST_WRAP_UP") {
         if (!result.wrapUp?.markdown) throw new Error("这次未生成可导出的纪要。");
         setSummaryPreviews((previous) => ({ ...previous, [workspaceId]: { revision, summary: result.wrapUp } }));
       } else {
-        dispatch({ type: "APPLY_TURN", workspaceId, payload: { ...result, speak: speak || !!result.automaticWrapUp } });
+        dispatch({ type: "APPLY_TURN", workspaceId, payload: { ...result, openPanel: !!payload?.openPanel, speak: speak || !!result.automaticWrapUp } });
       }
     } catch (error) {
       if (isCurrent()) {
@@ -276,7 +287,7 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
         else
           setTurns((previous) => ({
             ...previous,
-            [workspaceId]: { status: "failed", type, payload, revision, branchKey, error: message },
+            [workspaceId]: { ...previous[workspaceId], status: "failed", type, payload, revision, branchKey, error: message },
           }));
       }
     } finally {
@@ -296,12 +307,10 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
     const message = typeof firstMessage === "string" ? { text: firstMessage } : firstMessage;
     const current = stateRef.current;
     const action = { type: "START_CONVERSATION", payload: { ...message, draftId: draft.id } };
-    const next = reducer(current, action);
+    const next = dispatch(action);
     if (next === current) return;
     const created = next.workspaces.find((item) => item.id === next.activeWorkspaceId);
     dismissSidebarOverlay();
-    stateRef.current = next;
-    dispatch(action);
     navigate({ type: "workspace", workspaceId: created.id }, { replace: view.type === "new-conversation" });
     void runTurn(created, "SEND_CHAT", firstMessage);
   };
@@ -331,6 +340,13 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
     ) {
       setRight(true);
     }
+    if (type === "OPEN_PANEL") {
+      const last = workspace?.chat?.findLast(({ who }) => who === "you");
+      if (last && isLiveWorkspace(workspace) && !workspace.formed && !workspace.archived && !pending) {
+        void runTurn(workspace, "SEND_CHAT", { text: last.text, openPanel: true });
+      }
+      return;
+    }
     if (type === "REQUEST_WRAP_UP") {
       if (isLiveWorkspace(workspace) && workspace.formed && !workspace.archived && !pending) {
         void runTurn(workspace, type, payload);
@@ -339,11 +355,9 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
     }
     if (workspace && isLiveWorkspace(workspace) && orchestrated) {
       if (pending) return;
-      const next = reducer(current, { type, payload });
+      const next = dispatch({ type, payload });
       const nextWorkspace = next.workspaces.find((item) => item.id === next.activeWorkspaceId);
       if (nextWorkspace === workspace) return;
-      stateRef.current = next;
-      dispatch({ type, payload });
       if (type === "REQUEST_RESEARCH") setSelection(payload || null);
       if (type === "ANSWER_CLOZE_STEP" && nextWorkspace.pendingQuestions?.length) return;
       if (type === "RESUME_WRAP_UP" && !nextWorkspace.awaitingNextCard) return;
@@ -739,6 +753,10 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
                 <DecisionSheet
                   key={`${w.id}:${validSelectedNodeId || "draft"}`}
                   workspace={shownWorkspace}
+                  canStoreCanvas={(entry) =>
+                    new Blob([JSON.stringify({ snapshot: { workspace: stateRef.current }, entry })]).size <
+                    8 * 1024 * 1024 - 4096
+                  }
                   historyWorkspace={historyWorkspace}
                   selectedNodeId={validSelectedNodeId}
                   onViewNode={viewDecision}

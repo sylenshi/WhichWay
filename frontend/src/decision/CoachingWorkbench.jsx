@@ -8,6 +8,7 @@ const activityLabels = {
   organizing: ["回顾已确认的信息", "把这一步放回整场决策里。"],
   "research-planning": ["判断是否需要补查资料", "找出会改变选择、可以用公开资料核实的条件。"],
   researching: ["查询相关公开资料", "寻找与当前取舍直接相关的经验和规则。"],
+  "research-filtering": ["筛选检索结果", "合并重复资料，检查内容与当前问题的相关性。"],
   "research-summarizing": ["梳理检索所得", "提取公开资料里可参考的条件和限制。"],
   planning: ["拟定下一道决策题", "挑出一件可以推进当前选择的事。"],
   summarizing: ["整理决策纪要", "汇总已经确认的选择、剩余分歧和下一步。"],
@@ -21,8 +22,15 @@ function CardTurnStatus({ turn }) {
     .filter(({ stage }) => Object.hasOwn(activityLabels, stage));
   const current = items.at(-1) || { stage: "organizing" };
   const [label, description] = activityLabels[current.stage];
-  const history = items.slice(0, -1).slice(-3);
+  const history = items.slice(0, -1);
   const failed = turn.status === "failed";
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (failed || !turn.startedAt) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [failed, turn.startedAt]);
+  const seconds = Math.max(0, Math.floor((now - (turn.startedAt || now)) / 1000));
 
   return (
     <section className="single-card card-turn" aria-label="决策卡处理进度">
@@ -38,12 +46,14 @@ function CardTurnStatus({ turn }) {
               {turn.error}
             </p>
           ) : (
-            <p>根据你的选择和现有依据，整理本轮结果。</p>
+            <p>{seconds >= 30 ? "这一步用时较长，你可以先查看下方画板。" : "完成后会自动显示下一步，无需重复提交。"}</p>
           )}
         </div>
+        {!failed && <span className="card-turn-time" role="timer">已用 {seconds} 秒</span>}
       </div>
       {failed ? (
         <div className="card-turn-actions">
+          {items.length > 0 && <span>中断于「{label}」</span>}
           <Button size="sm" variant="secondary" onPress={turn.onRetry}>
             <RotateCcw size={14} aria-hidden="true" /> 重试生成
           </Button>

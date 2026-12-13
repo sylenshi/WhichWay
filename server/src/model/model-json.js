@@ -1,6 +1,7 @@
+import { timeInstructions } from "./time.js";
 import { z } from "zod";
 
-// 思考强度只在这里配置：low（默认）、medium、high，off 关闭思考。改 .env 的 WHICHWAY_AI_REASONING_EFFORT，四处模型调用一起生效。
+// 两种模型调用方式均使用当前任务所选档位的思考强度。
 function reasoningEffortOf(env) {
   return (
     String(env.reasoningEffort || "low")
@@ -34,7 +35,7 @@ export async function generateModelJson(env, instructions, schema, input, signal
       messages: [
         {
           role: "system",
-          content: `${instructions}\n必须符合以下 JSON Schema：${JSON.stringify(z.toJSONSchema(schema))}`,
+          content: `${instructions}\n${timeInstructions()}\n必须符合以下 JSON Schema：${JSON.stringify(z.toJSONSchema(schema))}`,
         },
         { role: "user", content: JSON.stringify(input) },
       ],

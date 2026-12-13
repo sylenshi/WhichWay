@@ -1,3 +1,4 @@
+import { coldTurns, maxColdTurns } from "../../../shared/cold-start.mjs";
 import { decisionSnapshot } from "../lib/decision-history.js";
 import {
   automaticWrapUpDue,
@@ -90,6 +91,7 @@ export function applyInsight(w, apply, sourceText) {
 
 // 检索到的资料一到就进参考源，按 id 去重。能对上格点的依据同时挂上，不再等侧栏确认。
 export function mergeSources(workspace, incoming) {
+  if (!incoming?.length) return workspace;
   const known = new Set((workspace.sources || []).map(({ id }) => id));
   const added = [];
   for (const source of incoming || []) {
@@ -97,7 +99,19 @@ export function mergeSources(workspace, incoming) {
     known.add(source.id);
     added.push(source);
   }
-  return added.length ? { ...workspace, sources: [...(workspace.sources || []), ...added] } : workspace;
+  // 同一网页再次被读到时补齐原文和类型，旧引用仍使用原来的 ID。
+  const updates = new Map((incoming || []).filter((s) => s?.excerpt || s?.sourceType).map((s) => [s.id, s]));
+  let changed = false;
+  const existing = (workspace.sources || []).map((source) => {
+    const update = updates.get(source.id);
+    if (!update) return source;
+    const excerpt = !source.excerpt && update.excerpt;
+    const sourceType = (!source.sourceType || source.sourceType === "未知") && update.sourceType;
+    if (!excerpt && (!sourceType || sourceType === source.sourceType)) return source;
+    changed = true;
+    return { ...source, ...(excerpt && { excerpt }), ...(sourceType && { sourceType }) };
+  });
+  return changed || added.length ? { ...workspace, sources: [...existing, ...added] } : workspace;
 }
 
 export function applyResearchEvidence(workspace, insight) {
@@ -158,6 +172,7 @@ export function canStartDecisionGuidance(workspace) {
 export function chatLine(who, text, insight) {
   return {
     id: makeId("chat"),
+    sentAt: new Date().toISOString(),
     who,
     steps: [],
     text,
@@ -205,11 +220,9 @@ export function appendOrchestration(
   let next = collected.formed ? applyTableProposals(collected, proposals) : collected;
   const messages = [];
   if (!workspace.formed && foundation) {
-    const first =
-      foundation.card?.kind === "choice" ? foundation.card.question : foundation.card?.questions?.[0]?.question || "";
     // 刚收起过一份基本相同的草案：这一份不整卡弹出，只在输入框上方留一条可点开的提示。
     const quiet =
-      isSameDraft(workspace.foundationDismissed, draftSignature(foundation)) && (workspace.coldStartTurns || 0) < 6;
+      isSameDraft(workspace.foundationDismissed, draftSignature(foundation)) && coldTurns(workspace) < maxColdTurns;
     messages.push(
       chatLine("ai", text, {
         id: makeId("insight"),
@@ -222,10 +235,6 @@ export function appendOrchestration(
         title: foundation.title,
         question: foundation.title,
         sourceText: foundation.goal || text,
-        pivots: [
-          { label: "第一阶段", text: foundation.nodeTitle || "" },
-          { label: "第一题", text: first },
-        ],
       }),
     );
   } else if (speak && text) {
@@ -270,6 +279,7 @@ export function appendQuestionNode(workspace, batch) {
     id: makeId("decision"),
     parentId,
     date: date(),
+    confirmedAt: new Date().toISOString(),
     origin: "confirmed",
     title: questionBatchTitle(batch.card, workspace.activeStepLabel || "当前推进"),
     questionBatch: batch,
@@ -290,6 +300,7 @@ export function saveWrapUp(workspace, closure) {
     parentId: workspace.draftBaseId || workspace.headDecisionId || null,
     title: closure.status === "waiting" ? "待回看 · 纪要" : closure.final ? "最终决策纪要" : "决策纪要",
     date: closure.date,
+    confirmedAt: new Date().toISOString(),
     origin: "confirmed",
     snapshot: decisionSnapshot(next),
   };
@@ -317,6 +328,7 @@ export function replayQuestionNode(workspace, node) {
     choiceAdvice: null,
     clozeAdvice: null,
     guidancePending: false,
+    decisionCanvas: snap.decisionCanvas ?? null,
     visualization: snap.visualization ?? null,
     background: snap.background ?? null,
     stage: "evidence",
@@ -442,9 +454,10 @@ export function answerLiveBatch(workspace, payload) {
   );
   if (questions.some(({ id }) => !submitted.get(id)?.value)) return workspace;
 
+  const answeredAt = new Date().toISOString();
   const entries = questions.map(({ id, question, focus }) => {
     const { value } = submitted.get(id);
-    return { question, value, ...(focus && { focus }) };
+    return { question, value, answeredAt, ...(focus && { focus }) };
   });
   const sources = entries.map(({ question, value }) => ({
     id: makeId("source"),
@@ -494,7 +507,7 @@ export function recordStageAnswer(workspace, question, value, source, details = 
     decisionStage: {
       ...stage,
       ...details.stage,
-      answers: [...stage.answers, { question, value, ...(details.focus && { focus: details.focus }) }].slice(
+      answers: [...stage.answers, { question, value, answeredAt: new Date().toISOString(), ...(details.focus && { focus: details.focus }) }].slice(
         0,
         questionLimit,
       ),

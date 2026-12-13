@@ -6,24 +6,46 @@ import { parseEnv } from "node:util";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
 export function loadEnv() {
-  const file = path.join(root, ".env");
-  const text = fs.readFileSync(file, "utf8");
-  const env = {};
-  for (const line of text.split("\n")) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    const index = trimmed.indexOf("=");
-    if (index < 1) continue;
-    env[trimmed.slice(0, index)] = trimmed.slice(index + 1);
+  return resolveEnv(parseEnv(fs.readFileSync(path.join(root, ".env"), "utf8")), process.env);
+}
+
+export function resolveEnv(file, runtime = {}) {
+  const key = (name) => runtime[name]?.trim() || file[name]?.trim();
+  function profile(prefix, defaults, effort) {
+    const raw = key(prefix + "BASE_URL") || defaults?.baseURL || "";
+    const baseURL = raw.replace(/\/+$/, "").replace(/\/chat\/completions$/, "");
+    const apiKey = key(prefix + "API_KEY") || (baseURL === defaults?.baseURL ? defaults.apiKey : undefined);
+    if (defaults && baseURL !== defaults.baseURL && !apiKey)
+      throw new Error(prefix + "API_KEY is required for a different endpoint");
+    const reasoningEffort = (key(prefix + "REASONING_EFFORT") || effort).toLowerCase();
+    if (!["off", "low", "medium", "high"].includes(reasoningEffort))
+      throw new Error("Invalid " + prefix + "REASONING_EFFORT");
+    return {
+      baseURL,
+      chatURL: baseURL + "/chat/completions",
+      apiKey,
+      model: key(prefix + "MODEL") || defaults?.model,
+      reasoningEffort,
+    };
   }
-  const raw = env.WHICHWAY_AI_BASE_URL || "";
-  const baseURL = raw.replace(/\/chat\/completions\/?$/, "");
-  return {
-    baseURL,
-    chatURL: raw.includes("/chat/completions") ? raw : `${baseURL.replace(/\/$/, "")}/chat/completions`,
-    model: env.WHICHWAY_AI_MODEL,
-    apiKey: env.WHICHWAY_AI_API_KEY,
-    reasoningEffort: (env.WHICHWAY_AI_REASONING_EFFORT || "low").trim().toLowerCase(),
-    zhihuAccessSecret: process.env.ZHIHU_ACCESS_SECRET?.trim() || parseEnv(text).ZHIHU_ACCESS_SECRET?.trim(),
+  const standard = profile("WHICHWAY_AI_", null, "low");
+  const profiles = {
+    standard,
+    light: profile("WHICHWAY_AI_LIGHT_", standard, "low"),
+    strong: profile("WHICHWAY_AI_STRONG_", standard, "high"),
   };
+  return {
+    ...standard,
+    profiles,
+    zhihuAccessSecret: key("ZHIHU_ACCESS_SECRET"),
+    searchKeys: {
+      doubao: key("ARK_DOUBAO_SEARCH_API_KEY"),
+      yuanbao: key("TENCENTCLOUD_WSA_APIKEY"),
+      zhipu: key("ZHIPU_API_KEY"),
+    },
+  };
+}
+
+export function modelFor(env, tier) {
+  return env.profiles ? { ...env, ...env.profiles[tier] } : env;
 }

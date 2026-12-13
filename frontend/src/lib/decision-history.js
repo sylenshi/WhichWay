@@ -53,6 +53,7 @@ const fields = [
   "chat",
   "suggestions",
   "board",
+  "decisionCanvas",
   "visualization",
 ];
 
@@ -98,6 +99,7 @@ export function workspaceAtDecision(workspace, nodeId) {
     decisionRounds: snapshot.decisionRounds,
     background: snapshot.background ?? null,
     board: Object.prototype.hasOwnProperty.call(node.snapshot || {}, "board") ? snapshot.board || null : null,
+    decisionCanvas: snapshot.decisionCanvas ?? null,
     visualization: snapshot.visualization ?? null,
     ...clearedBranchAdvice,
     id: workspace.id,

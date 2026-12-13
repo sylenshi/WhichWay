@@ -6,7 +6,15 @@ import { cellPreviewPosition } from "../cells/cell-overlay-position.js";
 // 来源的一行元信息：类型 · 站点 · 作者 · 日期。
 export function sourceMeta(source, url) {
   const date = source.date || (source.retrievedAt ? `检索于 ${source.retrievedAt.slice(0, 10)}` : "");
-  return [source.kind, url?.hostname, source.author, date].filter(Boolean).join(" · ");
+  return [
+    source.kind,
+    source.sourceType && source.sourceType !== "未知" && `AI 分类为${source.sourceType}`,
+    url?.hostname,
+    source.author,
+    date,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 // 参考源和角标只收带公开链接的资料；没有链接的个人记录留在格点详情里。
@@ -25,6 +33,12 @@ export function SourceItem({ source, note }) {
       </a>
       <small>{source.meta}</small>
       {note?.length > 0 && <small className="research-source-note">引用于：{note.join("；")}</small>}
+      {source.excerpt && (
+        <details>
+          <summary>查看原文节选</summary>
+          <small>{source.excerpt}</small>
+        </details>
+      )}
       {source.text?.trim() && (
         <details>
           <summary>查看检索摘要</summary>
@@ -95,7 +109,7 @@ function CitationPopover({ source, anchor, onClose }) {
         {source.title}
       </a>
       <small>{source.meta}</small>
-      {source.text?.trim() && <p>{source.text}</p>}
+      {source.excerpt ? <p>原文节选 · {source.excerpt}</p> : source.text?.trim() && <p>{source.text}</p>}
     </div>,
     document.body,
   );

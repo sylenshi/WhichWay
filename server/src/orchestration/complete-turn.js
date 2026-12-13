@@ -1,3 +1,4 @@
+import { coldTurns, maxColdTurns } from "../../../shared/cold-start.mjs";
 import { guideNextCard, isGuidanceTurn } from "../guidance/index.js";
 
 export const minColdTurns = 2;
@@ -21,11 +22,17 @@ export function wrapUpPolicy({ workspace, trigger }) {
   };
 }
 
-function holdOpeningDraft(result, turns) {
-  if (turns >= minColdTurns && result.foundation?.card && result.foundation?.table) {
+function readyDraft(foundation) {
+  return foundation?.table && (foundation.card || foundation.guided);
+}
+
+function holdOpeningDraft(result, turns, openPanel) {
+  if ((openPanel || turns >= minColdTurns) && readyDraft(result.foundation)) {
     return {
       ...result,
-      copilot: { ...result.copilot, text: "比较框架已整理好。打开下方卡片，我们先看最会影响选择的条件。" },
+      copilot: { ...result.copilot, text: result.foundation.goal
+        ? "打开下方卡片进入面板，我会结合你的目标查证资料，再生成第一张决策卡。"
+        : "打开下方卡片进入面板，我们先明确这次决策的目标。" },
     };
   }
   const text = result.copilot?.text || "";
@@ -206,7 +213,7 @@ export function finalizeResearch(result, parsed, request, research) {
   // 话里实际参考的来源：前端据此在气泡里出角标，与 sources 的全量列表分开。
   const citedIds = knownIds(parsed.copilot.sourceIds);
   const limitations = [...new Set(research.responses.map(({ message }) => message).filter(Boolean))];
-  const text = sources.length ? result.copilot.text : limitations.join(" ") || "这次知乎没有找到可引用的资料。";
+  const text = sources.length ? result.copilot.text : limitations.join(" ") || "这次没有找到可引用的资料。";
   const researchOnly = ["chat", "research"].includes(request.trigger.type);
   return {
     ...result,
@@ -234,7 +241,7 @@ export function finalizeResearch(result, parsed, request, research) {
 export function completeTurn(result, { workspace, trigger }) {
   if (trigger?.advice) return acceptAdvice(result, workspace, trigger);
   let turn = result;
-  if (!workspace.formed && (workspace.coldStartTurns || 0) >= 6 && !turn.foundation) {
+  if (!workspace.formed && (trigger.openPanel || coldTurns(workspace) >= maxColdTurns) && !readyDraft(turn.foundation)) {
     const firstTopic = (workspace.chat || []).find(({ who }) => who === "you")?.text || trigger.text || "";
     const title = firstTopic.trim().replace(/\s+/gu, "").slice(0, 8) || "我的决策";
     turn = {
@@ -259,7 +266,7 @@ export function completeTurn(result, { workspace, trigger }) {
       },
     };
   } else if (!workspace.formed && turn.foundation) {
-    turn = holdOpeningDraft(turn, workspace.coldStartTurns || 0);
+    turn = holdOpeningDraft(turn, coldTurns(workspace), trigger.openPanel);
   }
   if (trigger.type === "research" && !turn.researched) {
     return {

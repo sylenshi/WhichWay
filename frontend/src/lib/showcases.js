@@ -134,10 +134,6 @@ export const conversationShowcase = {
         crystallize: "foundation",
         question: studyFoundation.title,
         foundation: studyFoundation,
-        pivots: [
-          { label: "第一阶段", text: studyFoundation.nodeTitle },
-          { label: "第一题", text: studyFoundation.card.question },
-        ],
       },
     },
   ],

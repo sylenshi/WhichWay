@@ -1,3 +1,4 @@
+import { timeInstructions } from "../model/time.js";
 import { Agent } from "@mastra/core/agent";
 import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
@@ -135,7 +136,8 @@ function getAgent() {
   agent = new Agent({
     id: "whichway-visualization",
     name: "问径可视化",
-    instructions: [
+    instructions: () => [
+      timeInstructions(),
       "为问径的方案对照区设计一张简洁的补充图。先选一个模块，调用 widget_guidelines，再调用 show_widget 提交。",
       "如果来回切换维度能帮助用户比较同一批方案，就考虑交互对照图。信息单一时考虑静态图；先后顺序清楚时可以画静态流程图。",
       "不要强行加交互，不要复述当前决策卡和决策演进，不要编造事实。只有与真实格点相符的元素才挂引用。没有适合的图时可直接结束。",
@@ -166,7 +168,13 @@ export async function generateReferenceDetail(workspace, context, signal, meta) 
   const consulted = new Set(cell.consultedSourceIds || []);
   const sources = (workspace.sources || [])
     .filter(({ id }) => sourceIds.has(id) || consulted.has(id))
-    .map(({ id, title, text }) => ({ title, text, supportsJudgment: sourceIds.has(id) }));
+    .map(({ id, title, text, excerpt, sourceType }) => ({
+      title,
+      text,
+      excerpt,
+      sourceType,
+      supportsJudgment: sourceIds.has(id),
+    }));
   const budget = AbortSignal.timeout(12_000);
   try {
     const result = await generateModelJson(

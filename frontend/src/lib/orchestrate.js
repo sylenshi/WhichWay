@@ -1,3 +1,5 @@
+import { timeExpressions } from "../../../shared/time.mjs";
+import { coldTurns } from "../../../shared/cold-start.mjs";
 import { authenticatedFetch } from "./authenticated-fetch.js";
 import { documentContextLimit } from "../../../shared/document.mjs";
 import { activeDecisionPath, currentDecisionStage, decisionRoundCount } from "./decision-stage.js";
@@ -31,7 +33,7 @@ export function snapshotWorkspace(workspace) {
   const sources = (workspace.sources || [])
     .filter((source) => source.id && source.title && publicSourceUrl(source.url))
     .slice(-48)
-    .map(({ id, title, kind, url, text, author, date, retrievedAt }) => ({
+    .map(({ id, title, kind, url, text, excerpt, sourceType, author, date, retrievedAt }) => ({
       id,
       title,
       kind,
@@ -39,6 +41,8 @@ export function snapshotWorkspace(workspace) {
       text,
       author,
       date,
+      ...(excerpt && { excerpt: excerpt.slice(0, 900) }),
+      ...(sourceType && { sourceType }),
       retrievedAt,
     }));
   const sourceIds = new Set(sources.map(({ id }) => id));
@@ -48,9 +52,7 @@ export function snapshotWorkspace(workspace) {
     for (const criterion of workspace.criteria || []) {
       const cell = row[criterion.id];
       if (!cell) continue;
-      const ids = [...new Set([...(cell.sourceIds || []), ...(cell.consultedSourceIds || [])])].filter((id) =>
-        sourceIds.has(id),
-      );
+      const ids = [...new Set(cell.sourceIds || [])].filter((id) => sourceIds.has(id));
       cells.push({
         candidateId: candidate.id,
         criterionId: criterion.id,
@@ -58,6 +60,9 @@ export function snapshotWorkspace(workspace) {
         status: cell.status || "待核实",
         ...(cell.nextCheck && { nextCheck: cell.nextCheck }),
         ...(ids.length && { sourceIds: ids }),
+        ...(cell.consultedSourceIds?.length && {
+          consultedSourceIds: cell.consultedSourceIds.filter((id) => sourceIds.has(id) && !ids.includes(id)),
+        }),
       });
     }
   }
@@ -92,14 +97,15 @@ export function snapshotWorkspace(workspace) {
   const seenAnswers = new Set();
   const nodes = activeDecisionPath(workspace).map((node) => {
     const { decision, decisionStage, closure } = node.snapshot || {};
-    const answers = (decisionStage?.answers || []).filter(({ question, value }) => {
-      const key = JSON.stringify([question, value]);
+    const answers = (decisionStage?.answers || []).filter(({ question, value, answeredAt }) => {
+      const key = JSON.stringify([question, value, answeredAt]);
       if (seenAnswers.has(key)) return false;
       seenAnswers.add(key);
       return true;
     });
     return {
       id: node.id,
+      ...(node.confirmedAt && { confirmedAt: node.confirmedAt }),
       parentId: node.parentId || null,
       title: node.title,
       choice: decision?.choiceName,
@@ -118,12 +124,13 @@ export function snapshotWorkspace(workspace) {
     };
   });
   return {
+    ...(workspace.createdAt && { createdAt: workspace.createdAt }),
     title: workspace.title || "",
     goal: workspace.goal || "",
     formed: Boolean(workspace.formed),
     ...(workspace.guided && { guided: true, ...(workspace.background && { background: workspace.background }) }),
     ...(!workspace.formed && {
-      coldStartTurns: workspace.coldStartTurns ?? (workspace.chat || []).filter(({ who }) => who === "you").length,
+      coldStartTurns: coldTurns(workspace),
     }),
     // 用户刚收起过开场草案：服务端据此不再把同一份草案原样送回来。
     ...(!workspace.formed && workspace.foundationDismissed && { draftDismissed: workspace.foundationDismissed }),
@@ -147,8 +154,15 @@ export function snapshotWorkspace(workspace) {
     ...(sources.length && { sources }),
     card,
     attachments: recentDocuments(workspace.chat),
+    // 旧消息不重复发送正文，只保留相对日期及其原始发言时间。
+    timeMentions: (workspace.chat || []).slice(0, -recentChat)
+      .filter(m => m.who === "you" && m.sentAt)
+      .flatMap(m => timeExpressions(m.text)
+        .map(expression => ({ expression, sentAt: m.sentAt })))
+      .slice(-12),
     chat: (workspace.chat || []).slice(-recentChat).map((item) => ({
       who: item.who,
+      ...(item.sentAt && { sentAt: item.sentAt }),
       text: item.text || "",
     })),
   };
@@ -185,6 +199,7 @@ export function triggerFrom(type, payload, workspace) {
     const criterion = (workspace.criteria || []).find((item) => item.id === context?.criterionId);
     return {
       type: "chat",
+      ...(payload?.openPanel && !workspace.formed && { openPanel: true }),
       text: String(text || "").trim(),
       context:
         candidate && criterion
@@ -309,6 +324,7 @@ export function referenceDetailRequest(workspace, { candidateId, criterionId }, 
     revision: "reference",
     trigger: { type: "cell-detail", context: { candidateId, criterionId } },
     workspace: {
+      createdAt: workspace.createdAt,
       formed: true,
       candidates: [{ id: candidateId, label: candidate.name }],
       criteria: [{ id: criterionId, label: criterion.name, description: criterion.description }],
@@ -323,16 +339,20 @@ export function referenceDetailRequest(workspace, { candidateId, criterionId }, 
           consultedSourceIds: cell.consultedSourceIds,
         },
       ],
-      sources: sources.slice(-48).map(({ id, title, kind, url, text, author, date, retrievedAt }) => ({
-        id,
-        title: (title || "补充记录").slice(0, 180),
-        kind: (kind || "").slice(0, 30),
-        url: publicSourceUrl(url)?.href,
-        text: (text || "").slice(0, 900),
-        author: author?.slice(0, 80),
-        date: date?.slice(0, 40),
-        retrievedAt,
-      })),
+      sources: sources
+        .slice(-48)
+        .map(({ id, title, kind, url, text, excerpt, sourceType, author, date, retrievedAt }) => ({
+          id,
+          title: (title || "补充记录").slice(0, 180),
+          kind: (kind || "").slice(0, 30),
+          url: publicSourceUrl(url)?.href,
+          text: (text || "").slice(0, 900),
+          author: author?.slice(0, 80),
+          date: date?.slice(0, 40),
+          ...(excerpt && { excerpt: excerpt.slice(0, 900) }),
+          ...(sourceType && { sourceType }),
+          retrievedAt,
+        })),
     },
   };
 }
