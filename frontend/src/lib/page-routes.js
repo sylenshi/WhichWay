@@ -3,6 +3,7 @@ const paths = {
   login: "/login",
   "new-conversation": "/chat",
   memory: "/memory",
+  admin: "/admin",
 };
 
 export function pagePath({ type, workspaceId, preview }) {

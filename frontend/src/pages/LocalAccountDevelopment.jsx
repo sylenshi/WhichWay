@@ -26,7 +26,6 @@ export function LocalAccountDevelopment() {
   const [data, setData] = useState(undefined);
   const [error, setError] = useState("");
   const [saveError, setSaveError] = useState(null);
-  const [demoPending, setDemoPending] = useState(false);
   const [authPending, setAuthPending] = useState(false);
   const saveState = useRef({ version: 0, pending: null, request: null, failed: false });
 
@@ -164,18 +163,19 @@ export function LocalAccountDevelopment() {
     }
   }
 
-  async function startDemo() {
-    if (demoPending) return;
-    setDemoPending(true);
-    setError("");
+  // 每轮编排后刷新积分余额等信息；失败时静默，会话失效交给现有校验。
+  const refreshAccount = useCallback(async () => {
     try {
-      await api(basePath, "demo", { method: "POST", body: {} });
-      location.replace("/home");
+      const result = await api(basePath, "summary");
+      if (result?.account) {
+        setData((current) =>
+          current?.account?.id === result.account.id ? { ...current, account: result.account } : current,
+        );
+      }
     } catch {
-      setError("暂时无法进入体验账号，请稍后重试。");
-      setDemoPending(false);
+      /* 刷新失败不影响使用。 */
     }
-  }
+  }, [basePath]);
 
   const showingLogin = data === null;
   useEffect(() => {
@@ -197,6 +197,7 @@ export function LocalAccountDevelopment() {
           initialSnapshot={data.snapshot}
           onAccountSave={save}
           onAccountLogout={logout}
+          onAccountRefresh={refreshAccount}
         />
         {(saveError || error) && (
           <div className="local-account-error" role="alert">
@@ -232,12 +233,6 @@ export function LocalAccountDevelopment() {
   }
 
   return (
-    <LoginPreview
-      error={error}
-      pending={authPending}
-      onSubmit={authenticate}
-      onDemoLogin={startDemo}
-      demoPending={demoPending}
-    />
+    <LoginPreview error={error} pending={authPending} onSubmit={authenticate} />
   );
 }

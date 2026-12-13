@@ -1,5 +1,5 @@
 import { Button, Tooltip } from "@heroui/react";
-import { BookOpen, Brain, ClipboardList, House, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { BookOpen, Brain, ClipboardList, House, PanelLeftClose, PanelLeftOpen, ShieldCheck } from "lucide-react";
 import { RecentWorkspaces } from "../pages/RecentWorkspaces.jsx";
 import { AccountAvatar } from "./dialogs.jsx";
 import brandIcon from "../assets/whichway-symbol.png";
@@ -75,6 +75,9 @@ export function Sidebar({
   const currentDecisionId = view.type === "workspace" && view.entry !== "create" ? w.id : null;
   const sidebarToggleLabel = sidebarExpanded ? "收起左侧栏" : "展开左侧栏";
   const SidebarToggleIcon = sidebarExpanded ? PanelLeftClose : PanelLeftOpen;
+  const destinations = account?.role === "admin"
+    ? [...sidebarDestinations, { type: "admin", label: "管理后台", Icon: ShieldCheck }]
+    : sidebarDestinations;
   const sidebarSections = [
     { label: "决策示例", Icon: BookOpen, headingId: showcasesHeadingId, active: currentDecisionId && w.showcase },
     {
@@ -135,7 +138,7 @@ export function Sidebar({
         </div>
         <div className="sidebar-navigation">
           <nav className="sidebar-actions" aria-label="主要功能">
-            {sidebarDestinations.map(({ type, label, Icon }) => (
+            {destinations.map(({ type, label, Icon }) => (
               <SidebarTooltip key={type} label={label} enabled={!sidebarExpanded}>
                 <Button
                   variant="ghost"

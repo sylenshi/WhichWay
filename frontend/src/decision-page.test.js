@@ -17,7 +17,9 @@ let server,
   DecisionComparison,
   SourceLibrary,
   ReferencePicker,
-  SingleDecisionCard;
+  SingleDecisionCard,
+  AdminPage,
+  LoginPreview;
 before(async () => {
   server = await createServer({
     server: { middlewareMode: true },
@@ -33,6 +35,8 @@ before(async () => {
   ({ SourceLibrary } = await server.ssrLoadModule("/src/documents/SourceLibrary.jsx"));
   ({ DecisionBoard, DecisionComparison } = await server.ssrLoadModule("/src/decision/DecisionBoard.jsx"));
   ({ SingleDecisionCard } = await server.ssrLoadModule("/src/decision/CoachingWorkbench.jsx"));
+  ({ AdminPage } = await server.ssrLoadModule("/src/pages/AdminPage.jsx"));
+  ({ LoginPreview } = await server.ssrLoadModule("/src/pages/LoginPreview.jsx"));
 });
 after(async () => {
   await server?.close();
@@ -922,4 +926,23 @@ test("third-turn draft keeps the entry and removes further questions", () => {
   });
   assert.match(html, /进入决策面板/);
   assert.doesNotMatch(html, /继续聊聊|向问径发消息/);
+});
+
+test("admin page renders overview, user management and a way back", () => {
+  const html = render(AdminPage, { onExit() {} });
+  assert.match(html, /管理后台/);
+  assert.match(html, /概览/);
+  assert.match(html, /用户数/);
+  assert.match(html, /今日消耗/);
+  assert.match(html, /用户管理/);
+  assert.match(html, /按用户名搜索/);
+  assert.match(html, /返回问径/);
+  assert.ok(!html.includes("体验账号"));
+});
+
+test("login page keeps guest browsing without the retired demo entry", () => {
+  const html = render(LoginPreview, { onBrowseAsGuest() {} });
+  assert.match(html, /以游客身份浏览/);
+  assert.match(html, /使用账号密码登录。决策和记忆保存在服务端。/);
+  assert.ok(!html.includes("体验账号"));
 });

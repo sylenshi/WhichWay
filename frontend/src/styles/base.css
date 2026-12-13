@@ -599,6 +599,12 @@ button:disabled {
   object-fit: cover;
   object-position: center 18%;
 }
+.account-popover-profile .account-credits {
+  display: block;
+  margin-top: 2px;
+  color: var(--secondary);
+  font-size: 12px;
+}
 .account-popover-actions {
   padding-top: 4px;
 }

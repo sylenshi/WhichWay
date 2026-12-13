@@ -255,6 +255,8 @@ export function orchestrationErrorMessage(error) {
       "service-unavailable": "连接不到编排服务，请检查后端是否已启动。",
       "connection-lost": "与编排服务的连接已断开，请重试。",
       revision: "这次回复与当前进度不匹配，请重试。",
+      "insufficient-credits": "积分不足，暂时无法使用 AI，请联系管理员充值。",
+      banned: "账号已被封禁，如有疑问请联系管理员。",
     }[error?.code] ||
     error?.message ||
     "服务暂时无法完成这次请求，请重试。"

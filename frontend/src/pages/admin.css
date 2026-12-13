@@ -1,0 +1,251 @@
+/* 管理后台页面样式：沿用全局变量与卡片语言。 */
+.admin-page {
+  width: min(920px, 100% - 32px);
+  margin: 24px auto 48px;
+}
+
+.admin-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.admin-header h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 650;
+}
+
+.admin-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.admin-back:hover {
+  background: var(--surface-tertiary);
+}
+
+.admin-notice {
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-tertiary);
+  color: var(--secondary);
+  font-size: 13px;
+}
+
+.admin-card {
+  margin-bottom: 18px;
+  padding: clamp(14px, 3vw, 22px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+}
+
+.admin-card h2 {
+  margin: 0 0 14px;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.admin-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.admin-stats > div {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-tertiary);
+}
+
+.admin-stats dt {
+  color: var(--secondary);
+  font-size: 12px;
+}
+
+.admin-stats dd {
+  margin: 4px 0 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.admin-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+
+.admin-field {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+  font-size: 13px;
+  color: var(--secondary);
+}
+
+.admin-field input,
+.admin-search input,
+.admin-credits-form input {
+  min-height: 32px;
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.admin-price-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 14px;
+  font-size: 13px;
+}
+
+.admin-price-table caption {
+  caption-side: top;
+  text-align: left;
+  padding-bottom: 8px;
+  color: var(--secondary);
+  font-size: 12px;
+}
+
+.admin-price-table th[scope="row"] {
+  text-align: left;
+  padding: 6px 8px;
+  font-weight: 500;
+}
+
+.admin-price-table input {
+  width: 100%;
+  min-width: 72px;
+}
+
+.admin-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.admin-actions button,
+.admin-search button,
+.admin-user-actions button {
+  min-height: 30px;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 12.5px;
+}
+
+.admin-actions button:hover:not(:disabled),
+.admin-search button:hover,
+.admin-user-actions button:hover:not(:disabled) {
+  background: var(--surface-tertiary);
+}
+
+.admin-actions button:disabled,
+.admin-user-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.admin-search {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.admin-search input {
+  flex: 1;
+  max-width: 240px;
+}
+
+.admin-user-table,
+.admin-event-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.admin-user-table th,
+.admin-user-table td,
+.admin-event-table th,
+.admin-event-table td {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.admin-user-table thead th,
+.admin-event-table thead th {
+  color: var(--secondary);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.admin-user-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.admin-user-actions button {
+  min-height: 26px;
+  padding: 2px 9px;
+}
+
+.admin-credits-form {
+  display: grid;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.admin-credits-form p {
+  margin: 0;
+  color: var(--secondary);
+  font-size: 13px;
+}
+
+.admin-credits-form .admin-credits-hint {
+  color: var(--ink);
+}
+
+.admin-credits-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--secondary);
+}
+
+.admin-event-table {
+  margin-top: 8px;
+}
+
+@media (max-width: 640px) {
+  .admin-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-page {
+    margin-top: 14px;
+  }
+}

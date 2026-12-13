@@ -11,7 +11,8 @@ import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
 
-import { demoSnapshot } from "./demo-account.js";
+import { createBilling } from "../billing/index.js";
+import { adminBasePath, createAdminApi } from "./admin.js";
 
 const scrypt = promisify(scryptCallback);
 const sessionSeconds = 7 * 24 * 60 * 60;
@@ -63,23 +64,28 @@ function isUniqueViolation(error) {
 
 const sessionCookieNames = ["__Host-whichway_session", "whichway_session"];
 
-export function createLocalAccounts({ filename, readBody, basePath = "/orchestrate/account" }) {
+export async function createLocalAccounts({
+  filename,
+  readBody,
+  basePath = "/orchestrate/account",
+  admin,
+  seed = {},
+}) {
   mkdirSync(dirname(filename), { recursive: true, mode: 0o700 });
   const db = new DatabaseSync(filename);
   db.exec(`
     PRAGMA foreign_keys = ON;
     PRAGMA journal_mode = WAL;
     CREATE TABLE IF NOT EXISTS accounts (
-      id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, password_hash TEXT NOT NULL
+      id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, password_hash TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'user', banned INTEGER NOT NULL DEFAULT 0,
+      credits INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL DEFAULT 0
     ) STRICT;
     CREATE TABLE IF NOT EXISTS sessions (
       token_hash TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id), expires_at INTEGER NOT NULL
     ) STRICT;
     CREATE TABLE IF NOT EXISTS account_data (
       account_id TEXT PRIMARY KEY REFERENCES accounts(id), version INTEGER NOT NULL, snapshot TEXT
-    ) STRICT;
-    CREATE TABLE IF NOT EXISTS demo_accounts (
-      account_id TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL
     ) STRICT;
   `);
 
@@ -115,7 +121,83 @@ export function createLocalAccounts({ filename, readBody, basePath = "/orchestra
     }
   }
 
+  // 体验账号已下线：清掉历史体验账号及其数据，避免旧库残留可登录的过期空间。
+  function retireDemoAccounts() {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      db.exec(`
+        DELETE FROM sessions WHERE account_id IN (SELECT id FROM accounts WHERE username LIKE 'demo:%');
+        DELETE FROM account_data WHERE account_id IN (SELECT id FROM accounts WHERE username LIKE 'demo:%');
+        DELETE FROM accounts WHERE username LIKE 'demo:%';
+        DROP TABLE IF EXISTS demo_accounts;
+      `);
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
   retireZhihuAccounts();
+  retireDemoAccounts();
+
+  const billing = createBilling(db, seed);
+
+  // 旧库迁移：补上角色、封禁、积分和注册时间列；首次补列时给存量账号回填初始积分。
+  function migrateAccounts() {
+    const columns = new Set(db.prepare("PRAGMA table_info(accounts)").all().map(({ name }) => name));
+    const add = (name, definition) => {
+      if (columns.has(name)) return;
+      db.exec(`ALTER TABLE accounts ADD COLUMN ${definition}`);
+    };
+    add("role", "role TEXT NOT NULL DEFAULT 'user'");
+    add("banned", "banned INTEGER NOT NULL DEFAULT 0");
+    const hadCredits = columns.has("credits");
+    add("credits", "credits INTEGER NOT NULL DEFAULT 0");
+    add("created_at", "created_at INTEGER NOT NULL DEFAULT 0");
+    if (!hadCredits) {
+      db.prepare("UPDATE accounts SET credits = ?, created_at = ?").run(
+        billing.getSetting("initialCredits"),
+        Date.now(),
+      );
+    }
+  }
+
+  migrateAccounts();
+  const adminApi = createAdminApi({
+    db,
+    billing,
+    readBody,
+    adminUsername: normalizeUsername(admin?.username) || "admin",
+  });
+
+  // 管理员账号跟随 .env：每次启动同步角色和密码，改密码只需改 .env 后重启。
+  async function ensureAdminAccount(config) {
+    const username = normalizeUsername(config?.username);
+    const password = config?.password;
+    if (!username) return;
+    if (!validPassword(password)) {
+      console.warn("WHICHWAY_ADMIN_PASSWORD 不为空且至少 8 位，否则不会创建管理员账号。");
+      return;
+    }
+    const salt = randomBytes(16);
+    const passwordHash = (await scrypt(password, salt, keyLength)).toString("hex");
+    const row = db.prepare("SELECT id FROM accounts WHERE username = ?").get(username);
+    if (row) {
+      db.prepare("UPDATE accounts SET salt = ?, password_hash = ?, role = 'admin', banned = 0 WHERE id = ?").run(
+        salt.toString("hex"),
+        passwordHash,
+        row.id,
+      );
+    } else {
+      db.prepare(
+        "INSERT INTO accounts (id, username, salt, password_hash, role, created_at) VALUES (?, ?, ?, ?, 'admin', ?)",
+      ).run(randomUUID(), username, salt.toString("hex"), passwordHash, Date.now());
+    }
+  }
+
+  await ensureAdminAccount(admin);
+
 
   function scrubStoredSnapshots() {
     const rows = db.prepare("SELECT account_id, snapshot FROM account_data WHERE snapshot IS NOT NULL").all();
@@ -157,17 +239,14 @@ export function createLocalAccounts({ filename, readBody, basePath = "/orchestra
 
   function session(req) {
     const lookup = db.prepare(
-      `SELECT a.id,
-      CASE WHEN d.account_id IS NOT NULL THEN '体验账号' ELSE a.username END AS username
+      `SELECT a.id, a.username, a.role, a.banned, a.credits
       FROM sessions s JOIN accounts a ON a.id = s.account_id
-      LEFT JOIN demo_accounts d ON d.account_id = a.id
-      WHERE s.token_hash = ? AND s.expires_at > ? AND (d.account_id IS NULL OR d.expires_at > ?)
-        AND (d.account_id IS NOT NULL OR a.password_hash != '')`,
+      WHERE s.token_hash = ? AND s.expires_at > ? AND a.password_hash != ''`,
     );
     const now = Date.now();
     for (const token of presentedSessionTokens(req)) {
-      const row = lookup.get(digest(token), now, now);
-      if (row) return row;
+      const row = lookup.get(digest(token), now);
+      if (row) return { ...row, banned: Boolean(row.banned) };
     }
     return null;
   }
@@ -210,35 +289,6 @@ export function createLocalAccounts({ filename, readBody, basePath = "/orchestra
     return token;
   }
 
-  function startDemo(req, res) {
-    if (session(req)) return reply(res, 200, { ok: true });
-    db.exec("BEGIN IMMEDIATE");
-    let token;
-    try {
-      const now = Date.now();
-      db.prepare(
-        "DELETE FROM sessions WHERE account_id IN (SELECT account_id FROM demo_accounts WHERE expires_at <= ?)",
-      ).run(now);
-      db.prepare(
-        "DELETE FROM account_data WHERE account_id IN (SELECT account_id FROM demo_accounts WHERE expires_at <= ?)",
-      ).run(now);
-      db.prepare("DELETE FROM accounts WHERE id IN (SELECT account_id FROM demo_accounts WHERE expires_at <= ?)").run(
-        now,
-      );
-
-      const accountId = randomUUID();
-      db.prepare("INSERT INTO accounts VALUES (?, ?, '', '')").run(accountId, "demo:" + accountId);
-      db.prepare("INSERT INTO demo_accounts VALUES (?, ?)").run(accountId, now + sessionSeconds * 1000);
-      db.prepare("INSERT INTO account_data VALUES (?, 1, ?)").run(accountId, JSON.stringify(demoSnapshot));
-      token = issueSession(req, accountId);
-      db.exec("COMMIT");
-    } catch (error) {
-      db.exec("ROLLBACK");
-      throw error;
-    }
-    return reply(res, 201, { ok: true }, token, req);
-  }
-
   function reply(res, status, data, token, req) {
     const headers = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
     if (token !== undefined) {
@@ -258,43 +308,48 @@ export function createLocalAccounts({ filename, readBody, basePath = "/orchestra
     if (!username || !validPassword(password)) {
       return err(res, 400, "账号需为 3–32 位字母、数字或下划线，密码需为 8–128 位。");
     }
+    if (!billing.signupAllowed()) return err(res, 403, "暂时未开放注册。");
     const salt = randomBytes(16);
     const passwordHash = (await scrypt(password, salt, keyLength)).toString("hex");
     const accountId = randomUUID();
     try {
-      db.prepare("INSERT INTO accounts VALUES (?, ?, ?, ?)").run(
+      db.prepare("INSERT INTO accounts (id, username, salt, password_hash, created_at) VALUES (?, ?, ?, ?, ?)").run(
         accountId,
         username,
         salt.toString("hex"),
         passwordHash,
+        Date.now(),
       );
     } catch (error) {
       if (isUniqueViolation(error)) return err(res, 409, "这个账号已经注册。");
       throw error;
     }
+    billing.grantInitial(accountId);
     return reply(res, 201, { ok: true }, issueSession(req, accountId), req);
   }
 
   async function login(req, res, body) {
     const username = normalizeUsername(body?.username);
     const row = username
-      ? db.prepare("SELECT id, salt, password_hash FROM accounts WHERE username = ?").get(username)
+      ? db.prepare("SELECT id, salt, password_hash, banned FROM accounts WHERE username = ?").get(username)
       : null;
     const passwordAccount = row?.salt && row.password_hash ? row : null;
     if (!(await credentialsMatch(body?.password, passwordAccount))) return invalidCredentials(res);
+    if (row.banned) return err(res, 403, "账号已被封禁，如有疑问请联系管理员。");
     return reply(res, 200, { ok: true }, issueSession(req, row.id), req);
   }
 
-  async function handle(req, res, path) {
+  async function handle(req, res, path, resolvedAccount) {
+    if (path.startsWith(adminBasePath + "/")) {
+      return adminApi.handle(req, res, path, resolvedAccount || session(req));
+    }
     if (!path.startsWith(basePath + "/")) return err(res, 404, "接口不存在。");
     const action = path.slice(basePath.length + 1);
     const method = req.method;
-    const demoLogin = action === "demo" && method === "POST";
     const credentials = method === "POST" && (action === "register" || action === "login");
     if (
-      !["data", "logout"].includes(action) &&
+      !["data", "logout", "summary"].includes(action) &&
       !(action === "session" && method === "GET") &&
-      !demoLogin &&
       !credentials
     ) {
       return err(res, 404, "接口不存在。");
@@ -302,7 +357,6 @@ export function createLocalAccounts({ filename, readBody, basePath = "/orchestra
     if (method !== "GET" && req.headers["content-type"]?.split(";")[0] !== "application/json") {
       return err(res, 400, "请求格式无效或内容过大。");
     }
-    if (demoLogin) return startDemo(req, res);
     let body;
     if (method === "POST" || method === "PUT") {
       try {
@@ -317,11 +371,14 @@ export function createLocalAccounts({ filename, readBody, basePath = "/orchestra
     }
     if (action === "register") return register(req, res, body);
     if (action === "login") return login(req, res, body);
-    const account = session(req);
+    const account = resolvedAccount || session(req);
     if (!account) return authRequired(res);
     if (action === "session") {
       res.writeHead(204, { "Cache-Control": "no-store", "X-WhichWay-Account": account.id });
       return res.end();
+    }
+    if (method === "GET" && action === "summary") {
+      return reply(res, 200, { account });
     }
     if (method === "GET" && action === "data") {
       const row = db.prepare("SELECT version, snapshot FROM account_data WHERE account_id = ?").get(account.id);
@@ -359,5 +416,5 @@ export function createLocalAccounts({ filename, readBody, basePath = "/orchestra
     return err(res, 404, "接口不存在。");
   }
 
-  return { handle, session, authRequired, close: () => db.close() };
+  return { handle, session, authRequired, billing, close: () => db.close() };
 }

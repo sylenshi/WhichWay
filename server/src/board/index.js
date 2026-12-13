@@ -1,6 +1,7 @@
 import { timeInstructions } from "../model/time.js";
 import { Agent } from "@mastra/core/agent";
 import { z } from "zod";
+import { chargeModelCall, mastraUsage } from "../billing/index.js";
 import { loadEnv } from "../model/env.js";
 import { logEvent } from "../model/log.js";
 import { generateModelJson, modelProviderOptions } from "../model/model-json.js";
@@ -99,9 +100,10 @@ export function foundationSnapshot(foundation) {
 export async function drawBoard(snapshot, signal, meta = {}) {
   const started = Date.now();
   try {
+    const env = loadEnv();
     const result = await getBoardAgent().generate(["按系统说明返回画板 JSON。", boardPrompt(snapshot)].join("\n\n"), {
       maxSteps: 1,
-      providerOptions: modelProviderOptions(loadEnv()),
+      providerOptions: modelProviderOptions(env),
       modelSettings: { temperature: 0.3, maxOutputTokens: 12000 },
       abortSignal: signal,
       structuredOutput: {
@@ -109,6 +111,7 @@ export async function drawBoard(snapshot, signal, meta = {}) {
         jsonPromptInjection: true,
       },
     });
+    chargeModelCall(env.tier, mastraUsage(result));
     const board = normalizeBoard(boardSchema.parse(result.object));
     logEvent({
       ...meta,

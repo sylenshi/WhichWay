@@ -3,6 +3,7 @@ import { Agent } from "@mastra/core/agent";
 import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
 import { foundationSnapshot } from "../board/index.js";
+import { chargeModelCall, mastraUsage } from "../billing/index.js";
 import { loadEnv } from "../model/env.js";
 import { logEvent } from "../model/log.js";
 import { generateModelJson, modelProviderOptions } from "../model/model-json.js";
@@ -203,15 +204,17 @@ export async function generateVisualization(workspace, result, brief, signal, me
   const { tools, getWidget } = createVisualizationTools(snapshot);
   const budget = AbortSignal.timeout(35_000);
   try {
-    await getAgent().generate(JSON.stringify({ brief, snapshot }), {
+    const env = loadEnv();
+    const generated = await getAgent().generate(JSON.stringify({ brief, snapshot }), {
       toolsets: { visualization: tools },
       maxSteps: 4,
       prepareStep: ({ stepNumber }) => (stepNumber === 0 ? { activeTools: ["widget_guidelines"] } : undefined),
       stopWhen: () => Boolean(getWidget()),
-      providerOptions: modelProviderOptions(loadEnv()),
+      providerOptions: modelProviderOptions(env),
       modelSettings: { temperature: 0.3, maxOutputTokens: 4096 },
       abortSignal: signal ? AbortSignal.any([signal, budget]) : budget,
     });
+    chargeModelCall(env.tier, mastraUsage(generated));
   } catch (error) {
     logEvent({
       ...meta,

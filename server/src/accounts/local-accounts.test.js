@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import http from "node:http";
+import { randomBytes, scryptSync } from "node:crypto";
 import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -28,7 +29,7 @@ function sessionCookie(response, name) {
 
 test("password registration isolates account data and logging in again reopens the same space", async () => {
   let origin;
-  const service = createLocalAccounts({ filename: ":memory:", readBody });
+  const service = await createLocalAccounts({ filename: ":memory:", readBody });
   const server = http.createServer((req, res) => {
     req.headers.host = "127.0.0.1:5180";
     service.handle(req, res, new URL(req.url, origin).pathname);
@@ -78,7 +79,14 @@ test("password registration isolates account data and logging in again reopens t
     const accountB = (await load(cookieB)).account;
     assert.equal(accountA.username, "user_a");
     assert.equal(accountA.avatarUrl, undefined);
+    assert.equal(accountA.role, "user");
+    assert.equal(accountA.banned, false);
+    assert.equal(accountA.credits, 2000 * 1_000_000);
     assert.notEqual(accountA.id, accountB.id);
+    const summary = await api("summary", { headers: { Cookie: firstCookie } });
+    assert.equal(summary.status, 200);
+    assert.deepEqual((await summary.json()).account, accountA);
+    assert.equal((await api("summary")).status, 401);
 
     const input = {
       version: 0,
@@ -139,11 +147,18 @@ test("cloud account snapshots survive service restarts and reappear on a second 
   previous.prepare("INSERT INTO oauth_attempts VALUES (?, ?)").run("abc", 1);
   previous.prepare("INSERT INTO account_data VALUES (?, 1, NULL)").run("legacy-zhihu");
   previous.prepare("INSERT INTO sessions VALUES (?, ?, ?)").run("a".repeat(64), "legacy-zhihu", Date.now() + 60_000);
+  previous.exec(`
+    CREATE TABLE demo_accounts (
+      account_id TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL
+    ) STRICT;
+  `);
+  previous.prepare("INSERT INTO accounts VALUES (?, ?, '', '')").run("legacy-demo", "demo:legacy-demo");
+  previous.prepare("INSERT INTO demo_accounts VALUES (?, ?)").run("legacy-demo", Date.now() + 60_000);
   previous.close();
 
   const basePath = "/orchestrate/account";
   const options = { filename, basePath, readBody };
-  let service = createLocalAccounts(options);
+  let service = await createLocalAccounts(options);
   const server = http.createServer((req, res) => {
     req.headers.host = new URL(origin).host;
     return service.handle(req, res, new URL(req.url, origin).pathname);
@@ -214,7 +229,7 @@ test("cloud account snapshots survive service restarts and reappear on a second 
       account.id,
     );
     planted.close();
-    service = createLocalAccounts(options);
+    service = await createLocalAccounts(options);
     assert.deepEqual(await load(phone), { account, version: 1, snapshot });
     const separateResponse = await api(basePath + "/register", {
       method: "POST",
@@ -256,48 +271,93 @@ test("cloud account snapshots survive service restarts and reappear on a second 
     assert.equal((await get(plain)).status, 401);
     assert.equal((await get(desktop)).status, 200);
 
-    const demoRequest = (requestOrigin, cookie) =>
-      api(basePath + "/demo", {
-        method: "POST",
-        headers: { Origin: requestOrigin, "Content-Type": "application/json", ...(cookie && { Cookie: cookie }) },
-        body: "{}",
-      });
-    const demoCookie = (response) => response.headers.getSetCookie()[0].split(";")[0];
-    assert.equal((await demoRequest(origin, desktop)).status, 200);
-    const firstDemo = await demoRequest(origin);
-    assert.equal(firstDemo.status, 201);
-    const firstDemoCookie = demoCookie(firstDemo);
-    const demo = await load(firstDemoCookie);
-    assert.equal(demo.account.username, "体验账号");
-    assert.notEqual(demo.account.id, account.id);
-    assert.equal(demo.snapshot.workspace.memoryProfile.entries.length, 4);
-    const saveDemo = await api(basePath + "/data", {
-      method: "PUT",
-      headers: { ...headers, Cookie: firstDemoCookie, "X-Whichway-Account": demo.account.id },
-      body: JSON.stringify({ version: demo.version, snapshot }),
-    });
-    assert.equal(saveDemo.status, 200);
-    const secondDemo = await demoRequest(origin);
-    assert.equal(secondDemo.status, 201);
-    const second = await load(demoCookie(secondDemo));
-    assert.notEqual(second.account.id, demo.account.id);
-    assert.deepEqual(second.snapshot, demo.snapshot);
-    assert.deepEqual((await load(firstDemoCookie)).snapshot, snapshot);
+    // 体验账号接口已下线：不再存在 demo 登录入口。
+    assert.equal(
+      (await api(basePath + "/demo", { method: "POST", headers, body: "{}" })).status,
+      404,
+    );
   } finally {
     server.close();
     await once(server, "close");
     service.close();
     const check = new DatabaseSync(filename);
     assert.equal(check.prepare("SELECT COUNT(*) AS n FROM accounts WHERE username LIKE 'zhihu:%'").get().n, 0);
+    assert.equal(check.prepare("SELECT COUNT(*) AS n FROM accounts WHERE username LIKE 'demo:%'").get().n, 0);
     assert.deepEqual(
       check
         .prepare(
-          `SELECT name FROM sqlite_schema WHERE type = 'table' AND name IN ('zhihu_identities', 'zhihu_avatars', 'oauth_attempts')`,
+          `SELECT name FROM sqlite_schema WHERE type = 'table' AND name IN ('zhihu_identities', 'zhihu_avatars', 'oauth_attempts', 'demo_accounts')`,
         )
         .all(),
       [],
     );
     assert.equal(check.prepare("SELECT COUNT(*) AS n FROM accounts WHERE username = 'person_one'").get().n, 1);
+    check.close();
+    await rm(folder, { recursive: true, force: true });
+  }
+});
+
+test("legacy database migrates columns and backfills existing users with initial credits", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "whichway-account-test-"));
+  const filename = join(folder, "accounts.sqlite");
+  const previous = new DatabaseSync(filename);
+  previous.exec(`
+    PRAGMA foreign_keys = ON;
+    CREATE TABLE accounts (
+      id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, password_hash TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE sessions (
+      token_hash TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id), expires_at INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE account_data (
+      account_id TEXT PRIMARY KEY REFERENCES accounts(id), version INTEGER NOT NULL, snapshot TEXT
+    ) STRICT;
+  `);
+  const salt = randomBytes(16);
+  previous
+    .prepare("INSERT INTO accounts VALUES (?, ?, ?, ?)")
+    .run("old-user", "old_user", salt.toString("hex"), scryptSync(password, salt, 32).toString("hex"));
+  previous
+    .prepare("INSERT INTO account_data VALUES (?, 3, ?)")
+    .run("old-user", JSON.stringify({ workspace: { version: 12, workspaces: [] } }));
+  previous.close();
+
+  let origin;
+  const service = await createLocalAccounts({ filename, readBody });
+  const server = http.createServer((req, res) => {
+    req.headers.host = "127.0.0.1:5180";
+    return service.handle(req, res, new URL(req.url, origin).pathname);
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  origin = `http://127.0.0.1:${server.address().port}`;
+  const headers = { Origin: "http://127.0.0.1:5180", "Content-Type": "application/json" };
+
+  try {
+    const response = await fetch(`${origin}/orchestrate/account/login`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ username: "old_user", password }),
+    });
+    assert.equal(response.status, 200);
+    const cookie = sessionCookie(response, "whichway_session");
+    const data = await (
+      await fetch(`${origin}/orchestrate/account/data`, { headers: { Cookie: cookie } })
+    ).json();
+    assert.equal(data.account.username, "old_user");
+    assert.equal(data.account.role, "user");
+    assert.equal(data.account.banned, false);
+    assert.equal(data.account.credits, 2000 * 1_000_000);
+    assert.equal(data.version, 3);
+  } finally {
+    server.close();
+    await once(server, "close");
+    service.close();
+    const check = new DatabaseSync(filename);
+    const row = check.prepare("SELECT role, credits, created_at FROM accounts WHERE username = 'old_user'").get();
+    assert.equal(row.role, "user");
+    assert.equal(row.credits, 2000 * 1_000_000);
+    assert.ok(row.created_at > 0);
     check.close();
     await rm(folder, { recursive: true, force: true });
   }

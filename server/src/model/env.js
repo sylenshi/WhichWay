@@ -11,7 +11,7 @@ export function loadEnv() {
 
 export function resolveEnv(file, runtime = {}) {
   const key = (name) => runtime[name]?.trim() || file[name]?.trim();
-  function profile(prefix, defaults, effort) {
+  function profile(prefix, defaults, effort, tier) {
     const raw = key(prefix + "BASE_URL") || defaults?.baseURL || "";
     const baseURL = raw.replace(/\/+$/, "").replace(/\/chat\/completions$/, "");
     const apiKey = key(prefix + "API_KEY") || (baseURL === defaults?.baseURL ? defaults.apiKey : undefined);
@@ -21,6 +21,7 @@ export function resolveEnv(file, runtime = {}) {
     if (!["off", "low", "medium", "high"].includes(reasoningEffort))
       throw new Error("Invalid " + prefix + "REASONING_EFFORT");
     return {
+      tier,
       baseURL,
       chatURL: baseURL + "/chat/completions",
       apiKey,
@@ -28,11 +29,11 @@ export function resolveEnv(file, runtime = {}) {
       reasoningEffort,
     };
   }
-  const standard = profile("WHICHWAY_AI_", null, "low");
+  const standard = profile("WHICHWAY_AI_", null, "low", "standard");
   const profiles = {
     standard,
-    light: profile("WHICHWAY_AI_LIGHT_", standard, "low"),
-    strong: profile("WHICHWAY_AI_STRONG_", standard, "high"),
+    light: profile("WHICHWAY_AI_LIGHT_", standard, "low", "light"),
+    strong: profile("WHICHWAY_AI_STRONG_", standard, "high", "strong"),
   };
   return {
     ...standard,

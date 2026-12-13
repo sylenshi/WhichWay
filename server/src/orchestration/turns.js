@@ -3,6 +3,7 @@ import { enrichOpening } from "./opening.js";
 import { coldTurns, maxColdTurns } from "../../../shared/cold-start.mjs";
 import { modelSource } from "../research/refine.js";
 import { modelFor } from "../model/env.js";
+import { chargeModelCall, mastraUsage } from "../billing/index.js";
 import { entryLimit, memorySections } from "../../../shared/memory.mjs";
 import { Agent } from "@mastra/core/agent";
 import { setTimeout as delay } from "node:timers/promises";
@@ -138,40 +139,41 @@ export async function generateOnce(request, env, extra, signal, onProgress, rese
     documentGuidance +
     (request.workspace.guided ? `\n\n${guidedInstructions}` : "") +
     (research ? researchInstruction : "");
-  const parsed = guiding
-    ? await generateModelJson(
-        env,
-        agentInstructions,
-        modelOutputSchema,
-        {
-          ...turnContext(request, background),
-          ...(extra && { correction: extra }),
+  let parsed;
+  if (guiding) {
+    parsed = await generateModelJson(
+      env,
+      agentInstructions,
+      modelOutputSchema,
+      {
+        ...turnContext(request, background),
+        ...(extra && { correction: extra }),
+      },
+      limitedSignal(signal, taskModelTimeout),
+      3800,
+    );
+  } else {
+    const generated = await createAgent(env, agentInstructions, tools).generate(
+      promptFor(request, extra, extra ? research?.responses : undefined),
+      {
+        maxSteps: tools ? 6 : 1,
+        ...(tools && {
+          prepareStep: ({ stepNumber }) => {
+            if (stepNumber >= 5) return { toolChoice: "none" };
+          },
+        }),
+        providerOptions: modelProviderOptions(env),
+        modelSettings: { temperature: 0.2, maxOutputTokens: 4096 },
+        abortSignal: signal,
+        structuredOutput: {
+          schema: modelOutputSchema,
+          jsonPromptInjection: true,
         },
-        limitedSignal(signal, taskModelTimeout),
-        3800,
-      )
-    : modelOutputSchema.parse(
-        (
-          await createAgent(env, agentInstructions, tools).generate(
-            promptFor(request, extra, extra ? research?.responses : undefined),
-            {
-              maxSteps: tools ? 6 : 1,
-              ...(tools && {
-                prepareStep: ({ stepNumber }) => {
-                  if (stepNumber >= 5) return { toolChoice: "none" };
-                },
-              }),
-              providerOptions: modelProviderOptions(env),
-              modelSettings: { temperature: 0.2, maxOutputTokens: 4096 },
-              abortSignal: signal,
-              structuredOutput: {
-                schema: modelOutputSchema,
-                jsonPromptInjection: true,
-              },
-            },
-          )
-        ).object,
-      );
+      },
+    );
+    chargeModelCall(env.tier, mastraUsage(generated));
+    parsed = modelOutputSchema.parse(generated.object);
+  }
   onProgress?.("checking");
   let dropped = 0;
   const finalized = finalizeOutput(parsed, request.revision, {

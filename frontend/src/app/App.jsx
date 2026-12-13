@@ -13,6 +13,7 @@ import {
   reducer,
 } from "../state/index.js";
 import { automaticWrapUpDue } from "../lib/decision-stage.js";
+import { formatCredits } from "../lib/credits.js";
 import { pagePath, pageRoute } from "../lib/page-routes.js";
 import { orchestrationErrorMessage, requestOrchestration, snapshotWorkspace, triggerFrom } from "../lib/orchestrate.js";
 import "../documents/document-attachment.css";
@@ -26,6 +27,7 @@ const branchKeyOf = (workspace) => `${workspace?.headDecisionId || ""}:${workspa
 import { FeedbackDialog } from "../account/FeedbackDialog.jsx";
 import { ArchivedDecisions } from "../pages/ArchivedDecisions.jsx";
 import { LoginPreview } from "../pages/LoginPreview.jsx";
+import { AdminPage } from "../pages/AdminPage.jsx";
 import { HomePage } from "../pages/HomePage.jsx";
 import { MemoryEvolution } from "../pages/MemoryEvolution.jsx";
 import { Icebreaker } from "../chat/Icebreaker.jsx";
@@ -45,9 +47,10 @@ import { AccountAvatar, LogoutDialog } from "./dialogs.jsx";
 
 const localSessionKey = "whichway-local-session-ended";
 
-function browserRoute(workspaces, { signedIn, ended }) {
+function browserRoute(workspaces, { signedIn, ended, admin }) {
   if (ended) return { type: "login" };
   const route = pageRoute(globalThis.location?.pathname || "/", workspaces);
+  if (route.type === "admin" && !admin) return { type: "home" };
   return signedIn && route.type === "login" ? { type: "home" } : route;
 }
 
@@ -75,11 +78,15 @@ function restoreView(route, workspaces, entry) {
   return route;
 }
 
-function App({ account, guest = false, initialSnapshot, onAccountSave, onAccountLogout } = {}) {
+function App({ account, guest = false, initialSnapshot, onAccountSave, onAccountLogout, onAccountRefresh } = {}) {
   const sessionRoute = useRef(null);
   if (sessionRoute.current === null) {
     const signedIn = Boolean(account || guest);
-    sessionRoute.current = { signedIn, ended: hasEndedSession(signedIn) };
+    sessionRoute.current = {
+      signedIn,
+      ended: hasEndedSession(signedIn),
+      admin: account?.role === "admin",
+    };
   }
   const [state, setState] = useState(() => {
     const saved = account ? assembleProduct(initialSnapshot?.workspace) : loadState() || initialState;
@@ -292,6 +299,7 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
       }
     } finally {
       clearTimeout(timer);
+      onAccountRefresh?.();
       if (isCurrent()) {
         pendingTurns.current.delete(workspaceId);
         setTurns((previous) => {
@@ -644,6 +652,10 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
     return <LoginPreview preview onBack={browseAsGuest} onBrowseAsGuest={browseAsGuest} />;
   }
 
+  if (view.type === "admin" && account?.role === "admin") {
+    return <AdminPage onExit={() => navigate({ type: "home" })} />;
+  }
+
   return (
     <div
       className={`app ${view.type === "workspace" && w.formed ? "decision-view" : ""} ${!right ? "right-collapsed" : ""} ${sidebarOverlayOpen ? "sidebar-overlay-open" : ""}`}
@@ -838,6 +850,11 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
               <AccountAvatar />
               <div>
                 <strong>{account?.username || (guest ? "游客" : "周予安")}</strong>
+                {account?.role === "admin" ? (
+                  <span className="account-credits">管理员，不计积分</span>
+                ) : (
+                  account && <span className="account-credits">积分 {formatCredits(account.credits)}</span>
+                )}
               </div>
             </div>
             <div className="account-popover-actions">

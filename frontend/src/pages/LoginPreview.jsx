@@ -2,16 +2,7 @@ import { useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import brandLockup from "../assets/whichway-brand.png";
 
-export function LoginPreview({
-  onBack,
-  onBrowseAsGuest,
-  error,
-  onSubmit,
-  pending = false,
-  onDemoLogin,
-  demoPending = false,
-  preview = false,
-}) {
+export function LoginPreview({ onBack, onBrowseAsGuest, error, onSubmit, pending = false, preview = false }) {
   const [mode, setMode] = useState("login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -20,9 +11,7 @@ export function LoginPreview({
   const shownError = localError || error;
   const description = preview
     ? "登录后可跨设备同步决策和记忆。"
-    : onDemoLogin
-      ? "使用账号密码登录，可在不同设备同步决策和记忆。"
-      : "使用账号密码登录。决策和记忆保存在服务端。";
+    : "使用账号密码登录。决策和记忆保存在服务端。";
 
   function choose(next) {
     setMode(next);
@@ -106,11 +95,6 @@ export function LoginPreview({
           </button>
         </form>
         {preview && <p className="login-preview-note">当前未启用账号服务，这是登录界面预览。</p>}
-        {onDemoLogin && (
-          <button type="button" className="login-preview-guest" disabled={demoPending || pending} onClick={onDemoLogin}>
-            {demoPending ? "正在进入体验…" : "体验账号登录"}
-          </button>
-        )}
         {onBrowseAsGuest && (
           <button type="button" className="login-preview-guest" onClick={onBrowseAsGuest}>
             以游客身份浏览
