@@ -15,6 +15,7 @@ const env = {
 for (const mode of [
   "ok",
   "stream",
+  "offline",
   "limit",
   "invalid",
   "duplicate",
@@ -82,6 +83,10 @@ for (const mode of [
               title: "暑期实习",
               goal: "拿到产品实习",
               personalSummary: mode === "mismatch" ? "暑期实习" : personalSummary,
+              firstFact:
+                mode === "stream"
+                  ? { focus: "实习时长", question: "你能连续实习几个月？", explanation: "对照岗位要求。" }
+                  : undefined,
               publicQuery: mode === "private" ? "手机号13800000000" : "产品实习 招聘要求",
               table: {
                 candidates: [{ id: "a", label: "简历", explanation: "打磨" }],
@@ -96,7 +101,7 @@ for (const mode of [
     const result = await coldTurn(
       {
         revision: "2",
-        trigger: { type: "chat", text: "产品实习" },
+        trigger: { type: "chat", text: mode === "offline" ? "产品实习，不用联网" : "产品实习" },
         workspace: { formed: false, coldStartTurns: mode === "first" ? 1 : 2, chat: [] },
       },
       env,
@@ -112,13 +117,14 @@ for (const mode of [
     );
     assert.deepEqual(
       calls.sort(),
-      ["private", "first"].includes(mode) ? [] : ["api.wsa.cloud.tencent.com", "open.feedcoopapi.com"],
+      ["private", "first", "offline"].includes(mode) ? [] : ["api.wsa.cloud.tencent.com", "open.feedcoopapi.com"],
     );
     if (mode === "first") return assert.equal(result.foundation, null);
     assert.equal(result.foundation.personalSummary, mode === "mismatch" ? "暑期实习" : personalSummary);
     if (mode === "stream") {
       assert.equal(preview.foundation.instantCard, true);
       assert.equal(preview.foundation.card.kind, "cloze-set");
+      assert.equal(preview.foundation.card.questions[0].question, "你能连续实习几个月？");
       assert.equal(preview.foundation.brief, undefined);
       assert.ok(result.foundation.brief);
       return;

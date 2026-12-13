@@ -101,8 +101,14 @@ function repeatsRecordedFact(card, trigger) {
   const question = card.question || "";
   return values.some((value) => {
     const token = String(value || "").replace(/\s+/g, "");
-    const digits = token.match(/\d+/g) || [];
-    return digits.some((digit) => digit.length >= 2 && question.includes(digit));
+    const fact = token.replace(/^(大概|大约|约|差不多)/, "").replace(/[。！]$/, "");
+    // 只拦截把单个事实直接变成分配题的情况。验证行动可以引用原有底线。
+    return (
+      card.scope !== "checkpoint" &&
+      fact.length >= 2 &&
+      question.replace(/\s+/g, "").includes(fact) &&
+      /怎么(?:投|用|分|安排)|如何(?:分配|安排)|优先做什么/.test(question)
+    );
   });
 }
 
@@ -244,7 +250,11 @@ export function finalizeResearch(result, parsed, request, research) {
 export function completeTurn(result, { workspace, trigger }) {
   if (trigger?.advice) return acceptAdvice(result, workspace, trigger);
   let turn = result;
-  if (!workspace.formed && (trigger.openPanel || coldTurns(workspace) >= maxColdTurns) && !readyDraft(turn.foundation)) {
+  if (
+    !workspace.formed &&
+    (trigger.openPanel || coldTurns(workspace) >= maxColdTurns) &&
+    !readyDraft(turn.foundation)
+  ) {
     const firstTopic = (workspace.chat || []).find(({ who }) => who === "you")?.text || trigger.text || "";
     const title = firstTopic.trim().replace(/\s+/gu, "").slice(0, 8) || "我的决策";
     turn = {

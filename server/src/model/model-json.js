@@ -27,10 +27,11 @@ export function modelProviderOptions(env) {
 export async function generateModelJson(env, instructions, schema, input, signal, maxOutputTokens) {
   const start = Date.now();
   let outcome = "ok";
+  const stats = {};
   try {
-    return await sendJson(env, instructions, schema, input, signal, maxOutputTokens);
+    return await sendJson(env, instructions, schema, input, signal, maxOutputTokens, stats);
   } catch (error) {
-    outcome = error.name;
+    outcome = signal?.aborted ? signal.reason?.name || "aborted" : error.name;
     throw error;
   } finally {
     logEvent({
@@ -39,12 +40,13 @@ export async function generateModelJson(env, instructions, schema, input, signal
       model: env.model,
       effort: env.reasoningEffort,
       outcome,
+      ...stats,
       durationMs: Date.now() - start,
     });
   }
 }
 
-async function sendJson(env, instructions, schema, input, signal, maxOutputTokens) {
+async function sendJson(env, instructions, schema, input, signal, maxOutputTokens, stats) {
   const response = await fetch(env.chatURL, {
     method: "POST",
     headers: { Authorization: `Bearer ${env.apiKey}`, "Content-Type": "application/json" },
@@ -64,6 +66,7 @@ async function sendJson(env, instructions, schema, input, signal, maxOutputToken
     }),
     signal,
   });
+  stats.httpStatus = response.status;
   if (!response.ok) throw new Error(`Model HTTP ${response.status}`);
   const data = await response.json();
   chargeModelCall(
@@ -76,6 +79,9 @@ async function sendJson(env, instructions, schema, input, signal, maxOutputToken
     { model: env.model },
   );
   const content = data.choices?.[0]?.message?.content;
+  stats.finishReason = data.choices?.[0]?.finish_reason;
+  stats.visibleChars = typeof content === "string" ? content.length : 0;
+  stats.outputTokens = data.usage?.completion_tokens;
   if (!content) throw new Error("Model did not return JSON");
   return schema.parse(JSON.parse(content));
 }

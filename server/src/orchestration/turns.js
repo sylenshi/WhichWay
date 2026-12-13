@@ -1,3 +1,4 @@
+import { capEffort, declinesResearch } from "./routing.js";
 import { timeInstructions } from "../model/time.js";
 import { enrichOpening } from "./opening.js";
 import { coldTurns, maxColdTurns } from "../../../shared/cold-start.mjs";
@@ -11,6 +12,7 @@ import { z } from "zod";
 import {
   attachDecisionBackground,
   firstFactCard,
+  personalGap,
   guideOpening,
   guidedInstructions,
   isGuidanceTurn,
@@ -37,6 +39,7 @@ import {
   adviceInstructions,
   coldInstructionsFor,
   documentGuidance,
+  factInstructions,
   instructions,
   memoryEditInstructions,
   memoryGuidance,
@@ -60,6 +63,7 @@ const guidedSchema = modelOutputSchema.pick({
   findings: true,
 });
 
+const factSchema = guidedSchema.omit({ wrapUp: true, nodeTitle: true });
 
 const researchPlanSchema = z.object({
   queries: z
@@ -158,17 +162,33 @@ export function fail(error, signal) {
 export async function generateOnce(request, env, extra, signal, onProgress, research, meta, background) {
   const guiding = isGuidanceTurn(request);
   const tools = extra ? undefined : research?.tools;
+  const answeringFacts =
+    guiding &&
+    ["fact-batch", "cloze-answer", "choice-answer"].includes(request.trigger.type) &&
+    !wrapUpPolicy(request).allowed;
+  const simpleFacts =
+    answeringFacts &&
+    !background &&
+    !request.workspace.attachments?.length &&
+    !(request.trigger.answers || [request.trigger]).some(({ focus }) => focus === "decision-goal") &&
+    !/计算(?!机)|结余|税前|薪水|月薪|年薪|还贷/.test(
+      [
+        request.workspace.goal,
+        request.trigger.value,
+        ...(request.trigger.answers || []).map(({ value }) => value),
+      ].join(" "),
+    );
   const agentInstructions =
-    instructions +
+    (answeringFacts ? factInstructions : instructions) +
     (request.workspace.attachments?.length ? documentGuidance : "") +
     (request.workspace.guided ? `\n\n${guidedInstructions}` : "") +
     (research ? researchInstruction : "");
   let parsed;
   if (guiding || (!tools && !research && env.tier === "standard")) {
     parsed = await generateModelJson(
-      env,
+      simpleFacts && env.tier === "standard" ? capEffort(env, "low") : env,
       agentInstructions,
-      guiding ? guidedSchema : modelOutputSchema,
+      answeringFacts ? factSchema : guiding ? guidedSchema : modelOutputSchema,
       {
         ...turnContext(request, background),
         ...(extra && { correction: extra }),
@@ -184,7 +204,8 @@ export async function generateOnce(request, env, extra, signal, onProgress, rese
         maxSteps: tools ? 6 : 1,
         ...(tools && {
           prepareStep: ({ stepNumber }) => {
-            if (stepNumber >= 5) return { toolChoice: "none" };
+            if (stepNumber >= 5 || research.responses.some(({ status }) => status === "budget"))
+              return { toolChoice: "none" };
           },
         }),
         providerOptions: modelProviderOptions(env),
@@ -317,10 +338,15 @@ export async function coldTurn(request, env, signal, meta, onProgress, onDraft) 
     ...(request.personalMemory && { personalMemory: request.personalMemory }),
   };
   const first = turns < minColdTurns && !forceDraft;
+  const gap =
+    !first && !workspace.attachments?.length && !request.personalMemory
+      ? personalGap([...chat.filter(({ who }) => who === "you").map(({ text }) => text), trigger.text].join("\n"))
+      : null;
   const instructions =
     (first
       ? "只返回 copilot.text。只选一个未知变量，问一句简短的话。禁止用“和”“以及”“分别”合并多个问题，不生成草案，不作假设，不重问已知事实。"
       : coldInstructionsFor(workspace)) +
+    (gap ? "\n本轮已由系统准备个人事实题，省略 firstFact。" : "") +
     (request.personalMemory ? memoryGuidance : "") +
     (workspace.attachments?.length ? documentGuidance : "");
   try {
@@ -348,6 +374,7 @@ export async function coldTurn(request, env, signal, meta, onProgress, onDraft) 
       if (!parsed.foundation) throw new Error("准备好的草案缺少结构化数据");
     }
     const draft = parsed.foundation;
+    if (draft && declinesResearch(trigger.text)) draft.publicQuery = "";
     const output = finalizeOutput(parsed, revision);
     if (draft) {
       const { title, goal, table } = output.foundation;
@@ -355,10 +382,13 @@ export async function coldTurn(request, env, signal, meta, onProgress, onDraft) 
     }
     const result = completeTurn(output, request);
     if (!result.foundation) return result;
-    if (onDraft && result.foundation.goal && result.foundation.table?.criteria?.length) {
+    if ((onDraft || gap || draft?.firstFact) && result.foundation.goal && result.foundation.table?.criteria?.length) {
       result.foundation = {
         ...result.foundation,
-        card: firstFactCard({ goal: result.foundation.goal, criteria: result.foundation.table.criteria }),
+        card: firstFactCard(
+          { goal: result.foundation.goal, criteria: result.foundation.table.criteria },
+          gap || draft?.firstFact,
+        ),
         instantCard: true,
       };
     }
@@ -428,7 +458,7 @@ export async function researchTurn(request, env, signal, meta, onProgress) {
     criterionLabel: workspace.criteria?.find(({ id }) => id === trigger.context.criterionId)?.label,
   };
   const plan = await generateModelJson(
-    modelFor(env, "standard"),
+    capEffort(modelFor(env, "standard"), "medium"),
     researchPlanInstructions,
     researchPlanSchema,
     {
@@ -460,22 +490,32 @@ export async function researchTurn(request, env, signal, meta, onProgress) {
   let parsed;
   try {
     onProgress?.("checking");
-    parsed = await generateModelJson(
-      env,
-      researchSummaryInstructions,
-      researchOutputSchema,
-      {
-        target,
-        goal: workspace.goal,
-        title: workspace.title,
-        card: workspace.card?.question,
-        candidates: workspace.candidates,
-        criteria: workspace.criteria,
-        sources,
-      },
-      limitedSignal(signal, taskModelTimeout),
-      1200,
-    );
+    const deadline = limitedSignal(signal, taskModelTimeout);
+    const summarize = () =>
+      generateModelJson(
+        capEffort(env, "high"),
+        researchSummaryInstructions,
+        researchOutputSchema,
+        {
+          target,
+          goal: workspace.goal,
+          title: workspace.title,
+          card: workspace.card?.question,
+          candidates: workspace.candidates,
+          criteria: workspace.criteria,
+          sources,
+        },
+        deadline,
+        2000,
+      );
+    try {
+      parsed = await summarize();
+    } catch (error) {
+      if (deadline.aborted || !/Model HTTP (429|502|503|504)$/.test(error.message)) throw error;
+      logEvent({ ...meta, event: "research-summary-retry", outcome: "upstream" });
+      await delay(800, undefined, { signal: deadline });
+      parsed = await summarize();
+    }
   } catch (error) {
     if (signal?.aborted) throw fail(error, signal);
     logEvent({ ...meta, event: "research-summary-fallback", outcome: failureReason(error) });

@@ -57,6 +57,8 @@ export const guidedInstructions = `采用目标引导流程。下面的要求优
 - workspace.goal 是用户确认的最终结果。用它判断每一步为什么值得问，纪要首先回看这个目标。不要替用户添加目标。
 - guide-start 时给一张事实卡，结合目标、用户亲口说出的主要顾虑和 backgroundFindings，问 1–3 个围绕同一主题、能改变选择的具体问题。每题只问一个数据或判断。用 explanation 说明它如何影响选择。行业经验用可能性和适用条件表达，题目说明不引用经验帖里的转正率、平均值或通用时间线。选项留在对照区。刚收到目标回答时也先给事实卡。
 - 资料里的经验和适用条件可以帮助提问，不能证明用户自己的条件。事实不足时追问具体条件，同一阶段最多三个事实，之后推进一项阶段性行动。能独立回答的相关问题可放同一批，需要视回答才能追问的问题分批。重复已有回答时，改问下一项。
+- 用户说的“最多、至少、上限、不能”是边界，即便旧表 hardLine=false 也以最新原话为准。等于上限不算超限。对照各方案，明确指出已知冲突或差额。
+- 下一题先检查最新回答的每一项限制和频率，已给出上限就不要再问一次。个人条件已清楚、只剩外部规则待查时，给一张具体核实行动的 checkpoint 卡。
 - 确认行动范围用 choice、purpose=decision、scope=checkpoint，例如给现有方案一个有明确条件的验证窗口，或者先验证替代路径。用本阶段独有的选项 ID，这些选项只记入演进树，不写入对照方案。面对明确的具体取舍才能推进，避免用空泛的继续或拖延凑节点。
 - 比较过依据并完成至少一个阶段性选择后，才用 scope=outcome 请用户确认主要方向。沿用方案 ID。确认主要方向后，可以继续处理尚未解决的后续分岔，也可以围绕目标整理纪要。用户暂缓时明确要等什么。普通聊天和「问问小径」沿用已有互动规则。
 - guide-start 和刚明确目标时，tableProposals 至少围绕一个关键维度为当前各方案写具体的现状、可能影响或条件。后续新回答也写入对应方案。可附 nextCheck，写需要核实的具体信息或动作。硬底线只记录用户明确说无法接受或不能让步的条件，高优先级目标用普通维度。
@@ -78,7 +80,44 @@ export function goalCard() {
   };
 }
 
-export function firstFactCard(workspace) {
+// 只有同时出现明确约束和相关决策时才选用本地题，已交代或附有额外资料时交给模型。
+export function personalGap(text) {
+  if (
+    /加班|工时/.test(text) &&
+    /月薪|年薪|录用|offer/i.test(text) &&
+    !/小时|工时上限|不接受加班|不能加班|朝九|晚[上间]?\d|点下班|双休|单休/.test(text)
+  )
+    return {
+      focus: "工时上限",
+      question: "算上加班，你每周最多能接受多少小时的工作时间？",
+      explanation: "先把能承受的工时和各团队的实际安排对照，再看收入差距是否值得。",
+    };
+  if (
+    /在职|不能辞职|继续上班|不辞职/.test(text) &&
+    /非全|在职读研|在职硕士/.test(text) &&
+    !/工作日|周[一二三四五末]|双休|请假|到校|上课时间|脱产/.test(text)
+  )
+    return {
+      focus: "到校时间",
+      question: "如果课程要求工作日到校，你能请假参加吗？",
+      explanation: "每周能投入的时长和能否在指定时间到校是两项限制，后者需要和实际课表核对。",
+    };
+  if (
+    /学费/.test(text) &&
+    /生活费/.test(text) &&
+    /上限|预算|不借钱|负担/.test(text) &&
+    !/住宿|住校|房租|宿舍|租房|通勤|住家|住在|住亲|住朋友|房费/.test(text)
+  )
+    return {
+      focus: "住宿安排",
+      question: "读书期间你打算怎么解决住宿？",
+      explanation: "住宿方式决定生活费要预留多少，扣除这部分后才能估算可承担的学费。",
+    };
+}
+
+export function firstFactCard(workspace, fact) {
+  if (fact)
+    return factCard("key-condition", fact.question, fact.explanation, "写下实际情况，不确定也可以说明", fact.focus);
   const criterion = workspace.criteria?.find(({ hardLine }) => hardLine) || workspace.criteria?.[0];
   return factCard(
     "key-condition",
@@ -93,10 +132,11 @@ export function guideOpening(foundation) {
   const goal = foundation.goal.trim().slice(0, 260);
   const card = !goal
     ? goalCard()
-    : !foundation.card ? null
-    : foundation.card.kind === "cloze-set" && !foundation.card.questions[0]?.options?.length
-      ? { ...foundation.card, questions: foundation.card.questions.slice(0, 3) }
-      : firstFactCard({ goal, criteria: foundation.table.criteria });
+    : !foundation.card
+      ? null
+      : foundation.card.kind === "cloze-set" && !foundation.card.questions[0]?.options?.length
+        ? { ...foundation.card, questions: foundation.card.questions.slice(0, 3) }
+        : firstFactCard({ goal, criteria: foundation.table.criteria });
   return { ...foundation, goal, guided: true, nodeTitle: goal ? "核实关键条件" : "明确决策目标", card };
 }
 
@@ -168,7 +208,7 @@ export async function collectDecisionBackground(request, env, signal, meta, onPr
         answers: workspace.decisionStage?.answers,
         latestChoice: trigger.choiceLabel,
         previous,
-        publicationDates: workspace.sources?.map(({title,date,retrievedAt}) => ({title,date,retrievedAt})),
+        publicationDates: workspace.sources?.map(({ title, date, retrievedAt }) => ({ title, date, retrievedAt })),
         findings: workspace.background?.findings,
       },
       AbortSignal.any([signal, AbortSignal.timeout(9_000)]),

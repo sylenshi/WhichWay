@@ -185,6 +185,11 @@ export const modelOutputSchema = z.object({
 export const coldOutputSchema = modelOutputSchema.pick({ copilot: true, foundation: true }).extend({
   foundation: foundationSchema.omit({ card: true, nodeTitle: true }).extend({
     personalSummary: z.string().trim().max(120).catch(""),
+    firstFact: z.object({
+      focus: z.string().trim().min(1).max(40),
+      question: z.string().trim().min(4).max(120),
+      explanation: z.string().trim().min(1).max(160),
+    }).optional().catch(undefined),
     publicQuery: z.string().trim().max(48).catch(""),
   }).nullable().optional().catch(null),
 });
