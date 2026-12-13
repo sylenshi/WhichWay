@@ -12,6 +12,13 @@ export const defaultPrices = {
   strong: { input: 20, cached: 4, output: 80 },
 };
 
+// 日志保留天数：0 表示永久，上限 3650；缺失或非法回落 180。
+export function normalizeRetentionDays(value) {
+  const days = Number(value);
+  if (!Number.isFinite(days) || days < 0) return 180;
+  return Math.min(3650, Math.round(days));
+}
+
 // 价格只保留有限非负数，缺失字段回落默认值；三档齐全才返回对象，否则返回 null。
 export function normalizePrices(value) {
   if (!value || typeof value !== "object") return null;
@@ -44,6 +51,7 @@ export function createBilling(db, seed = {}) {
       account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
       kind TEXT NOT NULL,
       tier TEXT,
+      model TEXT,
       input_tokens INTEGER NOT NULL DEFAULT 0,
       cached_tokens INTEGER NOT NULL DEFAULT 0,
       output_tokens INTEGER NOT NULL DEFAULT 0,
@@ -52,7 +60,14 @@ export function createBilling(db, seed = {}) {
       note TEXT,
       created_at INTEGER NOT NULL
     ) STRICT;
+    CREATE INDEX IF NOT EXISTS credit_events_time ON credit_events(created_at);
+    CREATE INDEX IF NOT EXISTS credit_events_account ON credit_events(account_id, created_at);
   `);
+
+  // 旧库迁移：credit_events 补模型列，供按模型聚合；建表已含此列的新库直接跳过。
+  if (!db.prepare("PRAGMA table_info(credit_events)").all().some(({ name }) => name === "model")) {
+    db.exec("ALTER TABLE credit_events ADD COLUMN model TEXT");
+  }
 
   const defaults = {
     signupAllowed: seed.signupAllowed ?? true,
@@ -60,6 +75,7 @@ export function createBilling(db, seed = {}) {
       Math.max(0, Number(seed.initialCredits ?? 2000) || 0) * MICROS_PER_CREDIT,
     ),
     prices: withDefaults(seed.prices, defaultPrices),
+    logRetentionDays: normalizeRetentionDays(seed.logRetentionDays),
   };
   const seedSetting = db.prepare("INSERT OR IGNORE INTO billing_settings VALUES (?, ?)");
   for (const [name, value] of Object.entries(defaults)) seedSetting.run(name, JSON.stringify(value));
@@ -91,10 +107,11 @@ export function createBilling(db, seed = {}) {
       signupAllowed: Boolean(getSetting("signupAllowed")),
       initialCredits: getSetting("initialCredits") / MICROS_PER_CREDIT,
       prices: getSetting("prices"),
+      logRetentionDays: getSetting("logRetentionDays"),
     };
   }
 
-  function insertEvent(accountId, kind, { tier = null, tokens = null, deltaMicro, note = null }) {
+  function insertEvent(accountId, kind, { tier = null, model = null, tokens = null, deltaMicro, note = null }) {
     db.exec("BEGIN IMMEDIATE");
     try {
       db.prepare("UPDATE accounts SET credits = credits + ? WHERE id = ?").run(deltaMicro, accountId);
@@ -102,12 +119,13 @@ export function createBilling(db, seed = {}) {
       if (row) {
         db.prepare(
           `INSERT INTO credit_events
-          (account_id, kind, tier, input_tokens, cached_tokens, output_tokens, delta_micro, balance_after_micro, note, created_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          (account_id, kind, tier, model, input_tokens, cached_tokens, output_tokens, delta_micro, balance_after_micro, note, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         ).run(
           accountId,
           kind,
           tier,
+          model,
           tokens?.input ?? 0,
           tokens?.cached ?? 0,
           tokens?.output ?? 0,
@@ -125,7 +143,7 @@ export function createBilling(db, seed = {}) {
     }
   }
 
-  function chargeCall(tier, usage = {}) {
+  function chargeCall(tier, usage = {}, { model = null } = {}) {
     const account = currentAccount();
     if (!account || account.role === "admin") return;
     const prices = getSetting("prices");
@@ -137,7 +155,7 @@ export function createBilling(db, seed = {}) {
     const costMicro = Math.round(
       (input - cached) * table.input + cached * table.cached + output * table.output,
     );
-    insertEvent(account.id, "usage", { tier, tokens: { input, cached, output }, deltaMicro: -costMicro });
+    insertEvent(account.id, "usage", { tier, model, tokens: { input, cached, output }, deltaMicro: -costMicro });
   }
 
   function canUseAI(account) {
@@ -149,10 +167,55 @@ export function createBilling(db, seed = {}) {
     return null;
   }
 
+  // 聚合按「本地日」对齐：day_index = floor((created_at + 时区偏移) / 86400000)，
+  // 前端用 day_index * 86400000 - tzOffsetMs 还原本地日期。
+  function dayWindow(days, tzOffsetMs) {
+    const count = Math.max(1, Math.min(365, Math.trunc(Number(days)) || 7));
+    const tz = Number.isFinite(Number(tzOffsetMs)) ? Math.trunc(Number(tzOffsetMs)) : 0;
+    return { tz, firstIndex: Math.floor((Date.now() + tz) / 86_400_000) - count + 1 };
+  }
+
+  function usageByDay(days, tzOffsetMs = 0) {
+    const { tz, firstIndex } = dayWindow(days, tzOffsetMs);
+    const rows = db
+      .prepare(
+        `SELECT CAST((created_at + ?) / 86400000 AS INTEGER) AS day_index, tier, COUNT(*) AS calls,
+        SUM(input_tokens) AS input, SUM(cached_tokens) AS cached, SUM(output_tokens) AS output,
+        SUM(-delta_micro) AS cost
+        FROM credit_events WHERE kind = 'usage' AND created_at + ? >= ?
+        GROUP BY day_index, tier ORDER BY day_index, tier`,
+      )
+      .all(tz, tz, firstIndex * 86_400_000);
+    return { tzOffsetMs: tz, firstIndex, days: rows };
+  }
+
+  function usageByModel(days, tzOffsetMs = 0) {
+    const { tz, firstIndex } = dayWindow(days, tzOffsetMs);
+    return db
+      .prepare(
+        `SELECT model, tier, COUNT(*) AS calls, SUM(input_tokens) AS input,
+        SUM(cached_tokens) AS cached, SUM(output_tokens) AS output, SUM(-delta_micro) AS cost
+        FROM credit_events WHERE kind = 'usage' AND created_at + ? >= ?
+        GROUP BY model, tier ORDER BY cost DESC`,
+      )
+      .all(tz, firstIndex * 86_400_000);
+  }
+
+  function todayCalls() {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    return db
+      .prepare("SELECT COUNT(*) AS calls FROM credit_events WHERE kind = 'usage' AND created_at >= ?")
+      .get(start.getTime()).calls;
+  }
+
   const billing = {
     runWithAccount,
     chargeCall,
     canUseAI,
+    usageByDay,
+    usageByModel,
+    todayCalls,
     signupAllowed: () => Boolean(getSetting("signupAllowed")),
     grantInitial: (accountId) =>
       insertEvent(accountId, "register", {
@@ -174,12 +237,12 @@ export function createBilling(db, seed = {}) {
 }
 
 // 模型调用层统一入口：没有计费上下文（脚本、测试）时静默跳过，计费失败不影响主流程。
-export function chargeModelCall(tier, usage) {
+export function chargeModelCall(tier, usage, { model } = {}) {
   if (!active) return;
   try {
-    active.chargeCall(tier, usage);
+    active.chargeCall(tier, usage, { model });
   } catch (error) {
-    logEvent({ event: "billing-failed", tier, detail: String(error?.message || error).slice(0, 300) });
+    logEvent({ event: "billing-failed", tier, model, detail: String(error?.message || error).slice(0, 300) });
   }
 }
 

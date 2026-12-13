@@ -12,6 +12,7 @@ import { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
 
 import { createBilling } from "../billing/index.js";
+import { createAudit, recordAudit } from "./audit.js";
 import { adminBasePath, createAdminApi } from "./admin.js";
 
 const scrypt = promisify(scryptCallback);
@@ -142,6 +143,9 @@ export async function createLocalAccounts({
   retireDemoAccounts();
 
   const billing = createBilling(db, seed);
+  const audit = createAudit(db);
+  // 启动即按保留期清理一次过期操作日志（0 表示永久保留）。
+  audit.prune(billing.getSetting("logRetentionDays"));
 
   // 旧库迁移：补上角色、封禁、积分和注册时间列；首次补列时给存量账号回填初始积分。
   function migrateAccounts() {
@@ -167,6 +171,7 @@ export async function createLocalAccounts({
   const adminApi = createAdminApi({
     db,
     billing,
+    audit,
     readBody,
     adminUsername: normalizeUsername(admin?.username) || "admin",
   });
@@ -325,6 +330,7 @@ export async function createLocalAccounts({
       throw error;
     }
     billing.grantInitial(accountId);
+    recordAudit({ req, kind: "auth", action: "register", accountId });
     return reply(res, 201, { ok: true }, issueSession(req, accountId), req);
   }
 
@@ -334,8 +340,22 @@ export async function createLocalAccounts({
       ? db.prepare("SELECT id, salt, password_hash, banned FROM accounts WHERE username = ?").get(username)
       : null;
     const passwordAccount = row?.salt && row.password_hash ? row : null;
-    if (!(await credentialsMatch(body?.password, passwordAccount))) return invalidCredentials(res);
-    if (row.banned) return err(res, 403, "账号已被封禁，如有疑问请联系管理员。");
+    const attemptedUsername = { username: String(body?.username ?? "").slice(0, 32) };
+    if (!(await credentialsMatch(body?.password, passwordAccount))) {
+      recordAudit({ req, kind: "auth", action: "login-failed", accountId: null, detail: attemptedUsername });
+      return invalidCredentials(res);
+    }
+    if (row.banned) {
+      recordAudit({
+        req,
+        kind: "auth",
+        action: "login-failed",
+        accountId: row.id,
+        detail: { ...attemptedUsername, reason: "banned" },
+      });
+      return err(res, 403, "账号已被封禁，如有疑问请联系管理员。");
+    }
+    recordAudit({ req, kind: "auth", action: "login", accountId: row.id });
     return reply(res, 200, { ok: true }, issueSession(req, row.id), req);
   }
 
@@ -392,6 +412,7 @@ export async function createLocalAccounts({
       return err(res, 409, "当前浏览器会话已切换，请重新加载。");
     }
     if (method === "POST" && action === "logout") {
+      recordAudit({ req, kind: "auth", action: "logout", accountId: account.id });
       revokePresentedSessions(req);
       return reply(res, 200, { ok: true }, "", req);
     }
@@ -416,5 +437,5 @@ export async function createLocalAccounts({
     return err(res, 404, "接口不存在。");
   }
 
-  return { handle, session, authRequired, billing, close: () => db.close() };
+  return { handle, session, authRequired, billing, audit, close: () => db.close() };
 }

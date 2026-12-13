@@ -40,6 +40,7 @@ test("billing seeds settings from env defaults and exposes public settings in cr
   assert.deepEqual(billing.publicSettings(), {
     signupAllowed: true,
     initialCredits: 2000,
+    logRetentionDays: 180,
     prices: {
       light: { input: 1, cached: 0.2, output: 4 },
       standard: { input: 4, cached: 0.8, output: 16 },
@@ -51,10 +52,12 @@ test("billing seeds settings from env defaults and exposes public settings in cr
   const custom = createBilling(freshDb(), {
     signupAllowed: false,
     initialCredits: 12.5,
+    logRetentionDays: 0,
     prices: { light: { input: 2, cached: 0, output: 8 } },
   });
   assert.deepEqual(custom.publicSettings().initialCredits, 12.5);
   assert.equal(custom.signupAllowed(), false);
+  assert.equal(custom.publicSettings().logRetentionDays, 0);
 });
 
 test("charging computes cost per call with cached token split and writes a ledger row", async () => {
@@ -64,13 +67,14 @@ test("charging computes cost per call with cached token split and writes a ledge
     prices: { light: { input: 1, cached: 0.2, output: 4 }, standard: { input: 4, cached: 0.8, output: 16 }, strong: { input: 20, cached: 4, output: 80 } },
   });
   await runWithAccount({ id: "alice", role: "user", credits: 0 }, () =>
-    billing.chargeCall("light", { input: 1000, cached: 200, output: 500 }),
+    billing.chargeCall("light", { input: 1000, cached: 200, output: 500 }, { model: "glm-4.7" }),
   );
   // (1000-200)×1 + 200×0.2 + 500×4 = 800 + 40 + 2000 = 2840 微积分。
   assert.equal(creditsOf(db, "alice"), 2000 * MICROS_PER_CREDIT - 2840);
   const [event] = eventsOf(db, "alice");
   assert.equal(event.kind, "usage");
   assert.equal(event.tier, "light");
+  assert.equal(event.model, "glm-4.7");
   assert.equal(event.input_tokens, 1000);
   assert.equal(event.cached_tokens, 200);
   assert.equal(event.output_tokens, 500);
@@ -190,4 +194,70 @@ test("mastraUsage maps model results with a raw fallback", () => {
     { input: 90, cached: 5, output: 10 },
   );
   assert.deepEqual(mastraUsage({}), { input: undefined, cached: undefined, output: undefined });
+});
+
+test("old credit_events tables gain a model column through migration", async () => {
+  const db = freshDb();
+  db.exec(`
+    CREATE TABLE credit_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL,
+      tier TEXT,
+      input_tokens INTEGER NOT NULL DEFAULT 0,
+      cached_tokens INTEGER NOT NULL DEFAULT 0,
+      output_tokens INTEGER NOT NULL DEFAULT 0,
+      delta_micro INTEGER NOT NULL,
+      balance_after_micro INTEGER NOT NULL,
+      note TEXT,
+      created_at INTEGER NOT NULL
+    ) STRICT;
+  `);
+  const billing = createBilling(db);
+  insertUser(db, "alice");
+  await runWithAccount({ id: "alice", role: "user" }, () =>
+    billing.chargeCall("standard", { input: 10, output: 1 }, { model: "glm-4.7" }),
+  );
+  const [event] = eventsOf(db, "alice");
+  assert.equal(event.model, "glm-4.7");
+});
+
+test("usageByDay and usageByModel aggregate by local day and model", async () => {
+  const db = freshDb();
+  insertUser(db, "alice");
+  const billing = createBilling(db, {
+    prices: {
+      light: { input: 1, cached: 0, output: 1 },
+      standard: { input: 4, cached: 0.8, output: 16 },
+      strong: { input: 20, cached: 4, output: 80 },
+    },
+  });
+  const charge = (input, output, model) =>
+    runWithAccount({ id: "alice", role: "user" }, () =>
+      billing.chargeCall("light", { input, output }, { model }),
+    );
+  await charge(100, 10, "glm-4.7");
+  await charge(50, 5, "glm-4.7");
+  await charge(200, 20, "glm-4.6");
+
+  const tz = 8 * 3600_000;
+  const byDay = billing.usageByDay(7, tz);
+  assert.equal(byDay.tzOffsetMs, tz);
+  assert.equal(byDay.days.length, 1);
+  const [row] = byDay.days;
+  assert.equal(row.day_index, Math.floor((Date.now() + tz) / 86_400_000));
+  assert.equal(row.calls, 3);
+  assert.equal(row.input, 350);
+  assert.equal(row.output, 35);
+  assert.equal(row.cost, 385);
+
+  const models = billing.usageByModel(7, tz);
+  assert.deepEqual(
+    models.map(({ model, calls, input }) => ({ model, calls, input })),
+    [
+      { model: "glm-4.6", calls: 1, input: 200 },
+      { model: "glm-4.7", calls: 2, input: 150 },
+    ],
+  );
+  assert.equal(billing.todayCalls(), 3);
 });

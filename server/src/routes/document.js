@@ -4,6 +4,7 @@ import {
   documentTypes,
   documentUnsupportedTypeMessage,
 } from "../../../shared/document.mjs";
+import { recordAudit } from "../accounts/audit.js";
 import { DocumentError, parseDocument } from "../documents/parse.js";
 import { BodyLimitError, BodyTimeoutError, readBody } from "../http/body.js";
 import { loadEnv } from "../model/env.js";
@@ -35,13 +36,12 @@ export async function respondToDocument(req, res) {
   try {
     const bytes = await readBody(req, documentFileLimit);
     signal.throwIfAborted();
-    reply(
-      200,
-      await parseDocument(bytes, type, {
-        secret: type === documentTypes.pdf ? loadEnv().zhihuAccessSecret : undefined,
-        signal,
-      }),
-    );
+    const parsed = await parseDocument(bytes, type, {
+      secret: type === documentTypes.pdf ? loadEnv().zhihuAccessSecret : undefined,
+      signal,
+    });
+    recordAudit({ req, kind: "use", action: "document-import", detail: { bytes: bytes.length } });
+    reply(200, parsed);
   } catch (error) {
     if (controller.signal.aborted) return;
     if (error instanceof BodyLimitError) reply(413, { error: documentTooLargeMessage }, error);

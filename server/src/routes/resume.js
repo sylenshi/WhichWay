@@ -1,3 +1,4 @@
+import { recordAudit } from "../accounts/audit.js";
 import { BodyLimitError, BodyTimeoutError, readBody } from "../http/body.js";
 import { parseResume, ResumeError } from "../resume/parse.js";
 import {
@@ -42,6 +43,7 @@ export async function respondToResume(req, res) {
     const body = await readBody(req, limit);
     signal.throwIfAborted();
     const entries = await parseResume(body, type, signal);
+    recordAudit({ req, kind: "use", action: "resume-import", detail: { bytes: body.length } });
     sendResume(200, { entries });
   } catch (error) {
     if (controller.signal.aborted) return;

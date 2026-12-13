@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import http from "node:http";
 import { once } from "node:events";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { test } from "node:test";
+import yauzl from "yauzl";
 import { createLocalAccounts } from "./local-accounts.js";
 
 const password = "password1";
@@ -184,12 +188,46 @@ test("admin api manages users, credits and system settings", async () => {
       ).status,
       400,
     );
+    // 任一字段校验失败时，整次设置都不应部分生效。
+    assert.equal(
+      (
+        await call("/orchestrate/admin/settings", {
+          method: "POST",
+          cookie: adminCookie,
+          body: {
+            prices: { ...prices, light: { ...prices.light, input: 99 } },
+            logRetentionDays: -1,
+          },
+        })
+      ).status,
+      400,
+    );
+    const unchangedSettings = await (await call("/orchestrate/admin/settings", { cookie: adminCookie })).json();
+    assert.equal(unchangedSettings.settings.prices.light.input, 10);
+    assert.equal(unchangedSettings.settings.logRetentionDays, 180);
     await service.billing.runWithAccount({ id: personId, role: "user" }, () =>
       service.billing.chargeCall("light", { input: 100, cached: 0, output: 10 }),
     );
     const charged = await (await call("/orchestrate/account/data", { cookie: freshCookie })).json();
     // (100−0)×10 + 10×40 = 1400 微积分。
     assert.equal(charged.account.credits, 0.5 * 1_000_000 - 1400);
+
+    // token 用量聚合、存储统计和今日调用次数。
+    const usage = await (
+      await call("/orchestrate/admin/usage?days=7&tz=28800000", { cookie: adminCookie })
+    ).json();
+    assert.equal(usage.tzOffsetMs, 28800000);
+    assert.equal(usage.days.length, 1);
+    assert.equal(usage.days[0].calls, 1);
+    assert.equal(usage.days[0].cost, 1400);
+    assert.equal(usage.models.length, 1);
+    assert.equal(usage.models[0].calls, 1);
+    const storage = await (await call("/orchestrate/admin/storage", { cookie: adminCookie })).json();
+    assert.equal(storage.approximate, false);
+    assert.ok(storage.tables.some(({ name }) => name === "credit_events"));
+    assert.ok(storage.tables.every(({ rows, bytes }) => rows >= 0 && bytes >= 0));
+    const overviewAfterCharge = await (await call("/orchestrate/admin/overview", { cookie: adminCookie })).json();
+    assert.equal(overviewAfterCharge.todayCalls, 1);
 
     // 角色切换后新管理员立即获得后台权限。
     assert.equal(
@@ -218,5 +256,112 @@ test("admin api manages users, credits and system settings", async () => {
     server.close();
     await once(server, "close");
     service.close();
+  }
+});
+
+test("usage reset exports a full ledger zip and clears only model usage rows", async () => {
+  let origin;
+  const dir = mkdtempSync(path.join(tmpdir(), "whichway-storage-"));
+  const service = await createLocalAccounts({
+    filename: path.join(dir, "accounts.sqlite"),
+    readBody,
+    admin: { username: "admin", password },
+  });
+  const server = http.createServer((req, res) => {
+    req.headers.host = "127.0.0.1:5180";
+    return service.handle(req, res, new URL(req.url, origin).pathname);
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  origin = `http://127.0.0.1:${server.address().port}`;
+  const headers = { Origin: origin, "Content-Type": "application/json" };
+  const call = (path, { method = "GET", body, cookie } = {}) =>
+    fetch(`${origin}${path}`, {
+      method,
+      headers: { ...headers, ...(cookie && { Cookie: cookie }) },
+      ...(body !== undefined && { body: JSON.stringify(body) }),
+      redirect: "manual",
+    });
+
+  try {
+    const adminCookie = sessionCookie(
+      await call("/orchestrate/account/login", { method: "POST", body: { username: "admin", password } }),
+      "whichway_session",
+    );
+    const register = await call("/orchestrate/account/register", {
+      method: "POST",
+      body: { username: "person_one", password },
+    });
+    const personCookie = sessionCookie(register, "whichway_session");
+    const personId = (await (await call("/orchestrate/account/data", { cookie: personCookie })).json()).account.id;
+
+    await service.billing.runWithAccount({ id: personId, role: "user" }, () =>
+      service.billing.chargeCall("light", { input: 100, cached: 0, output: 10 }, { model: "glm-4.7" }),
+    );
+    await service.billing.runWithAccount({ id: personId, role: "user" }, () =>
+      service.billing.chargeCall("light", { input: 50, output: 5 }, { model: "glm-4.7" }),
+    );
+    await call(`/orchestrate/admin/users/${personId}/credits`, {
+      method: "POST",
+      cookie: adminCookie,
+      body: { deltaCredits: 1, note: "清空前的调整" },
+    });
+
+    // 文件库能读到真实占用量；聚合端点按模型拆分。
+    const storage = await (await call("/orchestrate/admin/storage", { cookie: adminCookie })).json();
+    assert.equal(storage.approximate, false);
+    assert.ok(storage.totalBytes > 0);
+    const usage = await (await call("/orchestrate/admin/usage?days=7&tz=0", { cookie: adminCookie })).json();
+    assert.equal(usage.days[0].calls, 2);
+    assert.equal(usage.models[0].model, "glm-4.7");
+    assert.equal(usage.models[0].calls, 2);
+    const overview = await (await call("/orchestrate/admin/overview", { cookie: adminCookie })).json();
+    assert.equal(overview.todayCalls, 2);
+    const balanceBeforeReset = overview.credits;
+
+    // 导出并清空：响应是 zip 留底，内容包含全部流水（含即将被清掉的用量行）。
+    const reset = await call("/orchestrate/admin/usage/reset", { method: "POST", cookie: adminCookie, body: {} });
+    assert.equal(reset.status, 200);
+    assert.equal(reset.headers.get("content-type"), "application/zip");
+    const zip = Buffer.from(await reset.arrayBuffer());
+    assert.deepEqual([...zip.subarray(0, 4)], [0x50, 0x4b, 0x03, 0x04]);
+    const archive = await yauzl.fromBufferPromise(zip, { autoClose: false });
+    const files = {};
+    for await (const entry of archive.eachEntry()) {
+      const stream = await archive.openReadStreamPromise(entry);
+      const chunks = [];
+      for await (const chunk of stream) chunks.push(chunk);
+      files[entry.fileName] = Buffer.concat(chunks);
+    }
+    archive.close();
+    const csv = files["积分流水.csv"].subarray(3).toString("utf8");
+    assert.ok(csv.includes("kind"));
+    assert.ok(csv.includes("usage"));
+    assert.ok(csv.includes("register"));
+    assert.ok(csv.includes("admin-adjust"));
+    assert.ok(csv.includes("created_at_iso"));
+    const snapshot = JSON.parse(files["积分流水.json"].toString("utf8"));
+    assert.equal(snapshot.events.length, 4);
+
+    // 清空后：只有模型消耗流水消失，注册与管理员调整保留。
+    const events = (
+      await (await call(`/orchestrate/admin/users/${personId}/events`, { cookie: adminCookie })).json()
+    ).events;
+    assert.deepEqual(
+      events.map(({ kind }) => kind),
+      ["admin-adjust", "register"],
+    );
+    const after = await (await call("/orchestrate/admin/overview", { cookie: adminCookie })).json();
+    assert.equal(after.todayCalls, 0);
+    assert.equal(after.todayCost, 0);
+    assert.equal(after.credits, balanceBeforeReset);
+    const clearedUsage = await (await call("/orchestrate/admin/usage?days=7&tz=0", { cookie: adminCookie })).json();
+    assert.equal(clearedUsage.days.length, 0);
+    assert.equal(clearedUsage.models.length, 0);
+  } finally {
+    server.close();
+    await once(server, "close");
+    service.close();
+    rmSync(dir, { recursive: true, force: true });
   }
 });

@@ -171,7 +171,7 @@ export async function generateOnce(request, env, extra, signal, onProgress, rese
         },
       },
     );
-    chargeModelCall(env.tier, mastraUsage(generated));
+    chargeModelCall(env.tier, mastraUsage(generated), { model: env.model });
     parsed = modelOutputSchema.parse(generated.object);
   }
   onProgress?.("checking");

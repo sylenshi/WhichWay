@@ -1,3 +1,4 @@
+import { recordAudit } from "../accounts/audit.js";
 import { BodyLimitError, BodyTimeoutError, readBody } from "../http/body.js";
 import { logEvent } from "../model/log.js";
 import { requestSchema } from "../model/schema.js";
@@ -57,6 +58,7 @@ export async function respondToOrchestrate(req, res, path) {
     send(res, 400, { error: "请求格式不受编排服务支持。", reason: "invalid-request" });
     return;
   }
+  recordAudit({ req, kind: "use", action: parsed.data.trigger.type });
   const id = crypto.randomUUID().slice(0, 8);
   const started = Date.now();
   const meta = {

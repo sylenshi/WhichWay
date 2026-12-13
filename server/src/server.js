@@ -8,6 +8,7 @@ import { documentEndpoint } from "../../shared/document.mjs";
 import { resumeEndpoint } from "../../shared/resume.mjs";
 import { readBody } from "./http/body.js";
 import { adminBasePath } from "./accounts/admin.js";
+import { recordAudit } from "./accounts/audit.js";
 import { defaultPrices } from "./billing/index.js";
 import { ORCHESTRATE_TIMEOUT_MS } from "./orchestration/index.js";
 import { respondToDocument } from "./routes/document.js";
@@ -34,6 +35,7 @@ function billingSeed(settings) {
   return {
     signupAllowed: String(settings.WHICHWAY_SIGNUP_ALLOWED || "true").toLowerCase() !== "false",
     initialCredits: Number.isFinite(initialCredits) && initialCredits >= 0 ? initialCredits : 2000,
+    logRetentionDays: Number(settings.WHICHWAY_LOG_RETENTION_DAYS),
     prices: {
       light: tier("LIGHT", defaultPrices.light),
       standard: tier("STANDARD", defaultPrices.standard),
@@ -109,6 +111,7 @@ const server = http.createServer(async (req, res) => {
             ? { status: 403, reason: "banned", error: "账号已被封禁，如有疑问请联系管理员。" }
             : null;
       if (blocked) {
+        recordAudit({ req, kind: "use", action: "blocked", detail: { path, reason: blocked.reason } });
         res.writeHead(blocked.status, {
           "Content-Type": "application/json; charset=utf-8",
           "Cache-Control": "no-store",
@@ -134,4 +137,13 @@ server.headersTimeout = 60_000;
 server.timeout = 0;
 server.listen(port, host, () => {
   console.log(`orchestrate listening on http://${host}:${port}`);
+  // 操作日志保留期：启动时已清理一次，之后每天再清一次（0 表示永久保留）。
+  const pruneAuditLogs = () => {
+    try {
+      accounts.service.audit.prune(accounts.service.billing.getSetting("logRetentionDays"));
+    } catch (error) {
+      console.warn(`操作日志清理失败：${String(error?.message || error).slice(0, 200)}`);
+    }
+  };
+  setInterval(pruneAuditLogs, 24 * 60 * 60 * 1000).unref();
 });

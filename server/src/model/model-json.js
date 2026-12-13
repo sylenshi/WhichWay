@@ -45,11 +45,15 @@ export async function generateModelJson(env, instructions, schema, input, signal
   });
   if (!response.ok) throw new Error(`Model HTTP ${response.status}`);
   const data = await response.json();
-  chargeModelCall(env.tier, {
-    input: data.usage?.prompt_tokens,
-    cached: data.usage?.prompt_tokens_details?.cached_tokens,
-    output: data.usage?.completion_tokens,
-  });
+  chargeModelCall(
+    env.tier,
+    {
+      input: data.usage?.prompt_tokens,
+      cached: data.usage?.prompt_tokens_details?.cached_tokens,
+      output: data.usage?.completion_tokens,
+    },
+    { model: env.model },
+  );
   const content = data.choices?.[0]?.message?.content;
   if (!content) throw new Error("Model did not return JSON");
   return schema.parse(JSON.parse(content));
