@@ -96,7 +96,6 @@ export function DecisionSheet({
         busy={busy}
         readOnly={comparisonReadOnly}
         onSelect={onSelect}
-        onViewNode={onViewNode}
         selectedNodeId={selectedNodeId}
         canStore={canStoreCanvas}
       />

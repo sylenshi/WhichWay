@@ -1,3 +1,4 @@
+import { graphNodes, distinguishingAnswer } from "./graph-nodes.js";
 import { publicSourceUrl } from "../lib/orchestrate.js";
 import { evidenceFallback, templates } from "../../../shared/canvas.mjs";
 
@@ -18,8 +19,6 @@ export function evidenceRecords(w, snapshot) {
 export function fallbackCanvas(w) {
   const evidence = evidenceFallback(w, (w.sources || []).filter((s) => s.id && publicSourceUrl(s.url)));
   if (evidence) return evidence;
-  if (w.candidates?.length >= 2 && w.criteria?.length)
-    return { version: 1, template: "matrix", title: w.visualization?.title || templates.matrix, items: [] };
   const items = (w.criteria || []).slice(0, 6).map((c) => ({
     label: c.name,
     text: c.description || c.priority || "需要补充判断依据",
@@ -37,7 +36,7 @@ export function canvasView(w, canvas) {
       .filter((s) => !s.url || publicSourceUrl(s.url))
       .map((s) => [s.id, s]),
   );
-  const consulted = new Set(canvas.consulted || []);
+  const consulted = new Set(canvas.template === "matrix" ? [] : canvas.consulted || []);
   const valid = (ids) => [...new Set((ids || []).filter((id) => pool.has(id)))];
   const columns = canvas.template === "matrix" ? (w.candidates || []).map((c) => ({ id: c.id, name: c.name })) : [];
   const rows = columns.length
@@ -70,7 +69,7 @@ export function canvasView(w, canvas) {
         }))
         .sort((a, b) => Number(b.floor) - Number(a.floor))
     : [];
-  const items = (canvas.items || []).map((i) => {
+  const items = canvas.template === "matrix" ? [] : (canvas.items || []).map((i) => {
     const refs = valid(i.refs);
     return { ...i, refs, basis: i.basis === "fact" && !refs.length ? "pending" : i.basis };
   });
@@ -85,8 +84,8 @@ export function canvasView(w, canvas) {
       for (const id of w.cells?.[i.selection.candidateId]?.[i.selection.criterionId]?.consultedSourceIds || [])
         consulted.add(id);
   }
-  const sources = [...ids].map((id) => pool.get(id)).sort((a, b) => Number(!!b.url) - Number(!!a.url));
-  return {
+  const sources = [...ids].map((id) => pool.get(id));
+  return publicCanvas({
     version: 1,
     template: canvas.template,
     title: canvas.title,
@@ -98,17 +97,52 @@ export function canvasView(w, canvas) {
     fallback: !!canvas.fallback,
     consulted: [...consulted].filter((id) => pool.get(id)?.url).length,
     pending: claims.filter((i) => i.basis === "pending").length,
+  });
+}
+
+// 先用完整依据判断事实状态，再筛选可公开溯源的角标。旧画廊也走同一规则。
+export function publicCanvas(view) {
+  // 老快照中的补充卡片可能有独立引用和待核实项，不能计入表格统计。
+  if (view.template === "matrix" && (view.items.length || view.fallback)) {
+    const cells = view.rows.flatMap((row) => row.cells);
+    const cited = new Set(cells.flatMap((cell) => cell.refs));
+    view = {
+      ...view, items: [], fallback: false,
+      sources: view.sources.filter((s) => cited.has(s.id)),
+      pending: cells.filter((cell) => cell.basis === "pending").length,
+    };
+  }
+  const sources = view.sources.filter((s) => publicSourceUrl(s.url));
+  if (sources.length === view.sources.length) return view;
+  const ids = new Set(sources.map((s) => s.id));
+  const clean = (item) => ({ ...item, refs: item.refs.filter((id) => ids.has(id)) });
+  return {
+    ...view,
+    sources,
+    items: view.items.map(clean),
+    rows: view.rows.map((row) => ({ ...row, cells: row.cells.map(clean) })),
   };
 }
 
-export function galleryEntry(w, view, nodeId) {
-  const branch = nodeId || w.draftBaseId || w.headDecisionId || null;
+export function galleryEntry(history, view, nodeId) {
+  const { rawNodes, hasDraftNode } = graphNodes(history);
+  const branch = nodeId || (hasDraftNode ? "__draft__" : history.draftBaseId || history.headDecisionId) || null;
+  const tree = rawNodes.map((node) => ({
+    id: node.id,
+    parentId: node.parentId,
+    title: node.title,
+    date: node.date,
+    confirmedAt: node.confirmedAt,
+    answer: distinguishingAnswer(node, history.decisionNodes || []),
+    draft: node.isActiveDraft ? "进行中" : node.isStashedDraft ? "待继续" : undefined,
+  }));
   return structuredClone({
     ...view,
-    workspaceId: w.id,
+    workspaceId: history.id,
     id: crypto.randomUUID(),
     savedAt: new Date().toISOString(),
     branch,
-    branchTitle: w.decisionNodes?.find((n) => n.id === branch)?.title || w.title,
+    branchTitle: tree.find((n) => n.id === branch)?.title || history.title,
+    tree,
   });
 }

@@ -38,10 +38,15 @@ export function availableTemplates(w) {
   );
 }
 
+export function matrixCanvas(title = templates.matrix) {
+  return { version: 2, template: "matrix", title, items: [], consulted: [] };
+}
+
 // 只复用能在本次公开资料中找到原始 ID 的发现，不把整个检索池当作引用。
 export function evidenceFallback(workspace, sources) {
+  if (workspace.candidates?.length >= 2 && workspace.criteria?.length)
+    return matrixCanvas(workspace.visualization?.title || templates.matrix);
   const ids = new Set(sources.map((source) => source.id));
-  const matrix = workspace.candidates?.length >= 2 && workspace.criteria?.length > 0;
   const items = (workspace.background?.findings || []).flatMap(({ text, sourceIds }, index) => {
     const refs = [...new Set((sourceIds || []).filter((id) => ids.has(id)))];
     return refs.length && text ? [{ label: "背景发现 " + (index + 1), text, basis: "inference", refs }] : [];
@@ -56,8 +61,8 @@ export function evidenceFallback(workspace, sources) {
   }
   if (!items.length) return null;
   return {
-    version: 2, fallback: true, template: matrix ? "matrix" : "factors",
-    title: matrix ? templates.matrix : "已有公开资料", items,
+    version: 2, fallback: true, template: "factors",
+    title: "已有公开资料", items,
     consulted: [...new Set(items.flatMap((item) => item.refs))],
   };
 }

@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canvasView, galleryEntry, fallbackCanvas, evidenceRecords } from "./canvas-data.js";
-import { pageCuts } from "./canvas-export.js";
+import { canvasView, galleryEntry, fallbackCanvas, evidenceRecords, publicCanvas } from "./canvas-data.js";
 import { decisionSnapshot, workspaceAtDecision } from "../lib/decision-history.js";
 import { snapshotWorkspace } from "../lib/orchestrate.js";
 import { blankWorkspace } from "../state/workspace.js";
@@ -77,7 +76,7 @@ test("legacy locks allow automatic switching while stale versions, edits and bra
   assert.equal(workspaceAtDecision(current, "old").decisionCanvas, null);
 });
 
-test("private records are separate from public sources and printable pages split between rows", () => {
+test("private records are separate from public sources", () => {
   const w = fixture();
   w.chat = [{ who: "you", text: "个人目标", attachment: { name: "资料", text: "个人信息" } }];
   const records = evidenceRecords(w, snapshotWorkspace(w));
@@ -85,7 +84,6 @@ test("private records are separate from public sources and printable pages split
     records.map((r) => r.title),
     ["你提供的", "资料"],
   );
-  assert.deepEqual(pageCuts(230, 100, [{ top: 88, bottom: 112 }], []), [0, 88, 188, 230]);
 });
 
 test("public counts distinguish retrieval, review and citation from private notes", () => {
@@ -97,5 +95,57 @@ test("public counts distinguish retrieval, review and citation from private note
   });
   assert.deepEqual([view.retrieved, view.consulted, view.sources.filter(s => s.url).length], [3, 2, 1]);
   w.background = { findings: [{ text: "真实发现", sourceIds: ["b", "mine", "unknown"] }] };
-  assert.deepEqual(fallbackCanvas(w).items[0].refs, ["b"]);
+  assert.deepEqual(fallbackCanvas(w).items, []);
+  assert.deepEqual(fallbackCanvas({ ...w, candidates: [] }).items[0].refs, ["b"]);
+});
+
+test("gallery freezes selected branches, active and stashed drafts without nested records", () => {
+  const history = {
+    ...fixture(),
+    decisionNodes: [
+      { id: "root", title: "方向", snapshot: { chat: ["私人内容"] } },
+      { id: "a", parentId: "root", title: "方向甲" },
+      { id: "b", parentId: "root", title: "方向乙" },
+    ],
+    headDecisionId: "a",
+    activeCard: { title: "下一步" },
+    branchDrafts: { b: { activeStepLabel: "准备", chat: ["私人内容"] } },
+  };
+  const view = canvasView(history, fallbackCanvas(history));
+  const entry = galleryEntry(history, view, "b");
+  const draft = galleryEntry(history, view);
+  history.decisionNodes[2].title = "后来修改";
+  history.decisionNodes.push({ id: "later" });
+  assert.equal(draft.branch, "__draft__");
+  assert.equal(entry.branchTitle, "方向乙");
+  assert.deepEqual(entry.tree.map((n) => n.id), ["root", "a", "b", "__draft__", "__stashed__:b"]);
+  assert.equal(entry.tree.at(-1).parentId, "b");
+  assert.doesNotMatch(JSON.stringify(entry.tree), /私人内容|snapshot/);
+});
+
+test("only public references survive in new and legacy canvas displays and exports", () => {
+  const w = fixture();
+  const record = { id: "message:0", text: "用户原话" };
+  w.sources.push({ id: "note", text: "私人笔记" });
+  w.cells["1"].x.sourceIds = ["note", "a"];
+  const view = canvasView(w, {
+    template: "matrix",
+    records: [record],
+    items: [{ label: "背景", refs: [record.id], basis: "fact" }],
+  });
+  assert.deepEqual(view.sources.map((s) => s.id), ["a"]);
+  assert.deepEqual(view.rows[0].cells[0].refs, ["a"]);
+  assert.deepEqual(view.items, []);
+  const factors = canvasView(w, {
+    template: "factors", records: [record], items: [{ label: "背景", refs: [record.id], basis: "fact" }],
+  });
+  assert.deepEqual(factors.items[0].refs, []);
+  assert.equal(factors.items[0].basis, "fact");
+  const legacy = { ...view, sources: [record, ...w.sources], items: [{ refs: [record.id, "b"], basis: "pending" }], pending: 2 };
+  const clean = publicCanvas(legacy);
+  assert.deepEqual(clean.items, []);
+  assert.equal(clean.pending, 1);
+  assert.deepEqual(clean.sources.map((s) => s.id), ["a"]);
+  assert.doesNotMatch(JSON.stringify(clean), /用户原话|私人笔记/);
+  assert.equal(legacy.items.length, 1);
 });

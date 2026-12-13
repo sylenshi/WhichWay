@@ -25,7 +25,7 @@ test("invalid evidence is removed and unsupported facts are downgraded", () => {
   assert.throws(() => validateItems("tradeoff", data, new Set()));
 });
 
-test("template constraints and four actions including evidence analysis for matrix", async (t) => {
+test("template constraints and four actions without duplicate matrix analysis", async (t) => {
   const w = {
     formed: true,
     goal: "求职",
@@ -51,8 +51,8 @@ test("template constraints and four actions including evidence analysis for matr
     );
   const matrix = await run({ template: "matrix" });
   assert.equal(matrix.action, "switch");
-  assert.equal(fetch.mock.callCount(), 1);
-  assert.deepEqual(matrix.canvas.items, analysis.items);
+  assert.equal(fetch.mock.callCount(), 0);
+  assert.deepEqual(matrix.canvas.items, []);
   for (const action of ["hide", "keep", "update", "switch"]) {
     plan = { action, template: "matrix", queries: [] };
     assert.equal((await run({ previous: action === "switch" ? "risks" : "matrix" })).action, action);
@@ -62,7 +62,7 @@ test("template constraints and four actions including evidence analysis for matr
   assert.equal((await run({ template: "timeline" })).action, "hide");
 });
 
-test("all templates review the public pool and retry malformed responses without another search", async (t) => {
+test("non-matrix templates review the public pool and retry malformed responses without another search", async (t) => {
   const source = { id: "abc", title: "公告", url: "https://example.com", text: "报名条件" };
   const workspace = {
     sources: [source], formed: true, goal: "3月求职",
@@ -85,13 +85,22 @@ test("all templates review the public pool and retry malformed responses without
   for (const template of availableTemplates(workspace)) {
     const { canvas, checks } = await run(template);
     assert.equal(canvas.template, template);
+    if (template === "matrix") {
+      assert.deepEqual(canvas.consulted, []);
+      assert.deepEqual(canvas.items, []);
+      continue;
+    }
     assert.deepEqual(canvas.consulted, ["abc"]);
     assert.deepEqual(canvas.items[0].refs, ["abc"]);
     assert.equal(checks, 0);
   }
-  assert.equal(attempts, 12);
+  assert.equal(attempts, 10);
   fail = true;
-  const { canvas } = await run("matrix");
+  const fallback = await run("risks");
+  assert.equal(fallback.canvas.template, "matrix");
+  assert.deepEqual(fallback.canvas.items, []);
+  workspace.candidates = [];
+  const { canvas } = await run("factors");
   assert.equal(attempts, 14);
   assert.equal(canvas.fallback, true);
   assert.deepEqual(canvas.items[0].refs, ["abc"]);

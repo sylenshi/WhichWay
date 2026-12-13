@@ -889,8 +889,13 @@ test("six canvas templates render cited evidence and mark uncertainties without 
     };
     const html = render(DecisionSheet, propsFor(workspace));
     assert.ok(html.includes('data-template="' + template + '"'));
-    for (const text of ["当前分析", "现有依据", "AI 推断", "信息缺口", "查看依据", "导出"])
-      assert.ok(html.includes(text), text);
+    for (const text of ["当前分析", "查看依据", "导出 PDF"]) assert.ok(html.includes(text), text);
+    if (template === "matrix") {
+      assert.match(html, /class="cv-scroll"/);
+      assert.doesNotMatch(html, /cv-points|补充查证|现有依据|信息缺口/);
+    } else {
+      for (const text of ["现有依据", "AI 推断", "信息缺口"]) assert.ok(html.includes(text), text);
+    }
     assert.doesNotMatch(html, /切换方案对照视图|class="source-library"|切换画板模板|重新分析|去查证|cv-filters|解锁/);
   }
 });
@@ -949,4 +954,46 @@ test("login page keeps guest browsing without the retired demo entry", () => {
   assert.match(html, /以游客身份浏览/);
   assert.match(html, /使用账号密码登录。决策和记忆保存在服务端。/);
   assert.ok(!html.includes("体验账号"));
+});
+
+test("gallery and PDF use the same frozen decision tree and board with linked PDF citations", async () => {
+  const { Snapshot } = await server.ssrLoadModule("/src/decision/CanvasPanel.jsx");
+  const view = {
+    title: "重命名后的画板", template: "fork", savedAt: "2026-01-01", branch: "b", branchTitle: "选择乙",
+    tree: [{ id: "a", title: "起点" }, { id: "b", parentId: "a", title: "选择乙" }],
+    columns: [], rows: [], items: [{ label: "条件", refs: ["s"] }],
+    sources: [{ id: "s", title: "公开报告", url: "https://example.org/source" }],
+  };
+  for (const print of [false, true]) {
+    const html = render(Snapshot, {view, print});
+    assert.match(html, /重命名后的画板.*决策演进树.*起点.*aria-current="step".*选择乙.*条件分支图.*\[1\]/);
+    assert.doesNotMatch(html, /查看来源节点|返回当前推进/);
+    if (print) assert.match(html, /引用来源.*href="https:\/\/example.org\/source"/);
+    else assert.match(html, /查看依据 公开报告/);
+  }
+  assert.match(render(Snapshot, {view: {...view, tree: undefined}}), /选择乙.*旧快照未保存演进树/);
+});
+
+test("native print sends only a copy of the selected snapshot to the local print frame", async () => {
+  const { printCanvas } = await server.ssrLoadModule("/src/decision/canvas-export.js");
+  const preview = { text: "决策演进树", children: [{ href: "https://example.org/report" }] };
+  let printed = 0;
+  const doc = {
+    documentElement: {},
+    createElement: () => ({}),
+    head: { querySelector: () => null, append(style) { this.style = style; } },
+    body: { replaceChildren(node) { this.node = node; } },
+    importNode(node, deep) {
+      assert.equal(deep, true);
+      return structuredClone(node);
+    },
+  };
+  const frame = { contentDocument: doc, contentWindow: { print() { printed++; } } };
+  printCanvas(frame, preview, "方案对照");
+  assert.equal(printed, 1);
+  assert.equal(doc.title, "方案对照");
+  assert.notEqual(doc.body.node, preview);
+  assert.deepEqual(doc.body.node, preview);
+  assert.match(doc.head.style.textContent, /@page.*A4 landscape/);
+  assert.match(doc.head.style.textContent, /break-inside: avoid/);
 });

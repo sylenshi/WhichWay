@@ -1,12 +1,115 @@
-import { useState } from "react";
+import { useState, useRef, useLayoutEffect, useId } from "react";
 import { CellPreview, CellPreviewProvider } from "../cells/CellOverlays.jsx";
 import { sourceMeta } from "../documents/SourceLibrary.jsx";
 import { publicSourceUrl } from "../lib/orchestrate.js";
 import { templates } from "../../../shared/canvas.mjs";
 
-function sourceLabel(s, index) {
-  if (s.url) return "[" + (index + 1) + "]";
-  return (s.id.startsWith("document:") ? "个人资料" : "你提供的") + " [" + (index + 1) + "]";
+function useCitation() {
+  const [active, setActive] = useState(null);
+  const timer = useRef(null);
+  const id = useId();
+  const hold = () => clearTimeout(timer.current);
+  const leave = () => {
+    hold();
+    timer.current = setTimeout(() => setActive(null), 180);
+  };
+  useLayoutEffect(() => () => clearTimeout(timer.current), []);
+  function trigger(source, index) {
+    const open = (event) => {
+      hold();
+      setActive({ anchor: event.currentTarget, source, index });
+    };
+    return {
+      onPointerEnter: (e) => {
+        if (e.pointerType !== "touch") open(e);
+      },
+      onPointerLeave: (e) => {
+        if (e.pointerType !== "touch") leave();
+      },
+      onFocus: open,
+      onBlur: leave,
+      onClick: open,
+      "aria-controls": active?.source === source ? id : undefined,
+    };
+  }
+  return { active, trigger, hold, leave, id, setActive };
+}
+
+function CitationCard({ citation }) {
+  const {
+    active: { anchor, source, index },
+    id,
+    hold,
+    leave,
+    setActive,
+  } = citation;
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    const card = ref.current;
+    if (card.showPopover && !card.matches(":popover-open")) card.showPopover();
+    const rect = anchor.getBoundingClientRect();
+    const left = Math.min(window.innerWidth - card.offsetWidth - 10, rect.left);
+    const below = rect.bottom + 6;
+    card.style.maxHeight = "";
+    const above = rect.top - 16;
+    const room = window.innerHeight - below - 10;
+    const useBelow = card.offsetHeight <= room || room >= above;
+    card.style.maxHeight = Math.max(80, useBelow ? room : above) + "px";
+    const top = useBelow ? below : rect.top - card.offsetHeight - 6;
+    card.style.left = Math.max(10, left) + "px";
+    card.style.top = Math.max(10, top) + "px";
+    const close = () => setActive(null);
+    const outside = (event) => {
+      if (!card.contains(event.target) && !anchor.contains(event.target)) close();
+    };
+    const key = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        close();
+      }
+      if (event.key === "Tab" && event.shiftKey && card.contains(event.target)) {
+        event.preventDefault();
+        anchor.focus();
+      }
+      if (event.key === "Tab" && !event.shiftKey && event.target === anchor) {
+        event.preventDefault();
+        card.querySelector("a")?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("scroll", outside, true);
+    document.addEventListener("keydown", key);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("scroll", outside, true);
+      document.removeEventListener("keydown", key);
+      window.removeEventListener("resize", close);
+    };
+  }, [anchor, setActive]);
+  const url = publicSourceUrl(source.url);
+  return (
+    <aside
+      id={id}
+      ref={ref}
+      popover="manual"
+      className="cv-citation"
+      aria-label="引用来源"
+      onPointerEnter={hold}
+      onPointerLeave={leave}
+      onFocus={hold}
+      onBlur={leave}
+    >
+      <strong>
+        [{index + 1}] {source.title}
+      </strong>
+      <small>{sourceMeta(source, url)}</small>
+      <p>{(source.excerpt || source.text || "").slice(0, 240)}</p>
+      <a href={url.href} target="_blank" rel="noreferrer">
+        打开原文 ↗
+      </a>
+    </aside>
+  );
 }
 
 function Evidence({ source: s, index, claims, print }) {
@@ -15,7 +118,7 @@ function Evidence({ source: s, index, claims, print }) {
   return (
     <article className="cv-proof" data-unit="">
       <strong>
-        {sourceLabel(s, index)} {s.title}
+        [{index + 1}] {s.title}
       </strong>
       {url && <small>{sourceMeta(s, url)}</small>}
       <small>引用于 {labels.join("、")}</small>
@@ -35,12 +138,12 @@ function Evidence({ source: s, index, claims, print }) {
   );
 }
 
-function Claim({ item, view, onSource, print, matrix }) {
+function Claim({ item, view, citation, print, matrix, truncate }) {
   const pending = item.basis === "pending";
   return (
     <>
       {!matrix && <strong>{item.label}</strong>}
-      {item.text && <p>{matrix && !print && item.text.length > 98 ? item.text.slice(0, 96) + "…" : item.text}</p>}
+      {item.text && <p>{matrix && truncate && item.text.length > 98 ? item.text.slice(0, 96) + "…" : item.text}</p>}
       <div className="cv-refs">
         {pending && item.status !== "待核实" && <span>{matrix ? "依据待核实" : "待核实"}</span>}
         {item.basis === "inference" && <span>AI 推断</span>}
@@ -48,17 +151,11 @@ function Claim({ item, view, onSource, print, matrix }) {
           const i = view.sources.findIndex((s) => s.id === id);
           const s = view.sources[i];
           if (!s) return null;
-          const label = sourceLabel(s, i);
+          const label = "[" + (i + 1) + "]";
           return print ? (
             <b key={id}>{label}</b>
           ) : (
-            <button
-              type="button"
-              key={id}
-              aria-label={"查看依据 " + s.title}
-              title={s.title + "\n" + (s.excerpt || s.text || "").slice(0, 130)}
-              onClick={() => onSource(i)}
-            >
+            <button type="button" key={id} aria-label={"查看依据 " + s.title} {...citation.trigger(s, i)}>
               {label}
             </button>
           );
@@ -69,11 +166,12 @@ function Claim({ item, view, onSource, print, matrix }) {
   );
 }
 
-export function CanvasView({ view, interactive, print = false, thumbnail = false }) {
-  const [focus, setFocus] = useState(null);
+export function CanvasView({ view, interactive, print = false, thumbnail = false, snapshot = false }) {
+  const [showAll, setShowAll] = useState(false);
+  const citation = useCitation();
   const { template, rows, columns, items, sources } = view;
   const claims = [...rows.flatMap((r) => r.cells), ...items];
-  const props = { view, onSource: setFocus, print: print || thumbnail };
+  const props = { view, citation, truncate: !!interactive, print: print || thumbnail };
   const card = (item, i) => (
     <article data-unit="" key={i} className="cv-point" data-kind={item.basis}>
       {["fork", "risks", "factors"].includes(template) && (
@@ -129,17 +227,15 @@ export function CanvasView({ view, interactive, print = false, thumbnail = false
     </div>
   );
   const groups = template === "tradeoff" ? ["获得", "放弃", "待核实"] : [];
-  const selected = focus === "all" ? sources : focus != null && sources[focus] ? [sources[focus]] : [];
   return (
     <div className="cv-view" data-template={template}>
       <header data-unit="">
-        {view.title !== templates[template] && <small>{templates[template]}</small>}
-        <h3>{view.title}</h3>
+        {!snapshot && view.title !== templates[template] && <small>{templates[template]}</small>}
+        <h3>{snapshot ? templates[template] : view.title}</h3>
         {view.fallback && <small>展示已有检索依据，尚未生成新的分析。</small>}
       </header>
       {interactive ? <CellPreviewProvider {...interactive}>{matrix}</CellPreviewProvider> : matrix}
-      {!!columns.length && !!items.length && <h4 className="cv-findings">补充查证 · 格点判断保持不变</h4>}
-      {groups.length ? (
+      {template === "matrix" ? null : groups.length ? (
         <div className="cv-points">
           {groups.map((g) => {
             const list = items.filter((i) => (i.basis === "pending" ? "待核实" : i.group) === g);
@@ -157,32 +253,33 @@ export function CanvasView({ view, interactive, print = false, thumbnail = false
       <footer data-unit="">
         <span>
           {view.retrieved != null && <>检索获得 {view.retrieved} 条 · </>}
-          画板查阅 {view.consulted} 条 · 实际引用 {sources.filter((s) => s.url).length} 条 · {view.pending} 项待核实
+          画板查阅 {view.consulted} 条 · 实际引用 {sources.length} 条 · {view.pending} 项待核实
         </span>
         {!!sources.length && !print && !thumbnail && (
-          <button type="button" onClick={() => setFocus("all")}>
-            查看依据 ({sources.length})
+          <button type="button" onClick={() => setShowAll(true)}>
+            查看引用 ({sources.length})
           </button>
         )}
       </footer>
-      {print &&
-        sources.map((source, i) => <Evidence key={source.id} index={i} source={source} claims={claims} print />)}
-      {!print && !!selected.length && (
-        <EvidenceDialog close={() => setFocus(null)}>
-          {selected.map((s) => (
-            <Evidence source={s} index={sources.indexOf(s)} key={s.id} claims={claims} />
+      {print && !!sources.length && (
+        <>
+          <h3>引用来源</h3>
+          {sources.map((source, i) => (
+            <Evidence key={source.id} index={i} source={source} claims={claims} print />
           ))}
-        </EvidenceDialog>
+        </>
+      )}
+      {citation.active && sources[citation.active.index] === citation.active.source && (
+        <CitationCard citation={citation} />
+      )}
+      {showAll && (
+        <CanvasDialog title="引用来源" close={() => setShowAll(false)}>
+          {sources.map((source, i) => (
+            <Evidence key={source.id} index={i} source={source} claims={claims} />
+          ))}
+        </CanvasDialog>
       )}
     </div>
-  );
-}
-
-function EvidenceDialog({ children, close }) {
-  return (
-    <CanvasDialog title="判断依据" close={close}>
-      {children}
-    </CanvasDialog>
   );
 }
 

@@ -3,47 +3,127 @@ import { Bookmark, Download } from "lucide-react";
 import { availableTemplates, templates } from "../../../shared/canvas.mjs";
 import { isLiveWorkspace } from "../state/index.js";
 import { requestOrchestration, snapshotWorkspace } from "../lib/orchestrate.js";
-import { canvasView, evidenceRecords, fallbackCanvas, galleryEntry } from "./canvas-data.js";
+import { canvasView, evidenceRecords, fallbackCanvas, galleryEntry, publicCanvas } from "./canvas-data.js";
 import { CanvasDialog, CanvasView } from "./CanvasView.jsx";
+import { printCanvas } from "./canvas-export.js";
 import "./canvas.css";
 
 function ExportPreview({ view, close }) {
-  const [format, setFormat] = useState("PNG");
   const [status, setStatus] = useState("");
   const preview = useRef(null);
-  const download = async () => {
-    setStatus("正在生成…");
+  const frame = useRef(null);
+  const print = () => {
+    setStatus("");
     try {
-      const { exportCanvas } = await import("./canvas-export.js");
-      await exportCanvas(preview.current, view.title, format);
-      setStatus("文件已生成");
+      printCanvas(frame.current, preview.current, view.title);
     } catch {
-      setStatus("生成失败，请重试或改用 PDF。");
+      setStatus("未能打开打印窗口，请检查浏览器打印设置后重试。");
     }
   };
   return (
     <CanvasDialog title="导出预览" close={close}>
-      <p className="cv-warning">导出将包含画板和全部引用依据，可能含个人信息及私人资料。请核对后再分享。</p>
+      <p className="cv-warning">在浏览器打印窗口中选择「另存为 PDF」。快照可能含个人信息，请核对后再分享。</p>
       <div className="cv-print-scroll">
-        <div ref={preview} className="cv-print" style={{ width: Math.max(900, 140 + view.columns.length * 180) }}>
-          <CanvasView view={view} print />
+        <div ref={preview} className="cv-print">
+          <Snapshot view={view} print />
         </div>
       </div>
+      <iframe ref={frame} title="画板打印文档" className="cv-print-frame" aria-hidden="true" tabIndex={-1} />
       <div className="cv-line">
-        <select aria-label="文件格式" value={format} onChange={(e) => setFormat(e.target.value)}>
-          <option>PNG</option>
-          <option>PDF</option>
-        </select>
         <span role="status">{status}</span>
-        <button className="cv-main" disabled={status === "正在生成…"} onClick={download}>
-          确认导出 {format}
+        <button className="cv-main" onClick={print}>
+          打印 / 另存为 PDF
         </button>
       </div>
     </CanvasDialog>
   );
 }
 
-function Gallery({ entries, send, onViewNode, openExport, writable, nodes }) {
+function SnapshotTree({ tree, branch }) {
+  if (!tree?.length) return <small>{tree ? "暂无决策节点" : "旧快照未保存演进树"}</small>;
+  const children = new Map();
+  const ids = new Set(tree.map((node) => node.id));
+  for (const node of tree) {
+    const parent = ids.has(node.parentId) ? node.parentId : null;
+    if (!children.has(parent)) children.set(parent, []);
+    children.get(parent).push(node);
+  }
+  const render = (id) =>
+    children.has(id) && (
+      <ul>
+        {children.get(id).map((node) => (
+          <li key={node.id}>
+            <div data-unit="" aria-current={node.id === branch ? "step" : undefined}>
+              <strong>{node.title}</strong>
+              {node.answer && <span>{node.answer}</span>}
+              <small>
+                {node.draft || (node.confirmedAt ? new Date(node.confirmedAt).toLocaleString("zh-CN") : node.date)}
+              </small>
+              {node.id === branch && <b>画板来源</b>}
+            </div>
+            {render(node.id)}
+          </li>
+        ))}
+      </ul>
+    );
+  return <div className="cv-tree">{render(null)}</div>;
+}
+
+export function Snapshot({ view, print = false, editor }) {
+  return (
+    <div className="cv-sheet" style={{ minWidth: view.columns.length ? 190 + view.columns.length * 152 : 0 }}>
+      <header data-unit="">
+        {editor || <h2>{view.title}</h2>}
+        <small>
+          {new Date(view.savedAt).toLocaleString("zh-CN")} · 来源 · {view.branchTitle}
+        </small>
+        <h3>决策演进树</h3>
+      </header>
+      <SnapshotTree tree={view.tree} branch={view.branch} />
+      <CanvasView view={view} print={print} snapshot />
+    </div>
+  );
+}
+
+function RenameForm({ entry, send, close }) {
+  const [name, setName] = useState(entry.title);
+  return (
+    <form
+      className="cv-rename"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!name.trim()) return;
+        send("GALLERY_RENAME", { id: entry.id, title: name.trim() });
+        close();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !event.nativeEvent.isComposing) {
+          event.preventDefault();
+          event.stopPropagation();
+          close();
+        }
+      }}
+    >
+      <input
+        aria-label="画板名称"
+        autoFocus
+        onFocus={(e) => e.target.select()}
+        maxLength={80}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+      />
+      <button className="cv-main" disabled={!name.trim()} type="submit">
+        保存名称
+      </button>
+      <button type="button" onClick={close}>
+        取消
+      </button>
+    </form>
+  );
+}
+
+function Gallery({ entries, send, openExport, writable }) {
+  const [editing, setEditing] = useState(false);
   const [filter, setFilter] = useState("");
   const [id, setId] = useState(null);
   const [expanded, setExpanded] = useState(false);
@@ -67,7 +147,13 @@ function Gallery({ entries, send, onViewNode, openExport, writable, nodes }) {
           )}
           <div className="cv-thumbs">
             {visible.map((e) => (
-              <button key={e.id} onClick={() => setId(e.id)}>
+              <button
+                key={e.id}
+                onClick={() => {
+                  setEditing(false);
+                  setId(e.id);
+                }}
+              >
                 <div className="cv-mini" inert aria-hidden="true">
                   <CanvasView view={e} thumbnail />
                 </div>
@@ -82,29 +168,11 @@ function Gallery({ entries, send, onViewNode, openExport, writable, nodes }) {
       )}
       {entry && (
         <CanvasDialog title="画廊快照" close={() => setId(null)}>
-          <div className="cv-line">
-            <small>来源 · {entry.branchTitle}</small>
-            {nodes?.some((n) => n.id === entry.branch) && (
-              <button
-                onClick={() => {
-                  setId(null);
-                  onViewNode(entry.branch);
-                }}
-              >
-                查看来源节点
-              </button>
-            )}
-            {writable && (
-              <button
-                onClick={() => {
-                  const title = window.prompt("画板名称", entry.title)?.trim();
-                  if (title) send("GALLERY_RENAME", { id, title: title.slice(0, 80) });
-                }}
-              >
-                重命名
-              </button>
-            )}
-            <button onClick={() => openExport(entry)}>导出</button>
+          <div className="cv-line cv-actions">
+            {writable && !editing && <button onClick={() => setEditing(true)}>重命名</button>}
+            <button disabled={editing} onClick={() => openExport(entry)}>
+              导出 PDF
+            </button>
             {writable && (
               <button
                 onClick={() => {
@@ -118,24 +186,19 @@ function Gallery({ entries, send, onViewNode, openExport, writable, nodes }) {
               </button>
             )}
           </div>
-          <CanvasView view={entry} />
+          <div className="cv-sheet-scroll">
+            <Snapshot
+              view={entry}
+              editor={editing && <RenameForm entry={entry} send={send} close={() => setEditing(false)} />}
+            />
+          </div>
         </CanvasDialog>
       )}
     </details>
   );
 }
 
-export function CanvasPanel({
-  workspace: w,
-  history,
-  send,
-  busy,
-  readOnly,
-  onSelect,
-  onViewNode,
-  selectedNodeId,
-  canStore,
-}) {
+export function CanvasPanel({ workspace: w, history, send, busy, readOnly, onSelect, selectedNodeId, canStore }) {
   const [progress, setProgress] = useState("");
   const [notice, setNotice] = useState("");
   const [exportView, setExport] = useState(null);
@@ -222,7 +285,7 @@ export function CanvasPanel({
     };
   }, [turn, auto, dirty, ready, w.canvasEdit]);
   const save = () => {
-    const entry = galleryEntry(w, view, selectedNodeId);
+    const entry = galleryEntry(history, view, selectedNodeId);
     if (!canStore(entry)) {
       setNotice("存储空间不足，请先导出并清理旧快照。");
       return;
@@ -244,9 +307,9 @@ export function CanvasPanel({
               </button>
             )}
             {view && (
-              <button onClick={() => setExport(view)}>
+              <button onClick={() => setExport(galleryEntry(history, view, selectedNodeId))}>
                 <Download />
-                导出
+                导出 PDF
               </button>
             )}
           </div>
@@ -255,20 +318,13 @@ export function CanvasPanel({
               {progress || notice}
             </p>
           )}
-          {view && (
-            <CanvasView
-              view={view}
-              interactive={{ workspace: w, readOnly, busy, send, onDiscuss: onSelect }}
-            />
-          )}
+          {view && <CanvasView view={view} interactive={{ workspace: w, readOnly, busy, send, onDiscuss: onSelect }} />}
         </>
       )}
       {(writable || !!history.canvasGallery?.length) && (
         <Gallery
-          entries={history.canvasGallery || []}
+          entries={(history.canvasGallery || []).map(publicCanvas)}
           send={send}
-          onViewNode={onViewNode}
-          nodes={history.decisionNodes}
           openExport={setExport}
           writable={writable}
         />
