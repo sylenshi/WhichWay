@@ -3,7 +3,6 @@ import test from "node:test";
 import { resolveEnv, modelFor } from "../model/env.js";
 import { modelProviderOptions } from "../model/model-json.js";
 import { createResearch, executeResearchPlan } from "./index.js";
-import { readWeb } from "./providers.js";
 import { createRefiner, modelSource } from "./refine.js";
 
 const config = {
@@ -92,7 +91,7 @@ test("近似转载要求内容重合，金额变化和反方经历不合并，�
     source(3, common + "收费10000元"),
     source(4, "我不同意".repeat(40)),
   ];
-  const result = await createRefiner({ env, keys: {} })(items, ["学费"]);
+  const result = await createRefiner({ env })(items, ["学费"]);
   assert.deepEqual(
     result.map((s) => s.id),
     [1, 3, 4],
@@ -102,74 +101,46 @@ test("近似转载要求内容重合，金额变化和反方经历不合并，�
 test("返回虚构或重复编号时整批回退，取消信号继续抛出", async (t) => {
   mockModel(t, [row(1), row(1), row(7)]);
   const items = [source(1), source(2), source(3)];
-  assert.deepEqual(await createRefiner({ env, keys: {} })(items, ["工作"]), items);
-  await assert.rejects(createRefiner({ env, keys: {}, signal: AbortSignal.abort() })(items, ["工作"]), {
+  assert.deepEqual(await createRefiner({ env })(items, ["工作"]), items);
+  await assert.rejects(createRefiner({ env, signal: AbortSignal.abort() })(items, ["工作"]), {
     name: "AbortError",
   });
 });
 
-function reader(requests) {
-  return async (url, options) => {
-    const body = JSON.parse(options.body);
-    if (body.id === 1) return Response.json({}, { headers: { "Mcp-Session-Id": "session" } });
-    if (!body.id) return new Response(null, { status: 202 });
-    requests.push({ url, ...body.params });
-    const original = body.params.arguments.url;
-    const page = {
-      url: original.endsWith("/2") ? "https://wrong.example.org/" : original,
-      content: "背景".repeat(700) + "学费每年一万元",
-    };
-    return Response.json({ result: { content: [{ text: JSON.stringify(JSON.stringify(page)) }] } });
-  };
-}
-
-test("对话工具复用精排结果，每轮仅读三页，错链保留摘要，原文选取后段命中内容", async (t) => {
+test("配置智谱时仍只精排搜索摘要，重复查询复用结果", async (t) => {
   const calls = mockModel(t, [row(1), row(2), row(3), row(4)]);
   const requests = [];
-  const read = reader(requests);
   const research = createResearch({
     env,
     secret: "test",
     keys: { zhipu: "test" },
-    fetcher: async (url, options) => {
+    fetcher: async (url) => {
+      requests.push(url.hostname);
       if (url.hostname === "developer.zhihu.com")
         return Response.json({
           Code: 0,
           Data: { Items: [1, 2, 3, 4].map((i) => ({ Url: source(i).url, ContentText: "学费摘要" + i })) },
         });
-      return read(url, options);
+      throw new Error("unexpected request");
     },
   });
   const lookup = () => research.tools.zhihu_search.execute({ query: "学费" });
   const [first, second] = await Promise.all([lookup(), lookup()]);
   assert.deepEqual(first.sources, second.sources);
   assert.equal(calls.length, 1);
-  assert.equal(requests.length, 3);
-  assert.equal(requests[0].url.pathname, "/api/mcp/web_reader/mcp");
-  assert.equal(requests[0].name, "webReader");
-  assert.match(first.sources[0].excerpt, /学费每年/);
-  assert.ok(first.sources[0].excerpt.length <= 900);
-  assert.equal(first.sources[1].excerpt, undefined);
+  assert.deepEqual(requests, ["developer.zhihu.com"]);
   assert.equal(first.sources[1].text, "学费摘要2");
-  assert.equal(first.sources[3].excerpt, undefined);
-  for (const url of ["http://127.0.0.1", "http://[::1]", "https://example.org/?token=private", "http://localhost"]) {
-    assert.equal(await readWeb("key", url, read), null);
-  }
-  assert.equal(requests.length, 3);
+  assert.ok(first.sources.every(s => !s.excerpt));
 });
 
-test("精排服务故障时保留原顺序和摘要，且不触发额外网页读取", async (t) => {
+test("精排服务故障时保留原顺序和摘要", async (t) => {
   t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 503 }));
   const events = [];
-  const requests = [];
   const refine = createRefiner({
     env,
-    keys: { zhipu: "test" },
-    fetcher: reader(requests),
     onTool: (event) => events.push(event),
   });
   const items = [source(3), source(2), source(1)];
   assert.deepEqual(await refine(items, ["学费"]), items);
   assert.equal(events[0].outcome, "fallback");
-  assert.equal(requests.length, 0);
 });

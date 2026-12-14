@@ -48,9 +48,13 @@ export function routeModel(request, standard) {
   if (t.type === "summary" || (t.advice && w.card?.kind !== "cloze-set")) return modelFor(standard, "strong");
   if (!w.formed && !t.openPanel && coldTurns(w) < 2 && !w.attachments?.length) return modelFor(standard, "light");
   const text = [t.text, t.value, t.choiceLabel, ...(t.answers || []).map((a) => a.value)].join(" ");
+  // 简短日程附带一句取舍说明时，仍按普通任务处理。其他复杂信号保留。
+  const intent = t.type === "chat" && text.length < 120 && declinesResearch(text) && /日程|时间表|时间安排|小时|分钟/.test(text)
+    ? text.replace(/(?:说明|解释|简述)(?:一下|其中的|你的)?取舍/g, "")
+    : text;
   if (
     w.formed &&
-    (complex.test(text) ||
+    (complex.test(intent) ||
       text.length > 600 ||
       w.attachments?.length ||
       t.type === "choice-confirm" ||

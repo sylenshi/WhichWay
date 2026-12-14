@@ -1,5 +1,5 @@
 import { loadEnv } from "./model/env.js";
-import { modelThinking } from "./model/model-json.js";
+import { modelThinking, outputLimit } from "./model/model-json.js";
 
 const env = loadEnv();
 try {
@@ -12,7 +12,7 @@ try {
     body: JSON.stringify({
       model: env.model,
       ...modelThinking(env),
-      temperature: 0,
+      max_tokens: outputLimit(),
       messages: [{ role: "user", content: "只回复一个词：通" }],
     }),
   });

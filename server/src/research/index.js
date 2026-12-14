@@ -113,21 +113,42 @@ function sourceFrom(item, retrievedAt, question, index) {
 }
 
 export function createResearch({ env, secret, keys = {}, signal, onProgress, onTool, fetcher = fetch }) {
-  const refine = env ? createRefiner({ env, keys, signal, fetcher, onTool }) : null;
+  const refine = env ? createRefiner({ env, signal, onTool }) : null;
   const plannedTools = {};
   const lookups = new Map();
+  const failed = new Map();
   const sources = new Map();
   const responses = [];
   const retrievedAt = new Date().toISOString();
+
+  // Share in-flight work and stop sending new queries to a failed provider for this round.
+  function once(provider, id, run) {
+    if (lookups.has(id)) return lookups.get(id);
+    if (failed.has(provider)) return { error: failed.get(provider) };
+    if (lookups.size >= lookupBudget) return { error: "budget" };
+    const started = Date.now();
+    const job = run().then((result) => {
+      if (result.error) failed.set(provider, result.error);
+      const count = result.items?.length || 0;
+      onTool?.({
+        tool: "provider",
+        provider,
+        outcome: result.error || (count ? "ok" : "empty"),
+        count,
+        durationMs: Date.now() - started,
+      });
+      return result;
+    });
+    lookups.set(id, job);
+    return job;
+  }
 
   async function request(path, params) {
     if (!secret) return { error: "unconfigured" };
     const url = new URL(path, baseUrl);
     for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
-    if (lookups.has(url.href)) return lookups.get(url.href);
-    if (lookups.size >= lookupBudget) return { error: "budget" };
-    const timeout = AbortSignal.timeout(8_000);
-    const job = (async () => {
+    return once("zhihu", url.href, async () => {
+      const timeout = AbortSignal.timeout(8_000);
       try {
         const res = await fetcher(url, {
           headers: {
@@ -146,9 +167,7 @@ export function createResearch({ env, secret, keys = {}, signal, onProgress, onT
       } catch {
         return { error: timeout.aborted ? "timeout" : "unavailable" };
       }
-    })();
-    lookups.set(url.href, job);
-    return job;
+    });
   }
 
   function lookup(name, input) {
@@ -160,12 +179,10 @@ export function createResearch({ env, secret, keys = {}, signal, onProgress, onT
         ...(host && { Filter: 'host=="' + host + '"' }),
       });
     const id = JSON.stringify([name, query, count, host]);
-    if (lookups.has(id)) return lookups.get(id);
-    if (lookups.size >= lookupBudget) return { error: "budget" };
-    const timeout = AbortSignal.timeout(8000);
-    const job = searchWeb(name, keys[name], input, fetcher, signal ? AbortSignal.any([signal, timeout]) : timeout);
-    lookups.set(id, job);
-    return job;
+    return once(name, id, () => {
+      const timeout = AbortSignal.timeout(8000);
+      return searchWeb(name, keys[name], input, fetcher, signal ? AbortSignal.any([signal, timeout]) : timeout);
+    });
   }
 
   async function web({ query, host, count }) {
@@ -177,6 +194,7 @@ export function createResearch({ env, secret, keys = {}, signal, onProgress, onT
     const available = order.filter((name) => (name === "zhihu" ? secret : keys[name]));
     if (!available.length) return { error: "unconfigured" };
     const ranked = new Map();
+    let answered = false;
     let error;
     // 每次先查两个渠道。按各自的排名融合，避免慢接口改变引用顺序。
     while (available.length && !ranked.size && !signal?.aborted) {
@@ -184,9 +202,10 @@ export function createResearch({ env, secret, keys = {}, signal, onProgress, onT
       const results = await Promise.all(batch.map((name) => lookup(name, { query, count: limit, host })));
       for (const result of results) {
         if (result.error) {
-          error ||= result.error;
+          if (!error || result.error === "budget") error = result.error;
           continue;
         }
+        answered = true;
         const seen = new Set();
         for (const [i, item] of result.items.slice(0, limit).entries()) {
           const source = sourceFrom(item, retrievedAt);
@@ -201,7 +220,10 @@ export function createResearch({ env, secret, keys = {}, signal, onProgress, onT
         }
       }
     }
-    if (!ranked.size && error) return { error };
+    if (!ranked.size && error) {
+      if (!answered || error === "budget") return { error };
+      return { sources: [], partial: true, message: "部分渠道未能完成检索，其余渠道未找到匹配资料。" };
+    }
     const sorted = [...ranked.values()].sort((a, b) => b.score - a.score);
     return { sources: sorted.slice(0, limit).map((entry) => entry.source) };
   }
@@ -237,6 +259,7 @@ export function createResearch({ env, secret, keys = {}, signal, onProgress, onT
       onTool?.({
         tool: id,
         outcome: result.status,
+        ...(result.partial && { partial: true }),
         count: data.sources?.length || 0,
         durationMs: Date.now() - started,
       });
@@ -363,7 +386,13 @@ export function createResearch({ env, secret, keys = {}, signal, onProgress, onT
     results.forEach((result, i) => responses.push({ tool: queries[i].tool, ...result }));
     return results;
   }
-  return { tools, responses, sources, executePlan };
+  return {
+    tools, responses, sources, executePlan,
+    get exhausted() {
+      return lookups.size >= lookupBudget ||
+        (!(secret && !failed.has("zhihu")) && !Object.keys(providers).some((name) => keys[name] && !failed.has(name)));
+    },
+  };
 }
 
 export function executeResearchPlan(research, queries) {

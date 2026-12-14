@@ -22,6 +22,8 @@ test("routing distinguishes followups, drafts and complex comparisons", () => {
   assert.equal(routeModel(request("升学", { formed: false, coldStartTurns: 2 }), env).reasoningEffort, "low");
   assert.equal(routeModel(request("解释一下"), env).reasoningEffort, "medium");
   assert.equal(routeModel(request("比较利弊"), env).reasoningEffort, "max");
+  assert.equal(routeModel(request("不用查资料，直接给我一个不超过两小时的安排，说明取舍。"), env).reasoningEffort, "medium");
+  assert.equal(routeModel(request("不用查资料，深入比较两种工作安排，说明取舍。"), env).reasoningEffort, "max");
   assert.equal(needsResearch(request("不要联网查证政策")), false);
   assert.equal(needsResearch(request("查一下学校官网")), true);
   assert.equal(needsResearch({ trigger: { type: "fact-batch", answers: [{ value: "只考虑杭州" }] } }), false);
@@ -123,6 +125,8 @@ test("主动查证重试只复用本轮资料，保留强度与时间上限", as
     }
     const body = JSON.parse(opts.body);
     const input = JSON.parse(body.messages[1].content);
+    assert.ok(!("temperature" in body));
+    assert.ok(body.max_tokens >= 4096);
     calls.push([body.reasoning_effort, body.max_tokens, opts.signal]);
     let output;
     if (!input.sources) output = { queries: [{ tool: "global_search", query: "招生目录" }] };
@@ -141,8 +145,8 @@ test("主动查证重试只复用本轮资料，保留强度与时间上限", as
   assert.deepEqual(
     calls.slice(-2).map((c) => c.slice(0, 2)),
     [
-      ["high", 2000],
-      ["high", 2000],
+      ["high", 4096],
+      ["high", 4096],
     ],
   );
   assert.equal(calls.at(-1)[2], calls.at(-2)[2]);

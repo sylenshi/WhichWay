@@ -6,7 +6,7 @@ import { foundationSnapshot } from "../board/index.js";
 import { chargeModelCall, mastraUsage } from "../billing/index.js";
 import { loadEnv } from "../model/env.js";
 import { logEvent } from "../model/log.js";
-import { generateModelJson, modelProviderOptions } from "../model/model-json.js";
+import { generateModelJson, modelProviderOptions, outputLimit } from "../model/model-json.js";
 
 const moduleSchema = z.enum(["diagram", "chart"]);
 const shortText = (max) => z.string().trim().min(1).max(max);
@@ -184,7 +184,6 @@ export async function generateReferenceDetail(workspace, context, signal, meta) 
       referenceOutput,
       { candidate, criterion, cell, sources },
       signal ? AbortSignal.any([signal, budget]) : budget,
-      750,
     );
     return result.markdown;
   } catch (error) {
@@ -211,7 +210,7 @@ export async function generateVisualization(workspace, result, brief, signal, me
       prepareStep: ({ stepNumber }) => (stepNumber === 0 ? { activeTools: ["widget_guidelines"] } : undefined),
       stopWhen: () => Boolean(getWidget()),
       providerOptions: modelProviderOptions(env),
-      modelSettings: { temperature: 0.3, maxOutputTokens: 4096 },
+      modelSettings: { maxOutputTokens: outputLimit() },
       abortSignal: signal ? AbortSignal.any([signal, budget]) : budget,
     });
     chargeModelCall(env.tier, mastraUsage(generated), { model: env.model });

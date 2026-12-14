@@ -14,6 +14,7 @@ const env = {
 
 for (const mode of [
   "ok",
+  "single",
   "stream",
   "offline",
   "limit",
@@ -95,6 +96,7 @@ for (const mode of [
               },
             },
           };
+      if (mode === "single" && input.sources) output.brief.references = output.brief.references[0];
       return Response.json({ choices: [{ message: { content: JSON.stringify(output) } }] });
     });
     let preview;
@@ -131,7 +133,7 @@ for (const mode of [
     }
     assert.equal(result.foundation.card, null);
     assert.equal(result.foundation.publicQuery, undefined);
-    if (mode === "ok" || mode === "limit") {
+    if (mode === "ok" || mode === "limit" || mode === "single") {
       assert.equal(result.copilot.sources.length, mode === "limit" ? 10 : 1);
       assert.equal(result.foundation.brief.references.length, mode === "limit" ? 3 : 1);
       assert.deepEqual(

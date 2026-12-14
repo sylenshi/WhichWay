@@ -146,12 +146,11 @@ export async function decisionCanvas(
         z.object({ query: z.string().max(100) }),
         { title: w.title, question: t.question },
         signal,
-        300,
       );
       plan.queries = [manual.query.trim()].filter((q) => q.length >= 2);
     } else {
       plan = await generate("plan", (timeout) =>
-        generateModelJson(standard, planPrompt, planSchema, planning, timeout, 1400),
+        generateModelJson(standard, planPrompt, planSchema, planning, timeout),
       );
       if (!plan) {
         const fallback = evidenceFallback(w, prior);

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, LayoutDashboard, ListTree, ScrollText, Settings, Users } from "lucide-react";
 import { LogsSection } from "./admin/LogsSection.jsx";
+import { Timer } from "lucide-react";
+import { RunSection } from "./admin/RunSection.jsx";
 import { OverviewSection } from "./admin/OverviewSection.jsx";
 import { SettingsSection } from "./admin/SettingsSection.jsx";
 import { UsageSection } from "./admin/UsageSection.jsx";
@@ -12,11 +14,12 @@ const sections = [
   { id: "overview", label: "概览", icon: LayoutDashboard },
   { id: "users", label: "用户管理", icon: Users },
   { id: "usage", label: "调用详情", icon: ListTree },
+  { id: "run", label: "跑测", icon: Timer },
   { id: "logs", label: "操作日志", icon: ScrollText },
   { id: "settings", label: "系统设置", icon: Settings },
 ];
 
-export function AdminPage({ onExit }) {
+export function AdminPage({ onExit, runProps }) {
   const [section, setSection] = useState("overview");
   const [overview, setOverview] = useState(null);
   const [notice, setNotice] = useState("");
@@ -108,6 +111,7 @@ export function AdminPage({ onExit }) {
           <UsersSection busy={busy} run={run} say={say} loadOverview={loadOverview} />
         )}
         {section === "usage" && <UsageSection />}
+        {section === "run" && <RunSection {...runProps} />}
         {section === "logs" && <LogsSection say={say} />}
         {section === "settings" && (
           <SettingsSection settings={overview?.settings} onSaved={loadOverview} busy={busy} run={run} say={say} />

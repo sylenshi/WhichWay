@@ -141,7 +141,7 @@ export async function searchWeb(name, key, input, fetcher, signal) {
   }
 }
 
-// 只向固定的读取服务提交搜索返回的公开网页，拒绝无法核实出处的正文。
+// 校验开场补查返回的公开链接。
 export function readableUrl(value) {
   try {
     const url = new URL(value);
@@ -160,29 +160,6 @@ export function readableUrl(value) {
       else if (/token|secret|signature|password|api[_-]?key|^auth$/i.test(key)) return null;
     }
     return url.href;
-  } catch {
-    return null;
-  }
-}
-
-export async function readWeb(key, value, fetcher, signal) {
-  const url = readableUrl(value);
-  if (!key || !url) return null;
-  try {
-    const result = await callMcp(makePost(key, fetcher, signal), "web_reader", "webReader", {
-      url,
-      return_format: "text",
-      retain_images: false,
-      with_links_summary: false,
-      timeout: 5,
-    });
-    if (result.error) return null;
-    const page = decodeMcp(result.text);
-    if (readableUrl(page.url) !== url || typeof page.content !== "string") return null;
-    return page.content
-      .replace(/<[^>]*>/g, " ")
-      .replace(/\s+/g, " ")
-      .trim();
   } catch {
     return null;
   }

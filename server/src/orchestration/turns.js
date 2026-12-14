@@ -18,7 +18,7 @@ import {
   isGuidanceTurn,
 } from "../guidance/index.js";
 import { logEvent } from "../model/log.js";
-import { generateModelJson, modelProviderOptions } from "../model/model-json.js";
+import { generateModelJson, modelProviderOptions, outputLimit } from "../model/model-json.js";
 import {
   adviceOutputSchema,
   coldOutputSchema,
@@ -194,7 +194,6 @@ export async function generateOnce(request, env, extra, signal, onProgress, rese
         ...(extra && { correction: extra }),
       },
       limitedSignal(signal, taskModelTimeout),
-      3800,
     );
   } else {
     const agentStart = Date.now();
@@ -204,12 +203,12 @@ export async function generateOnce(request, env, extra, signal, onProgress, rese
         maxSteps: tools ? 6 : 1,
         ...(tools && {
           prepareStep: ({ stepNumber }) => {
-            if (stepNumber >= 5 || research.responses.some(({ status }) => status === "budget"))
+            if (stepNumber >= 5 || research.exhausted)
               return { toolChoice: "none" };
           },
         }),
         providerOptions: modelProviderOptions(env),
-        modelSettings: { temperature: 0.2, maxOutputTokens: 4096 },
+        modelSettings: { maxOutputTokens: outputLimit() },
         abortSignal: signal,
         structuredOutput: {
           schema: modelOutputSchema,
@@ -217,15 +216,19 @@ export async function generateOnce(request, env, extra, signal, onProgress, rese
         },
       },
     );
+    const usage = mastraUsage(generated);
     logEvent({
       ...meta,
       event: "agent-generation",
+      inputTokens: usage.input,
+      outputTokens: usage.output,
+      finishReason: generated.finishReason,
       tier: env.tier,
       effort: env.reasoningEffort,
       steps: generated.steps?.length,
       durationMs: Date.now() - agentStart,
     });
-    chargeModelCall(env.tier, mastraUsage(generated), { model: env.model });
+    chargeModelCall(env.tier, usage, { model: env.model });
     parsed = modelOutputSchema.parse(generated.object);
   }
   onProgress?.("checking");
@@ -254,7 +257,6 @@ export async function adviceTurn(request, env, signal, meta) {
   };
   const promptInstructions = adviceInstructions + documentGuidance + memoryGuidance;
   const timeoutMs = 12_000;
-  const maxTokens = 1500;
   let accepted;
   const drafts = new Map();
   for (const correction of ["", "补齐建议字段，题组中的每题都使用原始题目 ID，让页面能展示逐题建议。"]) {
@@ -265,7 +267,6 @@ export async function adviceTurn(request, env, signal, meta) {
         adviceOutputSchema,
         { ...input, correction },
         limitedSignal(signal, timeoutMs),
-        maxTokens,
       );
       accepted = acceptAdvice(finalizeOutput(parsed, revision), workspace, trigger);
       if (!card || (card.kind === "choice" && (accepted.recommendation || !card.options.length))) {
@@ -356,7 +357,6 @@ export async function coldTurn(request, env, signal, meta, onProgress, onDraft) 
       first ? questionSchema : coldOutputSchema,
       { ...input, ...((forceDraft || accepted) && { action: "请直接返回完整 foundation，不再追问。" }) },
       limitedSignal(signal, coldModelTimeout),
-      2200,
     );
     const promised = offersDraft.test(parsed.copilot.text) && /搭|整理好了|开启|打开/u.test(parsed.copilot.text);
     if (!parsed.foundation && (forceDraft || accepted || (turns >= minColdTurns && promised))) {
@@ -369,7 +369,6 @@ export async function coldTurn(request, env, signal, meta, onProgress, onDraft) 
           action: "已进入搭建环节。这一轮直接返回完整 foundation，把未知信息留给卡片。",
         },
         limitedSignal(signal, coldModelTimeout),
-        2200,
       );
       if (!parsed.foundation) throw new Error("准备好的草案缺少结构化数据");
     }
@@ -433,7 +432,6 @@ export async function summaryTurn(request, env, signal, meta) {
       summaryOutputSchema,
       request.workspace,
       limitedSignal(signal, taskModelTimeout),
-      4096,
     );
     return completeTurn(finalizeOutput({ copilot, ...parsed }, request.revision), request);
   } catch (error) {
@@ -472,7 +470,6 @@ export async function researchTurn(request, env, signal, meta, onProgress) {
       answers: workspace.decisionStage?.answers,
     },
     limitedSignal(signal, taskModelTimeout),
-    600,
   );
   if (!plan.queries.length) return base("当前没有明确的公开检索目标。可以指定一个方案和对比维度后再查。");
   const research = createResearch({
@@ -506,7 +503,6 @@ export async function researchTurn(request, env, signal, meta, onProgress) {
           sources,
         },
         deadline,
-        2000,
       );
     try {
       parsed = await summarize();
@@ -547,7 +543,6 @@ export async function editMemory(request, env, signal, onProgress) {
       memoryEditSchema,
       { instruction, entries },
       limitedSignal(signal, taskModelTimeout),
-      2000,
     );
     return { revision: request.revision, memoryEdits: result.edits, note: result.note };
   } catch (error) {

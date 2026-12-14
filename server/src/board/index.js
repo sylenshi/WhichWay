@@ -4,7 +4,7 @@ import { z } from "zod";
 import { chargeModelCall, mastraUsage } from "../billing/index.js";
 import { loadEnv } from "../model/env.js";
 import { logEvent } from "../model/log.js";
-import { generateModelJson, modelProviderOptions } from "../model/model-json.js";
+import { generateModelJson, modelProviderOptions, outputLimit } from "../model/model-json.js";
 
 const boardSchema = z.object({
   title: z.string().min(1),
@@ -104,7 +104,7 @@ export async function drawBoard(snapshot, signal, meta = {}) {
     const result = await getBoardAgent().generate(["按系统说明返回画板 JSON。", boardPrompt(snapshot)].join("\n\n"), {
       maxSteps: 1,
       providerOptions: modelProviderOptions(env),
-      modelSettings: { temperature: 0.3, maxOutputTokens: 12000 },
+      modelSettings: { maxOutputTokens: outputLimit(12000) },
       abortSignal: signal,
       structuredOutput: {
         schema: boardSchema,
@@ -188,7 +188,6 @@ export async function drawTradeoffCanvas(workspace, env, signal, meta) {
         question: workspace.card?.question || workspace.card?.questions?.[0]?.question,
       },
       AbortSignal.any([signal, timeout]),
-      2000,
     );
     logEvent({
       ...meta,

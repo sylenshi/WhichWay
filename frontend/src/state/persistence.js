@@ -122,6 +122,7 @@ export function assembleProduct(saved) {
   }
   return {
     ...product,
+    ...(Array.isArray(saved?.adminBatch?.rows) && { adminBatch: saved.adminBatch }),
     activeWorkspaceId,
     workspaces,
     workspaceGroups: [

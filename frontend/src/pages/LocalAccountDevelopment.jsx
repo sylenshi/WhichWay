@@ -100,7 +100,8 @@ export function LocalAccountDevelopment() {
     (snapshot) => {
       const queue = saveState.current;
       queue.pending = snapshot;
-      if (queue.request || queue.failed) return;
+      if (queue.failed) return false;
+      if (queue.request) return queue.request;
       queue.request = (async () => {
         try {
           while (queue.pending) {
@@ -125,13 +126,32 @@ export function LocalAccountDevelopment() {
             }
             if (queue.failed) break;
           }
+          return !queue.failed && queue === saveState.current;
         } finally {
           queue.request = null;
         }
       })();
+      return queue.request;
     },
     [basePath, accountId, endSession],
   );
+
+  // A run appends a new decision. Rebase that addition only, never a normal edit.
+  async function latestForRun() {
+    const queue = saveState.current;
+    while (queue.request) await queue.request;
+    if (queue.failed || queue !== saveState.current) throw new Error("请先处理账号保存提示。");
+    const version = queue.version;
+    const latest = await api(basePath, "data");
+    if (latest?.account?.id !== accountId || latest.account.role !== "admin" || queue !== saveState.current)
+      throw new Error("管理员会话已切换，请刷新。");
+    if (queue.request || queue.failed || queue.version !== version) throw new Error("本窗口正在保存修改，跑测已停止。");
+    if (latest.version === version) return null;
+    return {
+      workspace: latest.snapshot?.workspace,
+      accept: () => { queue.version = latest.version; },
+    };
+  }
 
   async function logout() {
     try {
@@ -196,6 +216,7 @@ export function LocalAccountDevelopment() {
           account={data.account}
           initialSnapshot={data.snapshot}
           onAccountSave={save}
+          latestForRun={latestForRun}
           onAccountLogout={logout}
           onAccountRefresh={refreshAccount}
         />

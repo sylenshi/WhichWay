@@ -160,7 +160,6 @@ export async function resolveGuidanceGoal(request, env, signal, meta) {
         goalSchema,
         { title: workspace.title, chat },
         AbortSignal.any([signal, AbortSignal.timeout(8_000)]),
-        330,
       ));
     } catch (error) {
       if (signal.aborted) throw error;
@@ -212,7 +211,6 @@ export async function collectDecisionBackground(request, env, signal, meta, onPr
         findings: workspace.background?.findings,
       },
       AbortSignal.any([signal, AbortSignal.timeout(9_000)]),
-      600,
     );
     const queryKey = (query) =>
       query
@@ -287,7 +285,6 @@ async function summarizeBackground({ workspace }, env, background, signal, meta,
         sources: background.sources.map((source) => modelSource(source, 520)),
       },
       AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
-      2300,
     );
     logEvent({
       ...meta,

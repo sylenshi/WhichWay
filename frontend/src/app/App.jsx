@@ -28,6 +28,8 @@ import { FeedbackDialog } from "../account/FeedbackDialog.jsx";
 import { ArchivedDecisions } from "../pages/ArchivedDecisions.jsx";
 import { LoginPreview } from "../pages/LoginPreview.jsx";
 import { AdminPage } from "../pages/AdminPage.jsx";
+import { useAdminRun } from "../pages/admin/useAdminRun.js";
+import { appendScenario } from "../pages/admin/runScenarios.js";
 import { HomePage } from "../pages/HomePage.jsx";
 import { MemoryEvolution } from "../pages/MemoryEvolution.jsx";
 import { Icebreaker } from "../chat/Icebreaker.jsx";
@@ -78,7 +80,7 @@ function restoreView(route, workspaces, entry) {
   return route;
 }
 
-function App({ account, guest = false, initialSnapshot, onAccountSave, onAccountLogout, onAccountRefresh } = {}) {
+function App({ account, guest = false, initialSnapshot, onAccountSave, onAccountLogout, onAccountRefresh, latestForRun } = {}) {
   const sessionRoute = useRef(null);
   if (sessionRoute.current === null) {
     const signedIn = Boolean(account || guest);
@@ -159,6 +161,18 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
   const paneWidthsRef = useRef(paneWidths);
   paneWidthsRef.current = paneWidths;
   const stateRef = useRef(state);
+  const adminRun = useAdminRun(account?.role === "admin", async (batch, workspace, signal) => {
+    const latest = await latestForRun();
+    signal.throwIfAborted();
+    const base = latest ? assembleProduct(latest.workspace) : stateRef.current;
+    if (latest && base.adminBatch?.started > batch.started) throw new Error("另一窗口已启动新的跑测。");
+    const next = appendScenario(base, batch, workspace);
+    latest?.accept();
+    savedState.current = next;
+    stateRef.current = next;
+    setState(next);
+    return onAccountSave({ workspace: next });
+  });
   const pendingTurns = useRef(new Map());
   const openingJobs = useRef(new Map());
   useEffect(() => {
@@ -698,7 +712,9 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
   }
 
   if (view.type === "admin" && account?.role === "admin") {
-    return <AdminPage onExit={() => navigate({ type: "home" })} />;
+    return <AdminPage onExit={() => navigate({ type: "home" })}
+      runProps={{ run: adminRun, saved: state.adminBatch, workspaces: state.workspaces,
+        open: workspaceId => navigate({ type: "workspace", workspaceId }) }} />;
   }
 
   return (

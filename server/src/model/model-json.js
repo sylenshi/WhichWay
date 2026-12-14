@@ -3,6 +3,10 @@ import { timeInstructions } from "./time.js";
 import { chargeModelCall } from "../billing/index.js";
 import { z } from "zod";
 
+export function outputLimit(requested) {
+  return Number.isSafeInteger(requested) && requested > 4096 ? requested : 4096;
+}
+
 // 两种模型调用方式均使用当前任务所选档位的思考强度。
 function reasoningEffortOf(env) {
   return (
@@ -27,11 +31,13 @@ export function modelProviderOptions(env) {
 export async function generateModelJson(env, instructions, schema, input, signal, maxOutputTokens) {
   const start = Date.now();
   let outcome = "ok";
-  const stats = {};
+  const stats = { maxOutputTokens: outputLimit(maxOutputTokens) };
   try {
-    return await sendJson(env, instructions, schema, input, signal, maxOutputTokens, stats);
+    return await sendJson(env, instructions, schema, input, signal, stats);
   } catch (error) {
     outcome = signal?.aborted ? signal.reason?.name || "aborted" : error.name;
+    if (error instanceof z.ZodError)
+      stats.issues = error.issues.slice(0, 5).map(({ path, code }) => ({ path, code }));
     throw error;
   } finally {
     logEvent({
@@ -46,15 +52,14 @@ export async function generateModelJson(env, instructions, schema, input, signal
   }
 }
 
-async function sendJson(env, instructions, schema, input, signal, maxOutputTokens, stats) {
+async function sendJson(env, instructions, schema, input, signal, stats) {
   const response = await fetch(env.chatURL, {
     method: "POST",
     headers: { Authorization: `Bearer ${env.apiKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       model: env.model,
       ...modelThinking(env),
-      temperature: 0.2,
-      max_tokens: maxOutputTokens,
+      max_tokens: stats.maxOutputTokens,
       response_format: { type: "json_object" },
       messages: [
         {
@@ -81,7 +86,14 @@ async function sendJson(env, instructions, schema, input, signal, maxOutputToken
   const content = data.choices?.[0]?.message?.content;
   stats.finishReason = data.choices?.[0]?.finish_reason;
   stats.visibleChars = typeof content === "string" ? content.length : 0;
+  stats.inputTokens = data.usage?.prompt_tokens;
+  stats.reasoningTokens = data.usage?.completion_tokens_details?.reasoning_tokens;
   stats.outputTokens = data.usage?.completion_tokens;
   if (!content) throw new Error("Model did not return JSON");
-  return schema.parse(JSON.parse(content));
+  const value = JSON.parse(content);
+  if (schema.shape?.copilot && typeof value?.copilot === "string" && value.copilot.trim()) {
+    value.copilot = { text: value.copilot.trim() };
+    stats.normalizedCopilot = true;
+  }
+  return schema.parse(value);
 }

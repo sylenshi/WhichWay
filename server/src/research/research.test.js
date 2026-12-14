@@ -45,7 +45,7 @@ test("topic exploration follows the recommended question and deduplicates repeat
 });
 
 test("search distinguishes empty results, authentication failure and quota limits", async () => {
-  const research = createResearch({
+  const round = () => createResearch({
     secret: "test-secret",
     fetcher: async (url) => {
       if (url.searchParams.get("Query") === "无结果") return ok([]);
@@ -54,14 +54,61 @@ test("search distinguishes empty results, authentication failure and quota limit
       return Response.json({ Code: 30001 });
     },
   });
+  const research = round();
   assert.equal((await research.tools.zhihu_search.execute({ query: "无结果" })).status, "empty");
   assert.equal((await research.tools.zhihu_search.execute({ query: "面试经验" })).status, "unauthorized");
   assert.equal(
     (await research.tools.global_search.execute({ query: "招聘公告", host: "example.com" })).status,
+    "unauthorized",
+  );
+  assert.equal(
+    (await round().tools.global_search.execute({ query: "招聘公告", host: "example.com" })).status,
     "limited",
   );
   const missing = createResearch({ fetcher: () => assert.fail("unconfigured lookup must stay local") });
   assert.equal((await missing.tools.zhihu_search.execute({ query: "面试经验" })).status, "unconfigured");
+});
+
+test("同轮不重试限流渠道，其他渠道仍能返回，下一轮恢复尝试", async () => {
+  const events = [];
+  let attempts = 0;
+  const round = () => createResearch({
+    keys: { doubao: "test", zhipu: "test" },
+    onTool: (event) => events.push(event),
+    fetcher: async (url) => {
+      if (url.hostname === "open.bigmodel.cn") {
+        attempts++;
+        return new Response(null, { status: 429 });
+      }
+      return Response.json({ Result: { WebResults: [{ Url: "https://example.com/a", Summary: "公开资料" }] } });
+    },
+  }).tools.global_search;
+  const search = round();
+  for (const query of ["实习", "校招", "实习"]) assert.equal((await search.execute({ query })).status, "ok");
+  assert.equal(attempts, 1);
+  assert.deepEqual(events.filter(e => e.provider === "zhipu").map(e => e.outcome), ["limited"]);
+  assert.equal(events.filter(e => e.provider === "doubao").length, 2);
+  await round().execute({ query: "实习" });
+  assert.equal(attempts, 2);
+});
+
+test("一个渠道失败且其他渠道无匹配时，标记部分检索为空", async () => {
+  const events = [];
+  const search = createResearch({
+    keys: { doubao: "test", zhipu: "test", yuanbao: "test" },
+    secret: "test",
+    onTool: (event) => events.push(event),
+    fetcher: async (url) => {
+      if (url.hostname === "open.bigmodel.cn") return new Response(null, { status: 503 });
+      if (url.hostname === "developer.zhihu.com") return ok([]);
+      if (url.hostname === "api.wsa.cloud.tencent.com") return Response.json({ Response: { Pages: [] } });
+      return Response.json({ Result: { WebResults: [] } });
+    },
+  }).tools.global_search;
+  const result = await search.execute({ query: "招生目录" });
+  assert.equal(result.status, "empty");
+  assert.equal(result.partial, true);
+  assert.equal(events.filter(e => e.provider && e.outcome === "empty").length, 3);
 });
 
 test("search asks for the api maximum and clamps a smaller count", async () => {
@@ -94,8 +141,10 @@ test("one research round can run several distinct searches before the lookup bud
     },
   });
   for (let i = 0; i < 8; i += 1) {
+    assert.equal(research.exhausted, false);
     assert.equal((await research.tools.global_search.execute({ query: `角度${i}行情` })).status, "ok");
   }
+  assert.equal(research.exhausted, true);
   assert.equal((await research.tools.global_search.execute({ query: "超出预算" })).status, "budget");
   assert.equal(calls, 8);
 });
