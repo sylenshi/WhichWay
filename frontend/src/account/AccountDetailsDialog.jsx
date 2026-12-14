@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from "react";
 import { X } from "lucide-react";
 
-export function AccountDetailsDialog({ title, onClose, closeButtonRef, children }) {
+export function AccountDetailsDialog({ title, onClose, closeButtonRef, className = "feedback-dialog", children }) {
   const ref = useRef(null);
   const titleId = useId();
 
@@ -14,7 +14,7 @@ export function AccountDetailsDialog({ title, onClose, closeButtonRef, children 
   return (
     <dialog
       ref={ref}
-      className="feedback-dialog"
+      className={className}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();

@@ -296,10 +296,10 @@ test("usage reset exports a full ledger zip and clears only model usage rows", a
     const personId = (await (await call("/orchestrate/account/data", { cookie: personCookie })).json()).account.id;
 
     await service.billing.runWithAccount({ id: personId, role: "user" }, () =>
-      service.billing.chargeCall("light", { input: 100, cached: 0, output: 10 }, { model: "glm-4.7" }),
+      service.billing.chargeCall("light", { input: 100, cached: 0, output: 10 }),
     );
     await service.billing.runWithAccount({ id: personId, role: "user" }, () =>
-      service.billing.chargeCall("light", { input: 50, output: 5 }, { model: "glm-4.7" }),
+      service.billing.chargeCall("light", { input: 50, output: 5 }),
     );
     await call(`/orchestrate/admin/users/${personId}/credits`, {
       method: "POST",
@@ -313,7 +313,7 @@ test("usage reset exports a full ledger zip and clears only model usage rows", a
     assert.ok(storage.totalBytes > 0);
     const usage = await (await call("/orchestrate/admin/usage?days=7&tz=0", { cookie: adminCookie })).json();
     assert.equal(usage.days[0].calls, 2);
-    assert.equal(usage.models[0].model, "glm-4.7");
+    assert.equal(usage.models[0].model, "light模型");
     assert.equal(usage.models[0].calls, 2);
     const overview = await (await call("/orchestrate/admin/overview", { cookie: adminCookie })).json();
     assert.equal(overview.todayCalls, 2);

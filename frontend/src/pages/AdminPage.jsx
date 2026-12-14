@@ -18,8 +18,8 @@ const sections = [
   { id: "settings", label: "系统设置", icon: Settings },
 ];
 
-export function AdminPage({ runProps }) {
-  const [section, setSection] = useState("overview");
+// 分区由二级子路由驱动：点击标签页走 navigate，浏览器前进后退可切换分区。
+export function AdminPage({ section = "overview", onSectionChange, runProps }) {
   const [overview, setOverview] = useState(null);
   const [notice, setNotice] = useState("");
   const noticeTimer = useRef(null);
@@ -67,7 +67,7 @@ export function AdminPage({ runProps }) {
               type="button"
               className="admin-tab"
               aria-current={section === item.id ? "page" : undefined}
-              onClick={() => setSection(item.id)}
+              onClick={() => onSectionChange?.(item.id)}
             >
               <Icon size={16} strokeWidth={1.8} aria-hidden="true" />
               <span>{item.label}</span>

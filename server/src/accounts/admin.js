@@ -62,13 +62,13 @@ export function createAdminApi({ db, billing, audit, readBody, adminUsername }) 
   function logs(res, params) {
     const limit = Math.min(200, Math.max(1, Math.trunc(Number(params.get("limit")) || 50)));
     const offset = Math.max(0, Math.trunc(Number(params.get("offset")) || 0));
-    const { logs: rows, remaining } = audit.list({
+    const { logs: rows, remaining, total } = audit.list({
       kind: params.get("kind") || "",
       query: params.get("query") || "",
       limit,
       offset,
     });
-    jsonReply(res, 200, { logs: rows, remaining });
+    jsonReply(res, 200, { logs: rows, remaining, total });
   }
 
   function listUsers(res, params) {

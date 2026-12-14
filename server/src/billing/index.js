@@ -8,6 +8,11 @@ export const MICROS_PER_CREDIT = 1_000_000;
 export const ADMIN_BOOTSTRAP_CREDITS = 4000 * MICROS_PER_CREDIT;
 export const tiers = ["light", "standard", "strong"];
 
+// 流水的模型字段只记档位标签：.env 三档背后的具体模型可随时更换，型号不进入积分记录。
+export function tierModelLabel(tier) {
+  return tiers.includes(tier) ? `${tier}模型` : tier || null;
+}
+
 export const defaultPrices = {
   light: { input: 1, cached: 0.2, output: 4 },
   standard: { input: 4, cached: 0.8, output: 16 },
@@ -70,6 +75,11 @@ export function createBilling(db, seed = {}) {
   if (!db.prepare("PRAGMA table_info(credit_events)").all().some(({ name }) => name === "model")) {
     db.exec("ALTER TABLE credit_events ADD COLUMN model TEXT");
   }
+
+  // 旧库迁移：历史上记过的具体模型名改写为档位标签；幂等，改写一遍后不再命中。
+  db.prepare(
+    "UPDATE credit_events SET model = tier || '模型' WHERE kind = 'usage' AND tier IS NOT NULL AND model IS NOT NULL AND model != tier || '模型'",
+  ).run();
 
   const defaults = {
     signupAllowed: seed.signupAllowed ?? true,
@@ -145,7 +155,7 @@ export function createBilling(db, seed = {}) {
     }
   }
 
-  function chargeCall(tier, usage = {}, { model = null } = {}) {
+  function chargeCall(tier, usage = {}) {
     const account = currentAccount();
     if (!account) return;
     const prices = getSetting("prices");
@@ -157,7 +167,12 @@ export function createBilling(db, seed = {}) {
     const costMicro = Math.round(
       (input - cached) * table.input + cached * table.cached + output * table.output,
     );
-    insertEvent(account.id, "usage", { tier, model, tokens: { input, cached, output }, deltaMicro: -costMicro });
+    insertEvent(account.id, "usage", {
+      tier,
+      model: tierModelLabel(tier),
+      tokens: { input, cached, output },
+      deltaMicro: -costMicro,
+    });
   }
 
   function canUseAI(account) {
@@ -245,10 +260,11 @@ export function createBilling(db, seed = {}) {
 }
 
 // 模型调用层统一入口：没有计费上下文（脚本、测试）时静默跳过，计费失败不影响主流程。
+// model 只用于失败日志定位问题，具体型号不写入积分流水。
 export function chargeModelCall(tier, usage, { model } = {}) {
   if (!active) return;
   try {
-    active.chargeCall(tier, usage, { model });
+    active.chargeCall(tier, usage);
   } catch (error) {
     logEvent({ event: "billing-failed", tier, model, detail: String(error?.message || error).slice(0, 300) });
   }

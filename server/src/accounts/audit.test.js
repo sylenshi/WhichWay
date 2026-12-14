@@ -122,6 +122,7 @@ test("audit logs cover auth and admin actions with the client ip", async () => {
     // 九条日志按时间倒序：最新的一条是保存设置。
     const all = await adminLogs("");
     assert.equal(all.logs.length, 9);
+    assert.equal(all.total, 9);
     assert.equal(all.remaining, 0);
     assert.deepEqual(
       all.logs.slice(0, 4).map(({ kind, action }) => ({ kind, action })),
@@ -153,6 +154,7 @@ test("audit logs cover auth and admin actions with the client ip", async () => {
     // kind 过滤与用户名搜索、分页。
     const authOnly = await adminLogs("?kind=auth");
     assert.equal(authOnly.logs.length, 5);
+    assert.equal(authOnly.total, 5);
     assert.ok(authOnly.logs.every((row) => row.kind === "auth"));
     assert.equal((await adminLogs("?kind=use")).logs.length, 0);
     const personRows = await adminLogs("?query=person_one");
@@ -162,6 +164,7 @@ test("audit logs cover auth and admin actions with the client ip", async () => {
     );
     const paged = await adminLogs("?kind=auth&limit=2");
     assert.equal(paged.logs.length, 2);
+    assert.equal(paged.total, 5);
     assert.equal(paged.remaining, 3);
   } finally {
     server.close();

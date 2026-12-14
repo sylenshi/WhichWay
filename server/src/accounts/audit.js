@@ -63,7 +63,8 @@ export function createAudit(db) {
         `SELECT COUNT(*) AS total FROM audit_logs l LEFT JOIN accounts a ON a.id = l.account_id ${where}`,
       )
       .get(...args);
-    return { logs, remaining: Math.max(0, total - offset - logs.length) };
+    // remaining 服务「加载更多」口径；total 供前端按每页条数计算总页数。
+    return { logs, total, remaining: Math.max(0, total - offset - logs.length) };
   }
 
   function prune(retentionDays) {

@@ -786,6 +786,8 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
             />
           ) : view.type === "admin" && account?.role === "admin" ? (
             <AdminPage
+              section={view.section}
+              onSectionChange={(section) => navigate({ type: "admin", section })}
               runProps={{
                 run: adminRun,
                 saved: state.adminBatch,

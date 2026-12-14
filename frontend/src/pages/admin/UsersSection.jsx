@@ -166,14 +166,18 @@ export function UsersSection({ busy, run, say, loadOverview }) {
       )}
 
       {dialog?.type === "events" && (
-        <AccountDetailsDialog title={`积分记录：${dialog.user.username}`} onClose={() => setDialog(null)}>
+        <AccountDetailsDialog
+          title={`积分记录：${dialog.user.username}`}
+          className="feedback-dialog admin-event-dialog"
+          onClose={() => setDialog(null)}
+        >
           <div className="admin-table-wrap admin-dialog-table-wrap">
             <table className="admin-event-table">
               <thead>
                 <tr>
                   <th scope="col">时间</th>
                   <th scope="col">类型</th>
-                  <th scope="col">档位 / 模型</th>
+                  <th scope="col">模型</th>
                   <th scope="col">tokens（输入/缓存/输出）</th>
                   <th scope="col">变动</th>
                   <th scope="col">余额</th>
@@ -185,10 +189,7 @@ export function UsersSection({ busy, run, say, loadOverview }) {
                   <tr key={item.id}>
                     <td>{formatTime(item.created_at)}</td>
                     <td>{eventKindLabels[item.kind] || item.kind}</td>
-                    <td>
-                      {tierLabels[item.tier] || item.tier || "—"}
-                      {item.model ? ` · ${item.model}` : ""}
-                    </td>
+                    <td>{item.model || tierLabels[item.tier] || item.tier || "—"}</td>
                     <td>
                       {item.input_tokens}/{item.cached_tokens}/{item.output_tokens}
                     </td>

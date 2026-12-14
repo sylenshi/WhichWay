@@ -531,8 +531,13 @@
   margin-top: 8px;
 }
 
+/* 积分记录弹窗：七列表格需要比默认反馈弹窗更宽的画布。 */
+.feedback-dialog.admin-event-dialog {
+  width: min(980px, calc(100% - 24px));
+}
+
 .admin-dialog-table-wrap {
-  width: min(880px, 86vw);
+  width: 100%;
   max-height: 60vh;
   margin-top: 4px;
 }
@@ -598,6 +603,36 @@
   margin-top: 12px;
   color: var(--secondary);
   font-size: 12px;
+}
+
+.admin-log-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.admin-log-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.admin-log-size select {
+  min-height: 30px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.admin-log-pager {
+  display: inline-flex;
+  gap: 8px;
 }
 
 .admin-storage-grid {

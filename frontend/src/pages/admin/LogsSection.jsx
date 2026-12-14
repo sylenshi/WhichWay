@@ -14,30 +14,41 @@ const kinds = [
   ["admin", "管理"],
 ];
 
+const pageSizes = [20, 50, 100];
+
 export function LogsSection({ say }) {
   const [kind, setKind] = useState("");
   const [query, setQuery] = useState("");
   const [appliedQuery, setAppliedQuery] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [pageSize, setPageSize] = useState(50);
+  const [page, setPage] = useState(1);
   const [logs, setLogs] = useState([]);
-  const [remaining, setRemaining] = useState(0);
-  const [offset, setOffset] = useState(0);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const requestId = useRef(0);
 
   const fetchLogs = useCallback(
-    async (nextOffset, append) => {
+    async (nextPage, nextSize) => {
       const id = ++requestId.current;
       setLoading(true);
-      const params = new URLSearchParams({ limit: "50", offset: String(nextOffset) });
+      const params = new URLSearchParams({
+        limit: String(nextSize),
+        offset: String((nextPage - 1) * nextSize),
+      });
       if (kind) params.set("kind", kind);
       if (appliedQuery) params.set("query", appliedQuery);
       try {
         const data = await adminFetch(`/logs?${params}`);
         if (id !== requestId.current) return;
-        setLogs((current) => (append ? [...current, ...data.logs] : data.logs));
-        setOffset(nextOffset + data.logs.length);
-        setRemaining(data.remaining);
+        // 删除日志后当前页可能超出末页，回落到新的末页重取。
+        const lastPage = Math.max(1, Math.ceil(data.total / nextSize));
+        if (nextPage > lastPage) {
+          setPage(lastPage);
+          return;
+        }
+        setLogs(data.logs);
+        setTotal(data.total);
       } catch (error) {
         if (id === requestId.current) say(error.message);
       } finally {
@@ -49,13 +60,14 @@ export function LogsSection({ say }) {
 
   useEffect(() => {
     setLogs([]);
-    setOffset(0);
-    setRemaining(0);
-    void fetchLogs(0, false);
+    setTotal(0);
+    void fetchLogs(page, pageSize);
     return () => {
       requestId.current += 1;
     };
-  }, [fetchLogs, refreshKey]);
+  }, [fetchLogs, refreshKey, page, pageSize]);
+
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
 
   return (
     <section className="admin-card" aria-labelledby="admin-logs">
@@ -68,7 +80,15 @@ export function LogsSection({ say }) {
       <div className="admin-log-toolbar">
         <div className="admin-range" aria-label="日志类别">
           {kinds.map(([value, label]) => (
-            <button key={value} type="button" aria-pressed={kind === value} onClick={() => setKind(value)}>
+            <button
+              key={value}
+              type="button"
+              aria-pressed={kind === value}
+              onClick={() => {
+                setKind(value);
+                setPage(1);
+              }}
+            >
               {label}
             </button>
           ))}
@@ -78,6 +98,7 @@ export function LogsSection({ say }) {
           onSubmit={(event) => {
             event.preventDefault();
             setAppliedQuery(query.trim());
+            setPage(1);
             setRefreshKey((current) => current + 1);
           }}
         >
@@ -135,14 +156,44 @@ export function LogsSection({ say }) {
         </table>
       </div>
       <div className="admin-log-footer">
-        <span>
-          已显示 {logs.length} 条{remaining > 0 ? ` · 剩余 ${remaining} 条` : ""}
+        <span className="admin-log-count">
+          共 {total} 条 · 第 {page} / {pageCount} 页
         </span>
-        {remaining > 0 && (
-          <button type="button" disabled={loading} onClick={() => void fetchLogs(offset, true)}>
-            {loading ? "加载中…" : `加载更多（${remaining}）`}
-          </button>
-        )}
+        <div className="admin-log-controls">
+          <label className="admin-log-size">
+            每页
+            <select
+              value={pageSize}
+              aria-label="每页条数"
+              onChange={(event) => {
+                setPageSize(Number(event.target.value));
+                setPage(1);
+              }}
+            >
+              {pageSizes.map((size) => (
+                <option key={size} value={size}>
+                  {size} 条
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="admin-log-pager">
+            <button
+              type="button"
+              disabled={loading || page <= 1}
+              onClick={() => setPage((current) => Math.max(1, current - 1))}
+            >
+              上一页
+            </button>
+            <button
+              type="button"
+              disabled={loading || page >= pageCount}
+              onClick={() => setPage((current) => Math.min(pageCount, current + 1))}
+            >
+              下一页
+            </button>
+          </div>
+        </div>
       </div>
     </section>
   );

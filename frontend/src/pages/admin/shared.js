@@ -82,8 +82,17 @@ export async function adminDownload(path) {
   return { cleared: Number(response.headers.get("X-WhichWay-Cleared")) || 0 };
 }
 
+// 管理后台的时间展示精确到分钟，不显示秒。
 export function formatTime(ms) {
-  return typeof ms === "number" && ms > 0 ? new Date(ms).toLocaleString() : "—";
+  return typeof ms === "number" && ms > 0
+    ? new Date(ms).toLocaleString("zh-CN", {
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "—";
 }
 
 export function formatTokens(value) {
