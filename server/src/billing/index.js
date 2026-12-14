@@ -4,6 +4,8 @@ import { logEvent } from "../model/log.js";
 // 积分换算：1 元 = 10 积分；内部按「微积分」整数存储，1 积分 = 1_000_000 微积分。
 // 价格单位是「积分 / 百万 tokens」，恰好等于「微积分 / token」，成本计算只需相乘。
 export const MICROS_PER_CREDIT = 1_000_000;
+// 管理员引导创建时的一次性初始积分，与注册赠送共用流水种类。
+export const ADMIN_BOOTSTRAP_CREDITS = 4000 * MICROS_PER_CREDIT;
 export const tiers = ["light", "standard", "strong"];
 
 export const defaultPrices = {
@@ -145,7 +147,7 @@ export function createBilling(db, seed = {}) {
 
   function chargeCall(tier, usage = {}, { model = null } = {}) {
     const account = currentAccount();
-    if (!account || account.role === "admin") return;
+    if (!account) return;
     const prices = getSetting("prices");
     const table = prices[tier] || prices.standard;
     const input = Math.max(0, Math.trunc(usage.input) || 0);
@@ -161,7 +163,7 @@ export function createBilling(db, seed = {}) {
   function canUseAI(account) {
     if (!account) return { status: 401, reason: "unauthenticated", error: "请先登录问径。" };
     if (account.banned) return { status: 403, reason: "banned", error: "账号已被封禁，如有疑问请联系管理员。" };
-    if (account.role !== "admin" && (account.credits || 0) <= 0) {
+    if ((account.credits || 0) <= 0) {
       return { status: 402, reason: "insufficient-credits", error: "积分不足，暂时无法使用 AI，请联系管理员充值。" };
     }
     return null;
@@ -221,6 +223,12 @@ export function createBilling(db, seed = {}) {
       insertEvent(accountId, "register", {
         deltaMicro: getSetting("initialCredits"),
         note: "注册赠送初始积分",
+      }),
+    // 管理员引导创建时发放 4000 积分初始额度，与普通用户一样参与积分体系。
+    grantBootstrap: (accountId) =>
+      insertEvent(accountId, "register", {
+        deltaMicro: ADMIN_BOOTSTRAP_CREDITS,
+        note: "管理员初始积分",
       }),
     adjustCredits: (accountId, deltaMicro, note) =>
       insertEvent(accountId, "admin-adjust", { deltaMicro, note: note || null }),

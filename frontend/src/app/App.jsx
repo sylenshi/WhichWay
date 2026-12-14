@@ -914,11 +914,7 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
               <AccountAvatar />
               <div>
                 <strong>{account?.username || (guest ? "游客" : "周予安")}</strong>
-                {account?.role === "admin" ? (
-                  <span className="account-credits">管理员，不计积分</span>
-                ) : (
-                  account && <span className="account-credits">积分 {formatCredits(account.credits)}</span>
-                )}
+                {account && <span className="account-credits">积分 {formatCredits(account.credits)}</span>}
               </div>
             </div>
             <div className="account-popover-actions">

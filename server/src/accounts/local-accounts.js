@@ -177,6 +177,7 @@ export async function createLocalAccounts({
   });
 
   // 管理员账号跟随 .env：每次启动同步角色和密码，改密码只需改 .env 后重启。
+  // 管理员与普通用户一样参与积分体系，只在引导创建时一次性发放初始积分。
   async function ensureAdminAccount(config) {
     const username = normalizeUsername(config?.username);
     const password = config?.password;
@@ -195,9 +196,11 @@ export async function createLocalAccounts({
         row.id,
       );
     } else {
+      const accountId = randomUUID();
       db.prepare(
         "INSERT INTO accounts (id, username, salt, password_hash, role, created_at) VALUES (?, ?, ?, ?, 'admin', ?)",
-      ).run(randomUUID(), username, salt.toString("hex"), passwordHash, Date.now());
+      ).run(accountId, username, salt.toString("hex"), passwordHash, Date.now());
+      billing.grantBootstrap(accountId);
     }
   }
 

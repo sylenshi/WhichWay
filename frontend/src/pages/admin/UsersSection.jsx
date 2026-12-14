@@ -137,9 +137,6 @@ export function UsersSection({ busy, run, say, loadOverview }) {
         <AccountDetailsDialog title={`调整积分：${dialog.user.username}`} onClose={() => setDialog(null)}>
           <form className="admin-credits-form" onSubmit={submitCredits}>
             <p>当前余额 {formatCredits(dialog.user.credits)} 积分。正数充值，负数扣减。</p>
-            {dialog.user.role === "admin" && (
-              <p className="admin-credits-hint">管理员账号不计积分：这个余额只作记录，AI 使用不会扣减，也不会被余额门槛拦截。</p>
-            )}
             <label>
               <span>调整值（积分，可带小数）</span>
               <input

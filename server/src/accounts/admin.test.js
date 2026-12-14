@@ -341,7 +341,8 @@ test("usage reset exports a full ledger zip and clears only model usage rows", a
     assert.ok(csv.includes("admin-adjust"));
     assert.ok(csv.includes("created_at_iso"));
     const snapshot = JSON.parse(files["积分流水.json"].toString("utf8"));
-    assert.equal(snapshot.events.length, 4);
+    // 全部流水：管理员引导赠送 + 用户注册 + 两次模型消耗 + 一次管理员调整。
+    assert.equal(snapshot.events.length, 5);
 
     // 清空后：只有模型消耗流水消失，注册与管理员调整保留。
     const events = (

@@ -362,3 +362,46 @@ test("legacy database migrates columns and backfills existing users with initial
     await rm(folder, { recursive: true, force: true });
   }
 });
+
+test("bootstrap admin joins the credit system with a one-time 4000 grant", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "whichway-admin-credit-"));
+  const filename = join(folder, "accounts.sqlite");
+  const make = () => createLocalAccounts({ filename, readBody, admin: { username: "admin", password } });
+
+  // 引导创建的管理员一次性获赠 4000 积分，流水与注册赠送同类。
+  const service = await make();
+  const check = new DatabaseSync(filename);
+  const admin = check.prepare("SELECT id, role, credits FROM accounts WHERE username = 'admin'").get();
+  assert.equal(admin.role, "admin");
+  assert.equal(admin.credits, 4000 * 1_000_000);
+  assert.deepEqual(
+    check
+      .prepare("SELECT kind, delta_micro, note FROM credit_events WHERE account_id = ? ORDER BY id")
+      .all(admin.id)
+      .map(({ kind, delta_micro, note }) => ({ kind, delta_micro, note })),
+    [{ kind: "register", delta_micro: 4000 * 1_000_000, note: "管理员初始积分" }],
+  );
+  check.close();
+
+  // 管理员的模型调用同样扣费，允许余额扣成负数。
+  await service.billing.runWithAccount({ id: admin.id, role: "admin" }, () =>
+    service.billing.chargeCall("light", { input: 100, cached: 0, output: 10 }),
+  );
+  // 100×1 + 10×4 = 140 微积分。
+  const spent = 4000 * 1_000_000 - 140;
+
+  // 重启只同步角色和密码，不重复发放初始积分。
+  service.close();
+  const again = await make();
+  const recheck = new DatabaseSync(filename);
+  assert.equal(recheck.prepare("SELECT credits FROM accounts WHERE username = 'admin'").get().credits, spent);
+  assert.equal(
+    recheck
+      .prepare("SELECT COUNT(*) AS n FROM credit_events WHERE account_id = ? AND kind = 'register'")
+      .get(admin.id).n,
+    1,
+  );
+  recheck.close();
+  again.close();
+  await rm(folder, { recursive: true, force: true });
+});

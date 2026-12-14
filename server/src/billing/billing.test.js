@@ -96,7 +96,7 @@ test("charging computes cost per call with cached token split and writes a ledge
   assert.equal(creditsOf(db, "alice"), 2000 * MICROS_PER_CREDIT - 2840 - 20);
 });
 
-test("admins and missing request context are never charged", async () => {
+test("admins are charged like users; missing request context is skipped", async () => {
   const db = freshDb();
   insertUser(db, "root", { role: "admin", credits: 0 });
   insertUser(db, "alice");
@@ -104,8 +104,9 @@ test("admins and missing request context are never charged", async () => {
   await runWithAccount({ id: "root", role: "admin" }, () =>
     billing.chargeCall("strong", { input: 1000, output: 1000 }),
   );
-  assert.equal(eventsOf(db, "root").length, 0);
-  assert.equal(creditsOf(db, "root"), 0);
+  // 管理员同样计费：1000×20 + 1000×80 = 100000 微积分，允许余额扣成负数。
+  assert.equal(eventsOf(db, "root").length, 1);
+  assert.equal(creditsOf(db, "root"), -100000);
 
   // 模型调用层的统一入口：没有请求上下文时静默跳过。
   chargeModelCall("strong", { input: 1000, output: 1000 });
@@ -131,7 +132,7 @@ test("price changes apply immediately without rebuilding the billing service", a
   assert.equal(creditsOf(db, "alice"), 2000 * MICROS_PER_CREDIT - 1400);
 });
 
-test("canUseAI gates banned accounts and empty balances but exempts admins", () => {
+test("canUseAI gates banned and empty-balance accounts of every role", () => {
   const billing = createBilling(freshDb());
   assert.deepEqual(billing.canUseAI(null), { status: 401, reason: "unauthenticated", error: "请先登录问径。" });
   assert.equal(billing.canUseAI({ id: "a", role: "user", banned: true, credits: 100 })?.reason, "banned");
@@ -139,7 +140,9 @@ test("canUseAI gates banned accounts and empty balances but exempts admins", () 
   assert.equal(blocked.status, 402);
   assert.equal(blocked.reason, "insufficient-credits");
   assert.equal(billing.canUseAI({ id: "a", role: "user", banned: false, credits: 1 }), null);
-  assert.equal(billing.canUseAI({ id: "a", role: "admin", banned: false, credits: 0 }), null);
+  // 管理员同样受余额门槛拦截。
+  assert.equal(billing.canUseAI({ id: "a", role: "admin", banned: false, credits: 0 })?.reason, "insufficient-credits");
+  assert.equal(billing.canUseAI({ id: "a", role: "admin", banned: false, credits: 1 }), null);
 });
 
 test("adjustCredits and grantInitial record their own ledger kinds", () => {
@@ -163,6 +166,19 @@ test("adjustCredits and grantInitial record their own ledger kinds", () => {
 
   const since = billing.usageSince(Date.now() + 1);
   assert.equal(since, 0);
+});
+
+test("grantBootstrap issues the one-time 4000 admin grant with a ledger row", () => {
+  const db = freshDb();
+  insertUser(db, "root", { role: "admin", credits: 0 });
+  const billing = createBilling(db);
+  assert.equal(billing.grantBootstrap("root"), 4000 * MICROS_PER_CREDIT);
+  assert.equal(creditsOf(db, "root"), 4000 * MICROS_PER_CREDIT);
+  const [event] = eventsOf(db, "root");
+  assert.deepEqual(
+    { kind: event.kind, delta_micro: event.delta_micro, note: event.note },
+    { kind: "register", delta_micro: 4000 * MICROS_PER_CREDIT, note: "管理员初始积分" },
+  );
 });
 
 test("normalizePrices only accepts complete non-negative price tables", () => {
