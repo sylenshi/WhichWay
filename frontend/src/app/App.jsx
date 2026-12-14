@@ -711,12 +711,6 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
     return <LoginPreview preview onBack={browseAsGuest} onBrowseAsGuest={browseAsGuest} />;
   }
 
-  if (view.type === "admin" && account?.role === "admin") {
-    return <AdminPage onExit={() => navigate({ type: "home" })}
-      runProps={{ run: adminRun, saved: state.adminBatch, workspaces: state.workspaces,
-        open: workspaceId => navigate({ type: "workspace", workspaceId }) }} />;
-  }
-
   return (
     <div
       className={`app ${view.type === "workspace" && w.formed ? "decision-view" : ""} ${!right ? "right-collapsed" : ""} ${sidebarOverlayOpen ? "sidebar-overlay-open" : ""}`}
@@ -789,6 +783,15 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
               profile={state.memoryProfile || emptyMemoryProfile}
               navigation={view}
               onUpdate={(payload) => dispatch({ type: "UPDATE_MEMORY_PROFILE", payload })}
+            />
+          ) : view.type === "admin" && account?.role === "admin" ? (
+            <AdminPage
+              runProps={{
+                run: adminRun,
+                saved: state.adminBatch,
+                workspaces: state.workspaces,
+                open: (workspaceId) => navigate({ type: "workspace", workspaceId }),
+              }}
             />
           ) : view.type === "workspace" && !w.formed ? (
             <Icebreaker

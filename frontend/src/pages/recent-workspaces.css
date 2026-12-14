@@ -29,6 +29,29 @@
 .recent-row .workspace-item {
   padding-inline-end: 4px;
 }
+.recent-archive-all {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-inline-start: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  color: var(--secondary);
+  background: transparent;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+.sidebar-section-heading:is(:hover, :focus-within) .recent-archive-all {
+  opacity: 1;
+  pointer-events: auto;
+}
+.recent-archive-all:is(:hover, :focus-visible) {
+  color: var(--ink);
+  background: var(--sidebar-hover);
+}
 .recent-trailing {
   position: relative;
   display: grid;
@@ -104,6 +127,10 @@
   .recent-actions .recent-action {
     width: 36px;
     height: 36px;
+  }
+  .recent-archive-all {
+    opacity: 1;
+    pointer-events: auto;
   }
   .recent-time {
     display: none;

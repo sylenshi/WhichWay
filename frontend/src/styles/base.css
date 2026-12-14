@@ -709,11 +709,34 @@ button:disabled {
 .delete-task-dialog p {
   overflow-wrap: anywhere;
 }
-.archived-decision-status:not(:empty) {
+.archived-decision-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 26px;
   margin-bottom: 12px;
+}
+.archived-decision-status:not(:empty) {
   color: var(--ok-ink);
   font-size: 13px;
   overflow-wrap: anywhere;
+}
+.archived-clear-all {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 5px;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--secondary);
+  font-size: 12.5px;
+}
+.archived-clear-all:is(:hover, :focus-visible) {
+  color: var(--danger);
+  border-color: var(--danger);
 }
 .archived-task-list,
 .archived-task-empty {

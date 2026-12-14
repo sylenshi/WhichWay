@@ -1,130 +1,60 @@
-/* 管理后台：侧边栏外壳 + 卡片、图表与审计表格，沿用全局语义色。 */
+/* 管理后台：嵌入主区域的浏览器式标签页 + 连体纸面面板，沿用全局语义色。 */
 .admin-page {
-  width: min(1240px, 100% - 32px);
-  margin: 24px auto 48px;
-  display: grid;
-  grid-template-columns: 224px minmax(0, 1fr);
-  gap: 24px;
-  align-items: start;
-}
-
-.admin-sidebar {
-  position: sticky;
-  top: 24px;
+  width: min(1280px, 100%);
+  margin: 0 auto;
+  padding: 14px 24px 44px;
   display: flex;
   flex-direction: column;
-  gap: 22px;
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--paper);
+  min-height: 100%;
 }
 
-.admin-sidebar-top {
-  display: grid;
-  gap: 18px;
+.admin-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  gap: 6px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--canvas-bg);
 }
 
-.admin-back {
+.admin-tab {
   display: inline-flex;
   align-items: center;
-  justify-self: start;
-  gap: 6px;
-  min-height: 32px;
-  padding: 5px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--paper);
-  color: var(--ink);
-  font-size: 13px;
-}
-
-.admin-back:hover {
-  background: var(--surface-tertiary);
-}
-
-.admin-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.admin-brand-mark {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: var(--navy);
-  color: var(--paper);
-  font-size: 15px;
-  font-weight: 750;
-}
-
-.admin-brand strong,
-.admin-brand small {
-  display: block;
-}
-
-.admin-brand strong {
-  font-size: 14px;
-  font-weight: 650;
-}
-
-.admin-brand small {
-  margin-top: 2px;
-  color: var(--secondary);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.admin-nav {
-  display: grid;
-  gap: 4px;
-}
-
-.admin-nav button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 40px;
-  padding: 8px 10px;
+  gap: 7px;
+  margin-bottom: -1px;
+  padding: 9px 15px;
   border: 1px solid transparent;
-  border-radius: 9px;
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
   background: transparent;
   color: var(--secondary);
   font-size: 13.5px;
-  text-align: left;
+  white-space: nowrap;
 }
 
-.admin-nav button:hover {
-  background: var(--surface-tertiary);
+.admin-tab:hover {
   color: var(--ink);
+  background: var(--panel-bg);
 }
 
-.admin-nav button[aria-current="page"] {
+.admin-tab[aria-current="page"] {
   border-color: var(--line);
-  background: var(--surface-tertiary);
+  background: var(--paper);
   color: var(--ink);
-  box-shadow: inset 3px 0 var(--navy);
   font-weight: 650;
 }
 
-.admin-sidebar-footer {
-  margin: auto 0 0;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
-  color: var(--secondary);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-align: center;
-}
-
 .admin-workspace {
+  position: relative;
+  flex: 1 0 auto;
   min-width: 0;
+  padding: 22px clamp(16px, 3vw, 28px) 30px;
+  border: 1px solid var(--line);
+  border-top: 0;
+  border-radius: 0 0 16px 16px;
+  background: var(--paper);
 }
 
 .admin-header {
@@ -133,7 +63,9 @@
   justify-content: space-between;
   gap: 14px;
   flex-wrap: wrap;
-  margin-bottom: 18px;
+  margin: 0 0 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--hairline);
 }
 
 .admin-eyebrow {
@@ -147,7 +79,7 @@
 
 .admin-header h1 {
   margin: 0;
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 680;
   letter-spacing: -0.02em;
 }
@@ -174,6 +106,7 @@
   border: 1px solid var(--line);
   border-radius: 16px;
   background: var(--paper);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
 }
 
 .admin-section-stack .admin-card {
@@ -344,10 +277,44 @@
   text-align: center;
 }
 
-.admin-page .run-summary {
-  margin-top: 18px;
+.admin-page .run-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 10px;
+  margin: 18px 0 0;
+}
+
+.run-metrics > div {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-tertiary);
+}
+
+.run-metrics dt {
   color: var(--secondary);
-  font-size: 13px;
+  font-size: 12px;
+}
+
+.run-metrics dd {
+  margin: 4px 0 0;
+  font-size: 16px;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.run-metrics .run-metric-sub {
+  margin-top: 3px;
+  color: var(--secondary);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.run-metrics .run-metric-warn {
+  color: var(--danger);
 }
 
 .admin-page .run-link {
@@ -843,37 +810,18 @@
 
 @media (max-width: 900px) {
   .admin-page {
-    grid-template-columns: 1fr;
-    gap: 16px;
-    margin-top: 14px;
+    padding: 10px 12px 32px;
   }
 
-  .admin-sidebar {
-    position: static;
-    gap: 14px;
-    padding: 12px;
-  }
-
-  .admin-sidebar-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-
-  .admin-nav {
-    display: flex;
+  .admin-tabs {
+    gap: 4px;
+    padding: 0 4px;
     overflow-x: auto;
-    padding-bottom: 2px;
+    scrollbar-width: thin;
   }
 
-  .admin-nav button {
-    flex: none;
-    white-space: nowrap;
-  }
-
-  .admin-sidebar-footer {
-    display: none;
+  .admin-tab {
+    padding: 8px 12px;
   }
 
   .admin-storage-grid {
@@ -888,7 +836,11 @@
 
 @media (max-width: 640px) {
   .admin-page {
-    width: calc(100% - 20px);
+    padding: 8px 6px 24px;
+  }
+
+  .admin-workspace {
+    padding: 16px 12px 24px;
   }
 
   .admin-stats {

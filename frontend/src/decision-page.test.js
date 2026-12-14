@@ -407,7 +407,7 @@ test("the expanded desktop sidebar shows the main destinations and both decision
   );
   assert.match(
     sections[1],
-    /aria-labelledby="([^"]+)"><h2 id="\1"[^>]*><svg[\s\S]*?<\/svg><span>我的决策<\/span><\/h2>/,
+    /aria-labelledby="([^"]+)"><h2 id="\1"[^>]*><svg[\s\S]*?<\/svg><span>我的决策<\/span><button[^>]*aria-label="一键归档全部 \d+ 项决策"/,
   );
   for (const section of sections) {
     assert.match(section, /<button[^>]*\bworkspace-item\b/);
@@ -933,19 +933,19 @@ test("third-turn draft keeps the entry and removes further questions", () => {
   assert.doesNotMatch(html, /继续聊聊|向问径发消息/);
 });
 
-test("admin page renders the five sidebar sections and overview", () => {
-  const html = render(AdminPage, { onExit() {} });
+test("admin page renders the tabbed sections and overview inside the app shell", () => {
+  const html = render(AdminPage, {});
   assert.match(html, /管理后台/);
   assert.match(html, /aria-current="page"/);
-  for (const label of ["概览", "用户管理", "调用详情", "操作日志", "系统设置"]) {
-    assert.ok(html.includes(`>${label}</span>`), `missing sidebar section: ${label}`);
+  for (const label of ["概览", "用户管理", "调用详情", "批量跑测", "操作日志", "系统设置"]) {
+    assert.ok(html.includes(`>${label}</span>`), `missing admin tab: ${label}`);
   }
   assert.match(html, /站内情况概览/);
   assert.match(html, /Token 概览/);
   assert.match(html, /用户数/);
   assert.match(html, /今日消耗/);
   assert.match(html, /今日调用/);
-  assert.match(html, /返回问径/);
+  assert.ok(!html.includes("返回问径"));
   assert.ok(!html.includes("体验账号"));
 });
 

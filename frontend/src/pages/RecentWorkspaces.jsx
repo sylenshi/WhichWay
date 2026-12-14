@@ -10,7 +10,7 @@ function WorkspaceActionDialog({ action, onCancel, onConfirm }) {
   const titleId = useId();
   const descriptionId = useId();
   const archiving = action.operation === "archive";
-  const [title, setTitle] = useState(action.title);
+  const [title, setTitle] = useState(action.title ?? "");
 
   useLayoutEffect(() => {
     const dialog = ref.current;
@@ -51,12 +51,16 @@ function WorkspaceActionDialog({ action, onCancel, onConfirm }) {
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (archiving || title.trim()) onConfirm(title.trim());
+          if (archiving || title.trim()) onConfirm(archiving ? undefined : title.trim());
         }}
       >
         <h2 id={titleId}>{archiving ? "归档决策" : "重命名决策"}</h2>
         {archiving ? (
-          <p id={descriptionId}>确认归档这项决策吗？归档后可在「账户菜单 → 归档决策」查看或恢复。</p>
+          <p id={descriptionId}>
+            {action.ids
+              ? `确认归档全部 ${action.ids.length} 项决策吗？归档后可在「账户菜单 → 归档决策」查看或恢复。`
+              : "确认归档这项决策吗？归档后可在「账户菜单 → 归档决策」查看或恢复。"}
+          </p>
         ) : (
           <label>
             决策名称
@@ -98,6 +102,22 @@ export function RecentWorkspaces({ workspaces, activeId, turns, onOpen, onManage
       <h2 id={headingId} className="sidebar-section-heading" tabIndex={-1}>
         <ClipboardList size={18} strokeWidth={1.75} aria-hidden="true" />
         <span>我的决策</span>
+        {visible.length > 0 && (
+          <button
+            type="button"
+            className="recent-archive-all"
+            aria-label={`一键归档全部 ${visible.length} 项决策`}
+            title="一键归档"
+            onClick={() =>
+              setAction({
+                ids: visible.map((item) => item.id),
+                operation: "archive",
+              })
+            }
+          >
+            <Archive size={14} aria-hidden="true" />
+          </button>
+        )}
       </h2>
       <div className="sidebar-section-list">
         {visible.slice(0, limit).map((item) => {
@@ -183,7 +203,7 @@ export function RecentWorkspaces({ workspaces, activeId, turns, onOpen, onManage
           action={action}
           onCancel={() => setAction(null)}
           onConfirm={(value) => {
-            onManage({ ids: [action.id], operation: action.operation, value });
+            onManage({ ids: action.ids ?? [action.id], operation: action.operation, value });
             setAction(null);
           }}
         />

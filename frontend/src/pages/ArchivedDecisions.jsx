@@ -45,8 +45,43 @@ function DeleteTaskDialog({ task, onCancel, onConfirm }) {
   );
 }
 
+function ClearAllDialog({ count, onCancel, onConfirm }) {
+  const dialogRef = useRef(null);
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="confirmation-dialog delete-task-dialog"
+      aria-labelledby="clear-all-title"
+      aria-describedby="clear-all-description"
+      onCancel={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        onCancel();
+      }}
+    >
+      <h2 id="clear-all-title">清理归档</h2>
+      <p id="clear-all-description">全部 {count} 项已归档决策及其项目资料将被永久删除。确认清理吗？</p>
+      <footer className="confirmation-actions">
+        <button type="button" autoFocus onClick={onCancel}>
+          取消
+        </button>
+        <button type="button" className="confirmation-danger" onClick={onConfirm}>
+          确认清理
+        </button>
+      </footer>
+    </dialog>
+  );
+}
+
 export function ArchivedDecisions({ tasks, onOpen, onDelete, onRestore, onClose }) {
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [clearAll, setClearAll] = useState(false);
   const [notice, setNotice] = useState("");
   const closeButtonRef = useRef(null);
   const deleteButtonRef = useRef(null);
@@ -69,10 +104,26 @@ export function ArchivedDecisions({ tasks, onOpen, onDelete, onRestore, onClose 
     requestAnimationFrame(() => closeButtonRef.current?.focus({ preventScroll: true }));
   };
 
+  const confirmClearAll = () => {
+    const count = tasks.length;
+    for (const task of tasks) onDelete(task.id);
+    setNotice(`已清理 ${count} 项归档决策`);
+    setClearAll(false);
+    requestAnimationFrame(() => closeButtonRef.current?.focus({ preventScroll: true }));
+  };
+
   return (
     <AccountDetailsDialog title="归档决策" closeButtonRef={closeButtonRef} onClose={onClose}>
-      <div className="archived-decision-status" role="status">
-        {notice}
+      <div className="archived-decision-bar">
+        <p className="archived-decision-status" role="status">
+          {notice}
+        </p>
+        {tasks.length > 0 && (
+          <button type="button" className="archived-clear-all" onClick={() => setClearAll(true)}>
+            <Trash2 size={14} aria-hidden="true" />
+            <span>一键清理</span>
+          </button>
+        )}
       </div>
       {tasks.length ? (
         <ul className="archived-task-list" aria-label="已归档决策">
@@ -119,6 +170,7 @@ export function ArchivedDecisions({ tasks, onOpen, onDelete, onRestore, onClose 
         <p className="archived-task-empty">暂无归档内容</p>
       )}
       {deleteTarget && <DeleteTaskDialog task={deleteTarget} onCancel={cancelDelete} onConfirm={confirmDelete} />}
+      {clearAll && <ClearAllDialog count={tasks.length} onCancel={() => setClearAll(false)} onConfirm={confirmClearAll} />}
     </AccountDetailsDialog>
   );
 }

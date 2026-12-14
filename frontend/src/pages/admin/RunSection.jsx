@@ -13,11 +13,6 @@ export function RunSection({ run, saved, workspaces, open }) {
       <div className="admin-card-heading">
         <div>
           <h2>多轮决策跑测</h2>
-          <p>
-            依次执行 {scenarios.length} 个场景，共 {scenarios.reduce((sum, s) => sum + s.turns.length, 0)}{" "}
-            轮。每个场景结束后保存到「我的决策」。
-          </p>
-          <p>会调用真实模型和检索服务，可能产生费用。运行期间请保持此标签页打开，勿刷新。</p>
         </div>
         <button type="button" disabled={run.running} onClick={run.start}>
           {run.running ? "正在跑测…" : "开始跑测"}
@@ -26,12 +21,37 @@ export function RunSection({ run, saved, workspaces, open }) {
       {run.error && <p role="alert">{run.error}</p>}
       {batch ? (
         <>
-          <p role="status" className="run-summary">
-            {new Date(batch.started).toLocaleString("zh-CN")} ·{" "}
-            {run.running ? "运行中" : done.length === rows.length ? "已结束" : "部分已保存"}
-            {" · "}已保存 {done.length}/{rows.length} · 完整跑完 {done.filter((r) => !r.error).length} · 异常{" "}
-            {done.filter((r) => r.error).length} · 平均首卡 {seconds(average)} · 累计用时 {seconds(batch.elapsed)}
-          </p>
+          <dl className="run-metrics" role="status">
+            <div>
+              <dt>状态</dt>
+              <dd>{run.running ? "运行中" : done.length === rows.length ? "已结束" : "部分已保存"}</dd>
+              <dd className="run-metric-sub">{new Date(batch.started).toLocaleString("zh-CN")}</dd>
+            </div>
+            <div>
+              <dt>已保存</dt>
+              <dd>
+                {done.length}/{rows.length}
+              </dd>
+            </div>
+            <div>
+              <dt>完整跑完</dt>
+              <dd>{done.filter((r) => !r.error).length}</dd>
+            </div>
+            <div>
+              <dt>异常</dt>
+              <dd className={done.some((r) => r.error) ? "run-metric-warn" : undefined}>
+                {done.filter((r) => r.error).length}
+              </dd>
+            </div>
+            <div>
+              <dt>平均首卡</dt>
+              <dd>{seconds(average)}</dd>
+            </div>
+            <div>
+              <dt>累计用时</dt>
+              <dd>{seconds(batch.elapsed)}</dd>
+            </div>
+          </dl>
           <div className="admin-table-wrap">
             <table className="admin-event-table">
               <thead>
@@ -75,9 +95,6 @@ export function RunSection({ run, saved, workspaces, open }) {
               </tbody>
             </table>
           </div>
-          <p className="run-summary">
-            点击场景查看决策。首卡计时到首张卡片生成，首轮耗时还包含后续补查。这里只保留最近一批时延。
-          </p>
         </>
       ) : (
         <p className="run-summary">{scenarios.map((s) => s.name).join(" · ")}</p>
