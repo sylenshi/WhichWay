@@ -45,7 +45,6 @@ test("template constraints and four actions without duplicate matrix analysis", 
     decisionCanvas(
       { revision: "1", workspace: w, trigger: { turn: "1", ...trigger } },
       {},
-      {},
       new AbortController().signal,
       {},
     );
@@ -60,6 +59,53 @@ test("template constraints and four actions without duplicate matrix analysis", 
   plan = { action: "hide", template: "risks", queries: [] };
   assert.equal((await run({ auto: true, template: "matrix", previous: "matrix" })).action, "update");
   assert.equal((await run({ template: "timeline" })).action, "hide");
+});
+
+test("preparation only plans and the selected template skips a second planning call", async (t) => {
+  const inputs = [];
+  t.mock.method(globalThis, "fetch", async (_, { body }) => {
+    const input = JSON.parse(JSON.parse(body).messages[1].content);
+    inputs.push(input);
+    const output = input.allowed ? { action: "switch", template: "factors", queries: [] } :
+      { title: "选择", items: [{ label: "条件", text: "核实", basis: "pending", refs: [] }] };
+    return Response.json({ choices: [{ message: { content: JSON.stringify(output) } }] });
+  });
+  const workspace = { formed: true, goal: "求职", decisionStage: { answers: [{ value: "实习" }] } };
+  const run = (trigger) => decisionCanvas({ workspace, revision: "1", trigger }, {}, AbortSignal.timeout(3000), {});
+  const plan = await run({ prepare: true, auto: true, refresh: true, turn: "p" });
+  assert.equal(plan.action, "prepared");
+  assert.equal(plan.canvas, null);
+  assert.equal(inputs.length, 1);
+  assert.equal(inputs[0].answers[0].value, "实习");
+  workspace.card = { question: "新问题" };
+  const result = await run({ template: plan.template, auto: false, turn: "f" });
+  assert.equal(result.canvas.template, "factors");
+  assert.equal(inputs.length, 2);
+  assert.equal(inputs[1].card.question, "新问题");
+});
+
+test("planning and analysis share the standard model and retain distinct supporting sources", async (t) => {
+  const sources = ["a", "b"].map((id) => ({ id, title: "公告", url: "https://example.org/" + id, text: "申请条件" }));
+  const models = [];
+  const stages = [];
+  t.mock.method(globalThis, "fetch", async (_, { body }) => {
+    const { model, messages } = JSON.parse(body);
+    models.push(model);
+    const output = JSON.parse(messages[1].content).allowed
+      ? { action: "switch", template: "factors", queries: [] }
+      : { title: "申请条件", items: [{ label: "资格", text: "核对资格", basis: "fact", refs: ["a", "b", "a", "missing"] }] };
+    return Response.json({ choices: [{ message: { content: JSON.stringify(output) } }] });
+  });
+  const result = await decisionCanvas(
+    { revision: "1", workspace: { formed: true, goal: "申请", sources }, trigger: { auto: true, turn: "standard" } },
+    { model: "standard-test", tier: "standard" },
+    AbortSignal.timeout(3000),
+    {},
+    (stage) => stages.push(stage),
+  );
+  assert.deepEqual(stages, ["generating", "checking"]);
+  assert.deepEqual(models, ["standard-test", "standard-test"]);
+  assert.deepEqual(result.canvas.items[0].refs, ["a", "b"]);
 });
 
 test("non-matrix templates review the public pool and retry malformed responses without another search", async (t) => {
@@ -81,7 +127,7 @@ test("non-matrix templates review the public pool and retry malformed responses 
     const content = fail || attempts % 2 ? "{" : JSON.stringify({ title: "分析", items });
     return Response.json({ choices: [{ message: { content } }] });
   });
-  const run = (template) => decisionCanvas({ revision: "1", workspace, trigger: { template } }, {}, {}, new AbortController().signal, {});
+  const run = (template) => decisionCanvas({ revision: "1", workspace, trigger: { template } }, {}, new AbortController().signal, {});
   for (const template of availableTemplates(workspace)) {
     const { canvas, checks } = await run(template);
     assert.equal(canvas.template, template);

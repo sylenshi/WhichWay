@@ -37,6 +37,7 @@ export function resolveEnv(file, runtime = {}) {
   };
   return {
     ...standard,
+    debugJson: key("WHICHWAY_DEBUG_JSON") === "1",
     profiles,
     zhihuAccessSecret: key("ZHIHU_ACCESS_SECRET"),
     searchKeys: {

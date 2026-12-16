@@ -18,7 +18,7 @@ test("reasoning tiers support provider extensions and reject typos", () => {
   assert.throws(() => resolveEnv({ WHICHWAY_AI_REASONING_EFFORT: "higher" }));
 });
 test("routing distinguishes followups, drafts and complex comparisons", () => {
-  assert.equal(routeModel(request("升学", { formed: false, coldStartTurns: 1 }), env).tier, "light");
+  assert.equal(routeModel(request("升学", { formed: false, coldStartTurns: 1 }), env).tier, "standard");
   assert.equal(routeModel(request("升学", { formed: false, coldStartTurns: 2 }), env).reasoningEffort, "low");
   assert.equal(routeModel(request("解释一下"), env).reasoningEffort, "medium");
   assert.equal(routeModel(request("比较利弊"), env).reasoningEffort, "max");

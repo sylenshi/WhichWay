@@ -3,6 +3,7 @@ import { Button } from "@heroui/react";
 import { activeLineageIds, decisionGraphLayout } from "../lib/decision-history.js";
 import { graphNodes, distinguishingAnswer } from "./graph-nodes.js";
 import { isLiveWorkspace } from "../state/index.js";
+import "./decision-graph.css";
 
 function nodeTime(node) {
   return node.confirmedAt
@@ -20,8 +21,59 @@ export function BranchGraph({ workspace, selectedNodeId, onViewNode, send }) {
   const confirmedNodes = workspace.decisionNodes || [];
   const live = isLiveWorkspace(workspace);
   const { rawNodes, hasDraftNode } = graphNodes(workspace);
-  const nodes = decisionGraphLayout(rawNodes);
   const focusedNodeId = selectedNodeId || (hasDraftNode ? "__draft__" : workspace.headDecisionId);
+  return (
+    <section className="hgit-bar" aria-label="决策演进时间线">
+      {rawNodes.length ? (
+        <DecisionTimeline
+          key={workspace.id}
+          rawNodes={rawNodes.map((node) => ({ ...node, answer: distinguishingAnswer(node, confirmedNodes) }))}
+          focusedNodeId={focusedNodeId}
+          currentId={!hasDraftNode ? workspace.headDecisionId : null}
+          onSelect={(node) => {
+            if (node.isActiveDraft) {
+              onViewNode(null);
+            } else if (node.isStashedDraft) {
+              send?.("ACTIVATE_BRANCH_DRAFT", {
+                baseNodeId: node.stashedBaseId,
+              });
+              onViewNode(null);
+            } else {
+              onViewNode(node.id);
+            }
+          }}
+        />
+      ) : (
+        <p className="decision-tree-empty">
+          {live ? "暂无决策记录，提交一批问题后开始记录。" : "暂无决策记录，确认一次选择后开始记录。"}
+        </p>
+      )}
+      {selectedNodeId && !workspace.decision && (
+        <div className="hgit-return">
+          <Button size="sm" variant="secondary" onPress={() => onViewNode(null)}>
+            返回当前推进 <span aria-hidden="true">→</span>
+          </Button>
+        </div>
+      )}
+      {!!workspace.legacyBranches?.length && (
+        <details className="legacy-decision-log">
+          <summary>早期过程记录 · {workspace.legacyBranches.length}</summary>
+          {workspace.legacyBranches.map((node) => (
+            <div key={node.id}>
+              <small>{nodeTime(node)}</small>
+              <span>{node.title || node.label}</span>
+              <p>{node.detail}</p>
+            </div>
+          ))}
+        </details>
+      )}
+    </section>
+  );
+}
+
+export function DecisionTimeline({ rawNodes, focusedNodeId, currentId, onSelect, print }) {
+  const nodes = decisionGraphLayout(rawNodes);
+  const NodeTag = onSelect ? "button" : "div";
   const lineage = activeLineageIds(nodes, focusedNodeId);
   const maxLane = Math.max(0, ...nodes.map((n) => n.lane));
   const maxX = nodes.length ? Math.max(...nodes.map((n) => n.x)) : 260;
@@ -88,7 +140,7 @@ export function BranchGraph({ workspace, selectedNodeId, onViewNode, send }) {
 
   useEffect(() => {
     const scroll = graphRef.current;
-    if (!scroll) return undefined;
+    if (print || !scroll) return undefined;
     const measure = () =>
       setOverflow({
         left: scroll.scrollLeft > 2,
@@ -96,7 +148,7 @@ export function BranchGraph({ workspace, selectedNodeId, onViewNode, send }) {
       });
     // 把焦点节点放到中间：节点增减、改名、焦点切换，以及视口变宽变窄时都重来一次。
     const center = () => {
-      const node = scroll.querySelector(`[data-node-id="${focusedNodeId}"]`);
+      const node = scroll.querySelector(".decision-node.selected");
       if (!node) return;
       if (scroll.scrollWidth <= scroll.clientWidth + 4) {
         scroll.scrollLeft = 0;
@@ -116,101 +168,70 @@ export function BranchGraph({ workspace, selectedNodeId, onViewNode, send }) {
       observer.disconnect();
       scroll.removeEventListener("scroll", measure);
     };
-  }, [workspace.id, nodes.length, focusedNodeId, titleSignature]);
+  }, [print, nodes.length, focusedNodeId, titleSignature]);
 
+  const width = Math.max(onSelect ? 380 : 0, maxX + 108);
+  const height = 72 + maxLane * 60;
+  // A4 横向打印时给标题和页边距留出空间，保持节点与 SVG 连线等比缩放。
   return (
-    <section className="hgit-bar" aria-label="决策演进时间线">
-      {nodes.length ? (
-        <div className="decision-graph-wrap">
-          <div ref={graphRef} className="decision-graph-scroll">
-            <div
-              className="decision-graph-canvas"
-              style={{
-                width: Math.max(380, maxX + 108),
-                height: 72 + maxLane * 60,
-              }}
-            >
-              <svg width="100%" height="100%" aria-hidden="true">
-                {edgeItems.map((edge) => (
-                  <path
-                    key={edge.key}
-                    d={edge.d}
-                    className={`decision-edge ${edge.inLineage ? "in-lineage" : "off-lineage"} ${edge.isDraft ? "draft" : ""}`}
-                  />
-                ))}
-                {hasMultiRootOrigin && <circle cx={originX} cy={originY} r={3.5} className="decision-origin-dot" />}
-              </svg>
-              {nodes.map((node) => {
-                const isSelected = node.id === focusedNodeId;
-                const inLineage = lineage.has(node.id);
-                const isCurrentConfirmed = !hasDraftNode && workspace.headDecisionId === node.id;
-                const branchAnswer = distinguishingAnswer(node, confirmedNodes);
-                return (
-                  <button
-                    type="button"
-                    key={node.id}
-                    data-node-id={node.id}
-                    title={[node.title, branchAnswer, nodeTime(node)].filter(Boolean).join("\n")}
-                    className={`decision-node ${isSelected ? "selected" : ""} ${inLineage ? "in-lineage" : "off-lineage"} ${isCurrentConfirmed ? "current" : ""} ${node.isActiveDraft ? "draft-node" : ""} ${node.isStashedDraft ? "stashed-draft-node" : ""} ${node.muted ? "muted-node" : ""}`}
-                    style={{ left: node.x - 89, top: node.y - 5 }}
-                    aria-label={
-                      node.isActiveDraft
-                        ? `当前进行中：${node.title}`
-                        : node.isStashedDraft
-                          ? `待继续分支：${node.title}`
-                          : `第${node.col + 1}步决策：${node.title}${branchAnswer ? ` · ${branchAnswer}` : ""}`
-                    }
-                    aria-pressed={isSelected}
-                    onClick={() => {
-                      if (node.isActiveDraft) {
-                        onViewNode(null);
-                      } else if (node.isStashedDraft) {
-                        send?.("ACTIVATE_BRANCH_DRAFT", {
-                          baseNodeId: node.stashedBaseId,
-                        });
-                        onViewNode(null);
-                      } else {
-                        onViewNode(node.id);
-                      }
-                    }}
-                  >
-                    <i />
-                    <span>{node.title}</span>
-                    {!node.isActiveDraft && !node.isStashedDraft && (
-                      <small>{[nodeTime(node), branchAnswer].filter(Boolean).join(" · ")}</small>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          {overflow.left && <span className="decision-graph-fade left" aria-hidden="true" />}
-          {overflow.right && <span className="decision-graph-fade right" aria-hidden="true" />}
+    <div className="decision-graph-wrap" data-unit="">
+      <div ref={graphRef} className="decision-graph-scroll">
+        <div
+          className="decision-graph-canvas"
+          style={{
+            width,
+            height,
+            zoom: print ? Math.min(1, 960 / width, 530 / height) : undefined,
+          }}
+        >
+          <svg width="100%" height="100%" aria-hidden="true">
+            {edgeItems.map((edge) => (
+              <path
+                key={edge.key}
+                d={edge.d}
+                className={`decision-edge ${edge.inLineage ? "in-lineage" : "off-lineage"} ${edge.isDraft ? "draft" : ""}`}
+              />
+            ))}
+            {hasMultiRootOrigin && <circle cx={originX} cy={originY} r={3.5} className="decision-origin-dot" />}
+          </svg>
+          {nodes.map((node) => {
+            const isSelected = node.id === focusedNodeId;
+            const inLineage = lineage.has(node.id);
+            const isCurrentConfirmed = currentId === node.id;
+            const branchAnswer = node.answer;
+            return (
+              <NodeTag
+                type={onSelect ? "button" : undefined}
+                key={node.id}
+                data-node-id={node.id}
+                title={[node.title, branchAnswer, node.draft || nodeTime(node)].filter(Boolean).join("\n")}
+                className={`decision-node ${isSelected ? "selected" : ""} ${inLineage ? "in-lineage" : "off-lineage"} ${isCurrentConfirmed ? "current" : ""} ${node.isActiveDraft ? "draft-node" : ""} ${node.isStashedDraft ? "stashed-draft-node" : ""} ${node.muted ? "muted-node" : ""}`}
+                style={{ left: node.x - 89, top: node.y - 5 }}
+                aria-label={
+                  node.isActiveDraft
+                    ? `当前进行中：${node.title}`
+                    : node.isStashedDraft
+                      ? `待继续分支：${node.title}`
+                      : `第${node.col + 1}步决策：${node.title}${branchAnswer ? ` · ${branchAnswer}` : ""}`
+                }
+                aria-pressed={onSelect ? isSelected : undefined}
+                aria-current={!onSelect && isSelected ? "step" : undefined}
+                onClick={onSelect ? () => onSelect(node) : undefined}
+              >
+                <i />
+                <span>{node.title}</span>
+                {!onSelect && isSelected ? (
+                  <small>画板来源</small>
+                ) : (
+                  !node.isDraft && <small>{[nodeTime(node), branchAnswer].filter(Boolean).join(" · ")}</small>
+                )}
+              </NodeTag>
+            );
+          })}
         </div>
-      ) : (
-        <p className="decision-tree-empty">
-          {live ? "暂无决策记录，提交一批问题后开始记录。" : "暂无决策记录，确认一次选择后开始记录。"}
-        </p>
-      )}
-      {selectedNodeId && !workspace.decision && (
-        <div className="hgit-return">
-          <Button size="sm" variant="secondary" onPress={() => onViewNode(null)}>
-            返回当前推进 <span aria-hidden="true">→</span>
-          </Button>
-        </div>
-      )}
-      {!!workspace.legacyBranches?.length && (
-        <details className="legacy-decision-log">
-          <summary>早期过程记录 · {workspace.legacyBranches.length}</summary>
-          {workspace.legacyBranches.map((node) => (
-            <div key={node.id}>
-              <small>{nodeTime(node)}</small>
-              <span>{node.title || node.label}</span>
-              <p>{node.detail}</p>
-            </div>
-          ))}
-        </details>
-      )}
-    </section>
+      </div>
+      {overflow.left && <span className="decision-graph-fade left" aria-hidden="true" />}
+      {overflow.right && <span className="decision-graph-fade right" aria-hidden="true" />}
+    </div>
   );
 }

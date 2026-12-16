@@ -230,7 +230,6 @@ export function CanvasView({ view, interactive, print = false, thumbnail = false
   return (
     <div className="cv-view" data-template={template}>
       <header data-unit="">
-        {!snapshot && view.title !== templates[template] && <small>{templates[template]}</small>}
         <h3>{snapshot ? templates[template] : view.title}</h3>
         {view.fallback && <small>展示已有检索依据，尚未生成新的分析。</small>}
       </header>
@@ -283,7 +282,7 @@ export function CanvasView({ view, interactive, print = false, thumbnail = false
   );
 }
 
-export function CanvasDialog({ title, close, children }) {
+export function CanvasDialog({ title, close, children, customHeader = false }) {
   return (
     <dialog
       className="cv-dialog"
@@ -296,12 +295,14 @@ export function CanvasDialog({ title, close, children }) {
         close();
       }}
     >
-      <div className="cv-line">
-        <strong>{title}</strong>
-        <button type="button" onClick={close}>
-          关闭 ×
-        </button>
-      </div>
+      {!customHeader && (
+        <div className="cv-line">
+          <strong>{title}</strong>
+          <button type="button" onClick={close}>
+            关闭 ×
+          </button>
+        </div>
+      )}
       {children}
     </dialog>
   );

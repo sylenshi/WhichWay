@@ -36,7 +36,7 @@ export function canvasView(w, canvas) {
       .filter((s) => !s.url || publicSourceUrl(s.url))
       .map((s) => [s.id, s]),
   );
-  const consulted = new Set(canvas.template === "matrix" ? [] : canvas.consulted || []);
+  const consulted = new Set(canvas.template === "matrix" && !canvas.preliminary ? [] : canvas.consulted || []);
   const valid = (ids) => [...new Set((ids || []).filter((id) => pool.has(id)))];
   const columns = canvas.template === "matrix" ? (w.candidates || []).map((c) => ({ id: c.id, name: c.name })) : [];
   const rows = columns.length
@@ -49,14 +49,18 @@ export function canvasView(w, canvas) {
             const cell = w.cells?.[c.id]?.[r.id] || {};
             const refs = valid(cell.sourceIds);
             const status = cell.status || "待核实";
+            const suggestion = status === "待核实" && !refs.length && canvas.preliminary?.find(
+              (item) => item.candidateId === c.id && item.criterionId === r.id,
+            );
+            const showSuggestion = suggestion && (!suggestion.refs.length || valid(suggestion.refs).length);
             return {
               label: c.name + " · " + r.name,
               status,
-              text: cell.summary || cell.text || "",
-              check: cell.nextCheck,
+              text: showSuggestion ? suggestion.text : cell.summary || cell.text || "",
+              check: showSuggestion ? suggestion.check : cell.nextCheck,
               selection: { candidateId: c.id, criterionId: r.id },
-              refs,
-              basis:
+              refs: showSuggestion ? valid(suggestion.refs) : refs,
+              basis: showSuggestion ? "inference" :
                 status === "待核实"
                   ? "pending"
                   : refs.length
@@ -96,7 +100,7 @@ export function canvasView(w, canvas) {
     retrieved: [...pool.values()].filter((s) => s.id && s.url).length,
     fallback: !!canvas.fallback,
     consulted: [...consulted].filter((id) => pool.get(id)?.url).length,
-    pending: claims.filter((i) => i.basis === "pending").length,
+    pending: claims.filter((i) => i.basis === "pending" || i.status === "待核实").length,
   });
 }
 

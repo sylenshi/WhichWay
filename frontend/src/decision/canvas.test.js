@@ -1,4 +1,5 @@
 import { canvasInputKey } from "./canvas-data.js";
+import { canvasJob } from "./canvas-job.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { canvasView, galleryEntry, fallbackCanvas, evidenceRecords, publicCanvas } from "./canvas-data.js";
@@ -7,6 +8,77 @@ import { snapshotWorkspace } from "../lib/orchestrate.js";
 import { blankWorkspace } from "../state/workspace.js";
 import { reducer } from "../state/reducer.js";
 import { assembleProduct } from "../state/persistence.js";
+
+test("canvas preparation overlaps the card and final generation uses the new card and both source sets", async () => {
+  const w = fixture();
+  const calls = [];
+  const stages = [];
+  const early = Promise.withResolvers();
+  const job = canvasJob((stage) => stages.push(stage), async (body) => {
+    calls.push(body);
+    if (body.trigger.prepare) return early.promise;
+    return { revision: "1", action: "switch", sources: [] };
+  });
+  const body = { revision: "1", workspace: snapshotWorkspace(w), trigger: { auto: true, turn: "a" } };
+  job.prepare(body);
+  assert.equal(calls.length, 1);
+  w.activeCard = { kind: "choice", question: "新问题", options: [] };
+  w.sources.push({ ...w.sources[0], id: "card", url: "https://example.org/card" });
+  const final = job.finish({ ...body, workspace: snapshotWorkspace(w) }, w);
+  assert.equal(calls.length, 1);
+  early.resolve({ revision: "1", action: "prepared", template: "factors", sources: [
+    w.sources[0], { ...w.sources[0], id: "board", url: "https://example.org/board" },
+  ] });
+  const result = await final;
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].workspace.card.question, "新问题");
+  assert.deepEqual(calls[1].workspace.sources.map((s) => s.id), ["a", "b", "card", "board"]);
+  assert.equal(calls[1].trigger.template, "factors");
+  assert.equal(calls[1].trigger.auto, false);
+  assert.equal(result.sources.at(-1).id, "board");
+  assert.deepEqual(stages, []);
+});
+
+test("early preparation waits for the card and drops inapplicable templates without searching twice", async () => {
+  const stages = [];
+  const calls = [];
+  const prepared = Promise.withResolvers();
+  const job = canvasJob((stage) => {
+    stages.push(stage);
+    prepared.resolve();
+  }, async (input) => {
+    calls.push(input);
+    return input.trigger.prepare ? { revision: "1", action: "prepared", template: "matrix" } : { action: "keep" };
+  });
+  const body = { revision: "1", trigger: { auto: true } };
+  job.prepare(body);
+  await prepared.promise;
+  assert.equal(calls.length, 1);
+  assert.deepEqual(stages, ["prepared"]);
+  await job.finish(body, { ...fixture(), candidates: [] });
+  assert.equal(calls[1].trigger.template, undefined);
+  assert.equal(calls[1].trigger.auto, false);
+  assert.equal(stages.at(-1), "analyzing");
+});
+
+test("cancelled preparation never generates and a failed preparation falls back to normal scheduling", async () => {
+  const body = { revision: "1", trigger: { auto: true } };
+  const calls = [];
+  const request = async (input) => {
+    calls.push(input);
+    if (input.trigger.prepare) throw Error("offline");
+    return { action: "keep" };
+  };
+  const cancelled = canvasJob(() => {}, request);
+  cancelled.prepare(body);
+  cancelled.abort();
+  await assert.rejects(cancelled.finish(body, fixture()), { name: "AbortError" });
+  assert.equal(calls.length, 1);
+  const retry = canvasJob(() => {}, request);
+  retry.prepare(body);
+  assert.equal((await retry.finish(body, fixture())).action, "keep");
+  assert.equal(calls.at(-1), body);
+});
 
 function fixture() {
   const a = { status: "满足", summary: "支持", sourceIds: ["a"], consultedSourceIds: ["a", "b"] };

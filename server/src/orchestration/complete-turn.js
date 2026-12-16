@@ -1,7 +1,8 @@
+import { maxReplyCitations } from "../model/schema.js";
 import { coldTurns, maxColdTurns } from "./cold-start.js";
 import { guideNextCard, isGuidanceTurn } from "../guidance/index.js";
 
-export const minColdTurns = 2;
+export const minColdTurns = 3;
 const minDecisionRounds = 3;
 const maxDecisionRounds = 15;
 const decisionTriggers = new Set(["chat", "cloze-answer", "fact-batch", "choice-answer", "choice-confirm"]);
@@ -27,26 +28,8 @@ function readyDraft(foundation) {
 }
 
 function holdOpeningDraft(result, turns, openPanel) {
-  if ((openPanel || turns >= minColdTurns) && readyDraft(result.foundation)) {
-    return {
-      ...result,
-      copilot: {
-        ...result.copilot,
-        text: result.foundation.goal
-          ? "打开下方卡片进入面板，先核实关键条件，相关资料会按需补充。"
-          : "打开下方卡片进入面板，我们先明确这次决策的目标。",
-      },
-    };
-  }
-  const text = result.copilot?.text || "";
-  return {
-    ...result,
-    foundation: null,
-    copilot: {
-      ...result.copilot,
-      text: /[？?]/.test(text) ? text : "先把局面再聊清楚一点：你现在主要在比较哪几种做法？",
-    },
-  };
+  if ((openPanel || turns >= minColdTurns) && readyDraft(result.foundation)) return result;
+  return { ...result, foundation: null };
 }
 
 function continuationCard() {
@@ -220,7 +203,7 @@ export function finalizeResearch(result, parsed, request, research) {
   const selectedIds = [...new Set([...(validProposal ? evidenceIds : []), ...knownIds(parsed.copilot.sourceIds)])];
   const sources = [...new Set([...selectedIds, ...research.sources.keys()])].map((id) => research.sources.get(id));
   // 话里实际参考的来源：前端据此在气泡里出角标，与 sources 的全量列表分开。
-  const citedIds = knownIds(parsed.copilot.sourceIds);
+  const citedIds = knownIds(parsed.copilot.sourceIds).slice(0, maxReplyCitations);
   const limitations = [...new Set(research.responses.map(({ message }) => message).filter(Boolean))];
   const text = sources.length ? result.copilot.text : limitations.join(" ") || "这次没有找到可引用的资料。";
   const researchOnly = ["chat", "research"].includes(request.trigger.type);
@@ -259,7 +242,7 @@ export function completeTurn(result, { workspace, trigger }) {
     const title = firstTopic.trim().replace(/\s+/gu, "").slice(0, 8) || "我的决策";
     turn = {
       ...turn,
-      copilot: { text: "先开一份决策单。还没确定的条件可以在决策台内继续梳理。" },
+      copilot: { text: "还有些情况没聊清楚，我们可以先从你最在意的一点开始，其他的留着慢慢补。" },
       foundation: {
         title,
         goal: "",

@@ -133,7 +133,8 @@ export function formFoundation(workspace, foundation) {
     formed: true,
     ...(foundation.guided && {
       guided: true,
-      guidancePending: Boolean(foundation.goal && !(foundation.instantCard && foundation.card)),
+      guidancePending: Boolean(foundation.initialPanel || (foundation.goal && !(foundation.instantCard && foundation.card))),
+      initialPanelPending: !!foundation.initialPanel,
     }),
     decisionStage: { id: makeId("stage"), answers: [] },
     framework: "selection",

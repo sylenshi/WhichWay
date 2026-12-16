@@ -69,6 +69,7 @@
 
 ## 按任务定位代码
 
+- **模型档位**：`light`、`standard`、`strong` 分别代表弱、中、强三种能力等级的模型。开发、分析和优化时，统一按照模型能力差异和任务职责进行判断，不关注各档位底层的具体实现方式。
 - **页面和状态**：`frontend/src/` 使用 React 19、Vite 和 Tailwind CSS。对话结果合并、来源保存与证据采纳见 `state/live-turn.js`。
 - **后端和存储**：`server/src/server.js` 是 Node.js HTTP 入口，路由在 `routes/`，账号、操作日志与 SQLite 存储在 `accounts/`。涉及数据结构时检查已有工作空间能否正常读取。
 - **AI 编排**：从 `server/src/orchestration/index.js` 查看触发条件，`turns.js` 负责模型调用，`instructions.js` 管理提示词，`complete-turn.js` 校验并整理结果。改动请求或响应时，同步核对 `server/src/model/schema.js`、前端消费逻辑和 [编排协议](docs/开发/编排协议.md)。

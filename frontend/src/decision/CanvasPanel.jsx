@@ -1,9 +1,12 @@
+import { hasInterruptedCard } from "../lib/card-recovery.js";
 import { useEffect, useRef, useState } from "react";
-import { Bookmark, Download } from "lucide-react";
+import { Bookmark, Check, Download, Flag, Pencil, Ellipsis, X, Trash2 } from "lucide-react";
+import { DecisionTimeline } from "./BranchGraph.jsx";
 import { availableTemplates, templates } from "./canvas-templates.js";
 import { mergeSources } from "../state/live-turn.js";
 import { isLiveWorkspace } from "../state/index.js";
-import { requestOrchestration, snapshotWorkspace } from "../lib/orchestrate.js";
+import { snapshotWorkspace } from "../lib/orchestrate.js";
+import { canvasJob } from "./canvas-job.js";
 import {
   canvasInputKey,
   canvasView,
@@ -47,48 +50,97 @@ function ExportPreview({ view, close }) {
   );
 }
 
-function SnapshotTree({ tree, branch }) {
-  if (!tree?.length) return <small>{tree ? "暂无决策节点" : "旧快照未保存演进树"}</small>;
-  const children = new Map();
-  const ids = new Set(tree.map((node) => node.id));
-  for (const node of tree) {
-    const parent = ids.has(node.parentId) ? node.parentId : null;
-    if (!children.has(parent)) children.set(parent, []);
-    children.get(parent).push(node);
-  }
-  const render = (id) =>
-    children.has(id) && (
-      <ul>
-        {children.get(id).map((node) => (
-          <li key={node.id}>
-            <div data-unit="" aria-current={node.id === branch ? "step" : undefined}>
-              <strong>{node.title}</strong>
-              {node.answer && <span>{node.answer}</span>}
-              <small>
-                {node.draft || (node.confirmedAt ? new Date(node.confirmedAt).toLocaleString("zh-CN") : node.date)}
-              </small>
-              {node.id === branch && <b>画板来源</b>}
-            </div>
-            {render(node.id)}
-          </li>
-        ))}
-      </ul>
-    );
-  return <div className="cv-tree">{render(null)}</div>;
+function SnapshotTree({ view, print }) {
+  if (!view.tree?.length) return <small>{view.tree ? "暂无决策节点" : "旧快照未保存演进树"}</small>;
+  const nodes = view.tree.map((node) => ({
+    ...node,
+    isDraft: Boolean(node.draft),
+    isActiveDraft: node.draft === "进行中",
+    isStashedDraft: node.draft === "待继续",
+  }));
+  return (
+    <section className="cv-timeline" aria-label="决策演进树">
+      <DecisionTimeline rawNodes={nodes} focusedNodeId={view.branch} print={print} />
+    </section>
+  );
 }
 
-export function Snapshot({ view, print = false, editor }) {
+export function Snapshot({ view, print = false, editor, rename, actions }) {
+  const hasSource = view.tree?.some((node) => node.id === view.branch);
   return (
-    <div className="cv-sheet" style={{ minWidth: view.columns.length ? 190 + view.columns.length * 152 : 0 }}>
+    <div className="cv-sheet">
       <header data-unit="">
-        {editor || <h2>{view.title}</h2>}
-        <small>
-          {new Date(view.savedAt).toLocaleString("zh-CN")} · 来源 · {view.branchTitle}
-        </small>
-        <h3>决策演进树</h3>
+        <div className="cv-identity">
+          {editor || (
+            <div className="cv-title">
+              <h2>{view.title}</h2>
+              {rename}
+            </div>
+          )}
+          <small>
+            {new Date(view.savedAt).toLocaleString("zh-CN", { dateStyle: "short", timeStyle: "short" })} 保存
+            {!hasSource && view.branchTitle && " · 来源 · " + view.branchTitle}
+          </small>
+        </div>
+        {actions}
       </header>
-      <SnapshotTree tree={view.tree} branch={view.branch} />
-      <CanvasView view={view} print={print} snapshot />
+      <SnapshotTree view={view} print={print} />
+      <div className="cv-sheet-scroll">
+        <div style={{ minWidth: !print && view.columns.length ? 190 + view.columns.length * 152 : 0 }}>
+          <CanvasView view={view} print={print} snapshot />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SnapshotActions({ entry, writable, editing, send, close, openExport }) {
+  const menu = useRef(null);
+  return (
+    <div className="cv-tools">
+      {!editing && (
+        <>
+          <button className="cv-main" aria-label="导出 PDF" onClick={() => openExport(entry)}>
+            <Download />
+            <span>导出 PDF</span>
+          </button>
+          {writable && (
+            <details
+              ref={menu}
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Escape" && event.currentTarget.open) {
+                  event.preventDefault();
+                  event.currentTarget.open = false;
+                  event.currentTarget.querySelector("summary").focus();
+                }
+              }}
+            >
+              <summary aria-label="更多操作" title="更多操作">
+                <Ellipsis size={18} />
+              </summary>
+              <button
+                className="cv-delete"
+                onClick={() => {
+                  menu.current.open = false;
+                  if (window.confirm("删除这张画廊快照？原始决策记录将保留。")) {
+                    send("GALLERY_DELETE", entry.id);
+                    close();
+                  }
+                }}
+              >
+                <Trash2 />
+                删除快照
+              </button>
+            </details>
+          )}
+        </>
+      )}
+      <button className="cv-icon cv-close" aria-label="关闭" title="关闭" onClick={close}>
+        <X />
+      </button>
     </div>
   );
 }
@@ -132,29 +184,17 @@ function RenameForm({ entry, send, close }) {
 
 function Gallery({ entries, send, openExport, writable }) {
   const [editing, setEditing] = useState(false);
-  const [filter, setFilter] = useState("");
   const [id, setId] = useState(null);
   const [expanded, setExpanded] = useState(false);
   const entry = entries.find((e) => e.id === id);
-  const visible = entries.filter((e) => !filter || e.template === filter);
   return (
     <details className="cv-gallery" onToggle={(e) => setExpanded(e.currentTarget.open)}>
       <summary>我的画廊 · {entries.length}</summary>
       {expanded && (
         <>
-          <select aria-label="画廊类型" value={filter} onChange={(e) => setFilter(e.target.value)}>
-            <option value="">全部类型</option>
-            {Object.entries(templates).map(([key, name]) => (
-              <option value={key} key={key}>
-                {name}
-              </option>
-            ))}
-          </select>
-          {!visible.length && (
-            <p>{entries.length ? "没有此类型的画板。" : "保存喜欢的画板，随时回看当时的分析和依据。"}</p>
-          )}
+          {!entries.length && <p>保存喜欢的画板，随时回看当时的分析和依据。</p>}
           <div className="cv-thumbs">
-            {visible.map((e) => (
+            {entries.map((e) => (
               <button
                 key={e.id}
                 onClick={() => {
@@ -175,40 +215,85 @@ function Gallery({ entries, send, openExport, writable }) {
         </>
       )}
       {entry && (
-        <CanvasDialog title="画廊快照" close={() => setId(null)}>
-          <div className="cv-line cv-actions">
-            {writable && !editing && <button onClick={() => setEditing(true)}>重命名</button>}
-            <button disabled={editing} onClick={() => openExport(entry)}>
-              导出 PDF
-            </button>
-            {writable && (
-              <button
-                onClick={() => {
-                  if (window.confirm("删除这张画廊快照？原始决策记录将保留。")) {
-                    send("GALLERY_DELETE", entry.id);
-                    setId(null);
-                  }
-                }}
-              >
-                删除
-              </button>
-            )}
-          </div>
-          <div className="cv-sheet-scroll">
-            <Snapshot
-              view={entry}
-              editor={editing && <RenameForm entry={entry} send={send} close={() => setEditing(false)} />}
-            />
-          </div>
+        <CanvasDialog title={entry.title} customHeader close={() => setId(null)}>
+          <Snapshot
+            view={entry}
+            editor={editing && <RenameForm entry={entry} send={send} close={() => setEditing(false)} />}
+            rename={
+              writable && (
+                <button className="cv-icon" aria-label="重命名" title="重命名" onClick={() => setEditing(true)}>
+                  <Pencil />
+                </button>
+              )
+            }
+            actions={
+              <SnapshotActions
+                entry={entry}
+                writable={writable}
+                editing={editing}
+                send={send}
+                close={() => setId(null)}
+                openExport={openExport}
+              />
+            }
+          />
         </CanvasDialog>
       )}
     </details>
   );
 }
 
-export function CanvasPanel({ workspace: w, history, send, busy, readOnly, onSelect, selectedNodeId, canStore }) {
-  const [progress, setProgress] = useState("");
+const stages = { analyzing: "分析决策", searching: "检索资料", generating: "生成画板", checking: "核对引用" };
+
+export function advanceCanvas(progress, stage) {
+  if (stage === "prepared") return { ...progress, waiting: true, retry: false };
+  if (stage === "researching" || stage === "research-filtering") stage = "searching";
+  if (stage === "retrying") {
+    return { ...progress, stage: progress.stage === "checking" ? "generating" : progress.stage, retry: true };
+  }
+  if (!Object.hasOwn(stages, stage)) return progress;
+  return { stage, searched: progress.searched || stage === "searching" };
+}
+
+export function CanvasProgress({ progress }) {
+  const { stage, searched, retry, done } = progress;
+  const keys = Object.keys(stages);
+  const index = keys.indexOf(stage);
+  const label = done || (retry ? "重试中" : progress.waiting ? "等待决策卡" : stages[stage]);
+  return (
+    <div className="cv-progress" data-finished={done ? "true" : undefined} role="status" aria-label={label} title={label}>
+      {keys.map((key, i) => {
+        const skipped = (done && i > index) || (key === "searching" && !searched && (done || index > i));
+        const active = !done && i === index;
+        const complete = !skipped && (done || i < index);
+        const description = stages[key] + (skipped ? "（已跳过）" : complete ? "（已完成）" : "");
+        return (
+          <span key={key} title={description} className={skipped ? "is-skipped" : complete ? "is-done" : active ? "is-active" : ""}
+            aria-current={active ? "step" : undefined}>
+            <i>{complete && <Check size={10} strokeWidth={3} />}</i>
+            <span>{active ? label : stages[key]}</span>
+          </span>
+        );
+      })}
+      {done && (
+        <span className="is-done cv-result" aria-current="step" title={done}>
+          <i><Flag size={11} fill="currentColor" aria-hidden="true" /></i>
+          <span>{done}</span>
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function CanvasPanel({ workspace: w, history, send, busy, cardTurn, readOnly, onSelect, selectedNodeId, canStore }) {
+  const [running, setProgress] = useState(null);
   const [notice, setNotice] = useState("");
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    if (!saved) return;
+    const timer = setTimeout(() => setSaved(false), 2000);
+    return () => clearTimeout(timer);
+  }, [saved]);
   const [exportView, setExport] = useState(null);
   const live = isLiveWorkspace(w);
   const writable = live && !history.archived;
@@ -219,52 +304,73 @@ export function CanvasPanel({ workspace: w, history, send, busy, readOnly, onSel
   const turn = canvasInputKey(snapshot, branch);
   const allowed = availableTemplates(snapshot);
   const current = w.decisionCanvas;
-  const canvas = current?.hidden ? null : current || fallbackCanvas(w);
+  const initializing = editable && w.initialPanelPending;
+  const initialProgress = initializing && cardTurn?.status === "pending" &&
+    (cardTurn.stages || []).reduce((state, event) => advanceCanvas(state, event.stage), { stage: "analyzing" });
+  const progress = initialProgress || running || (!notice && current?.progress?.done && current.progress);
+  const canvas = initializing || current?.hidden ? null : current || fallbackCanvas(w);
   const view = canvasView(w, canvas);
-  const ready = editable && !busy && !!allowed.length;
+  const eligible = editable && !initializing && !!allowed.length;
+  const preparing = busy && cardTurn?.status === "pending" &&
+    ["ANSWER_CHOICE", "ANSWER_CLOZE_STEP", "ANSWER_QUESTION_BATCH", "MAKE_DECISION"].includes(cardTurn.type);
+  const failed = cardTurn?.status === "failed" || (!busy && hasInterruptedCard(w));
+  const pending = useRef(null);
+  useEffect(() => () => pending.current?.job.abort(), []);
   const latest = useRef(null);
   latest.current = { snapshot, w, send, current, branch, revision };
   const auto = w.canvasAnalyzedTurn !== turn;
   const dirty = !!w.canvasDirty || !!(current?.template && current.version !== 2 && snapshot.sources?.length);
   useEffect(() => {
-    if (!ready || (!auto && !dirty)) {
-      setProgress("");
+    const previous = pending.current;
+    pending.current = null;
+    if (!eligible || failed || (busy && !preparing) || (!auto && !dirty)) {
+      previous?.job.abort();
+      setProgress(null);
       return;
     }
-    const controller = new AbortController();
+    const { snapshot, w, current } = latest.current;
+    const body = {
+      revision,
+      workspace: snapshot,
+      trigger: {
+        type: "decision-canvas", turn, previous: current?.template, priorTitle: current?.title,
+        refresh: dirty, auto, records: evidenceRecords(w, snapshot),
+      },
+    };
+    const sameRound = previous && previous.revision === revision && previous.branch === branch &&
+      previous.id === w.id && previous.goal === snapshot.goal && !previous.job.signal.aborted;
+    if (sameRound && preparing) {
+      pending.current = previous;
+      return;
+    }
+    const reuse = sameRound && !preparing;
+    if (!reuse) previous?.job.abort();
+    const task = reuse ? previous : {
+      id: w.id, revision, branch, goal: snapshot.goal, status: { stage: "analyzing" },
+      job: canvasJob((stage) => {
+        task.status = advanceCanvas(task.status, stage);
+        setProgress(task.status);
+      }),
+    };
+    const { job } = task;
+    if (preparing) {
+      pending.current = task;
+      setProgress(task.status);
+      setNotice("");
+      job.prepare(body);
+      return;
+    }
     const timer = setTimeout(async () => {
-      const { snapshot, w, send, current, branch, revision } = latest.current;
-      setProgress("正在分析…");
+      const { send } = latest.current;
+      setProgress(task.status);
       setNotice("");
       try {
-        const result = await requestOrchestration(
-          {
-            revision,
-            workspace: snapshot,
-            trigger: {
-              type: "decision-canvas",
-              turn,
-              previous: current?.template,
-              priorTitle: current?.title,
-              refresh: dirty,
-              auto,
-              records: evidenceRecords(w, snapshot),
-            },
-          },
-          controller.signal,
-          {
-            onProgress: (stage) => {
-              if (controller.signal.aborted) return;
-              setProgress(
-                stage === "retrying" ? "正在重试画板生成…" : stage === "checking" ? "正在核对依据…" : "正在查证…",
-              );
-            },
-          },
-        );
-        if (controller.signal.aborted) return;
+        const result = await job.finish(body, w);
+        if (job.signal.aborted) return;
         if (result.revision !== revision) throw Error("stale canvas");
         const next =
           result.action === "keep" ? current : result.action === "hide" ? { hidden: true, version: 1 } : result.canvas;
+        const done = result.action === "keep" ? "保留原画板" : next?.fallback ? "已复用依据" : "已更新";
         send("CANVAS_RESULT", {
           workspaceId: w.id,
           revision,
@@ -273,22 +379,22 @@ export function CanvasPanel({ workspace: w, history, send, busy, readOnly, onSel
             ? canvasInputKey(snapshotWorkspace(mergeSources(w, result.sources)), branch)
             : turn,
           edit: w.canvasEdit,
-          canvas: next,
+          canvas: next && !next.hidden ? { ...next, progress: { ...task.status, done } } : next,
           sources: result.sources,
         });
+        setProgress(null);
       } catch {
-        if (!controller.signal.aborted) setNotice("画板更新失败，下轮将自动重试。");
-      } finally {
-        if (!controller.signal.aborted) {
-          setProgress("");
+        if (!job.signal.aborted) {
+          setProgress(null);
+          setNotice("画板更新失败，下轮将自动重试。");
         }
       }
-    }, 450);
+    }, reuse ? 0 : 450);
     return () => {
       clearTimeout(timer);
-      controller.abort();
+      job.abort();
     };
-  }, [turn, revision, auto, dirty, ready, w.canvasEdit]);
+  }, [turn, revision, branch, auto, dirty, eligible, busy, preparing, failed, w.canvasEdit]);
   const save = () => {
     const entry = galleryEntry(history, view, selectedNodeId);
     if (!canStore(entry)) {
@@ -296,33 +402,31 @@ export function CanvasPanel({ workspace: w, history, send, busy, readOnly, onSel
       return;
     }
     send("GALLERY_ADD", entry);
-    setNotice("已保存到我的画廊");
+    setSaved(true);
+    setNotice("");
   };
   if (!view && !progress && !notice && !history.canvasGallery?.length) return null;
   return (
     <section className="cv-panel" aria-label="智能辅助画板">
       {(view || progress || notice) && (
         <>
-          <div className="cv-line">
+          <div className="cv-line cv-heading">
             <strong>智能辅助画板</strong>
+            <div className="cv-status-slot">
+              {progress ? <CanvasProgress progress={progress} /> :
+                notice && <span className="cv-note" role="status" title={notice}>{notice}</span>}
+            </div>
             {view && writable && (
-              <button disabled={!!progress || (!view.rows.length && !view.items.length)} onClick={save}>
-                <Bookmark />
-                保存
+              <button aria-label="保存" disabled={(!!progress && !progress.done) || (!view.rows.length && !view.items.length)} onClick={save}>
+                {saved ? <Check /> : <Bookmark />}<span>{saved ? "已保存" : "保存"}</span>
               </button>
             )}
             {view && (
-              <button onClick={() => setExport(galleryEntry(history, view, selectedNodeId))}>
-                <Download />
-                导出 PDF
+              <button aria-label="导出 PDF" onClick={() => setExport(galleryEntry(history, view, selectedNodeId))}>
+                <Download /><span>导出 PDF</span>
               </button>
             )}
           </div>
-          {(progress || notice) && (
-            <p className="cv-note" role="status">
-              {progress || notice}
-            </p>
-          )}
           {view && <CanvasView view={view} interactive={{ workspace: w, readOnly, busy, send, onDiscuss: onSelect }} />}
         </>
       )}

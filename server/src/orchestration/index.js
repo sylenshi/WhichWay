@@ -1,6 +1,7 @@
 import { needsResearch, routeModel } from "./routing.js";
 import { withDecisionTime } from "../model/time.js";
 import { decisionCanvas } from "../board/canvas.js";
+import { initialPanel } from "./initial-panel.js";
 import { drawBoard, drawTradeoffCanvas, foundationSnapshot } from "../board/index.js";
 import {
   attachDecisionBackground,
@@ -61,7 +62,7 @@ async function runTurn(
     };
   }
   if (request.trigger.type === "decision-canvas")
-    return decisionCanvas(request, standard, modelFor(standard, "strong"), signal, meta, onProgress);
+    return decisionCanvas(request, standard, signal, meta, onProgress);
   if (request.trigger.type === "tradeoff-canvas") {
     return {
       revision: request.revision,
@@ -80,8 +81,16 @@ async function runTurn(
           : "当前决策",
   });
   if (!request.workspace.formed && request.trigger.type === "chat") {
-    const result = await coldTurn(request, env, signal, meta, onProgress, onDraft);
+    const markPanel = (turn) => turn.foundation
+      ? { ...turn, foundation: { ...turn.foundation, guided: true, initialPanel: true } }
+      : turn;
+    const result = markPanel(await coldTurn(request, env, signal, meta, onProgress,
+      onDraft && ((draft) => onDraft(markPanel(draft)))));
     return includeLegacyBoard && result.foundation ? attachBoard(request, result, signal, meta) : result;
+  }
+  if (request.trigger.type === "guide-start" && request.trigger.initialPanel && request.workspace.formed &&
+      !request.workspace.nodes?.length && !request.workspace.decisionStage?.answers?.length) {
+    return initialPanel(request, standard, signal, meta, onProgress);
   }
   if (request.trigger.type === "summary") return summaryTurn(request, env, signal, meta);
   if (request.trigger.advice) {
@@ -147,6 +156,8 @@ async function runTurn(
     needsResearch(request) &&
     !request.workspace.attachments?.length &&
     ["chat", "cloze-answer", "fact-batch", "choice-answer", "choice-confirm"].includes(request.trigger.type);
+  logEvent({ ...meta, event: "research-policy", toolChoice: canResearch ? "auto" : "none",
+    reason: guiding ? "guidance" : canResearch ? "evidence" : request.workspace.attachments?.length ? "attachment" : "no-intent" });
   const research = canResearch
     ? createResearch({
         env,

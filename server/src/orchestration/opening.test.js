@@ -12,20 +12,105 @@ const env = {
   zhihuAccessSecret: "d",
 };
 
-for (const mode of ["search", "draft", "skip", "offline", "private", "fallback"]) {
+test("a short second reply keeps the internship context and cannot open a draft", async (t) => {
+  const chat = [
+    { who: "you", text: "我在考虑要不要从腾讯的实习离职，以及下一段实习做什么" },
+    { who: "ai", text: "你更想先聊去留，还是下一段的方向？" },
+    { who: "you", text: "下一段的方向" },
+  ];
+  const text = "先看看你想换的是工作内容还是负责的范围。最近哪件事你还想继续做？";
+  let messages;
+  t.mock.method(globalThis, "fetch", async (_, options) => {
+    messages = JSON.parse(options.body).messages;
+    const output = {
+      copilot: { text },
+      foundation: {
+        title: "下一段实习",
+        goal: "找到方向",
+        table: {
+          candidates: [{ id: "a", label: "产品", explanation: "产品实习" }],
+          criteria: [{ id: "b", label: "职责", hardLine: false }],
+          cells: [],
+        },
+      },
+    };
+    return Response.json({ choices: [{ message: { content: JSON.stringify(output) } }] });
+  });
+  const result = await coldTurn(
+    { revision: "2", trigger: { type: "chat", text: chat.at(-1).text }, workspace: { formed: false, chat } },
+    { ...env, searchKeys: {} }, AbortSignal.timeout(2000), {},
+  );
+  assert.deepEqual(JSON.parse(messages[1].content).chat, chat);
+  assert.match(messages[0].content, /决策顾问/);
+  assert.equal(result.copilot.text, text);
+  assert.equal(result.foundation, null);
+});
+
+test("early searches get separate citation budgets and never need a second tool step", async (t) => {
+  const baseURL = "https://model.example.org/v1";
+  const agentEnv = { ...env, baseURL, chatURL: baseURL + "/chat/completions", model: "test", apiKey: "test" };
+  const requests = [];
+  const workspace = { formed: false, chat: [], sources: [] };
+  const cited = new Set();
+  let round = 0;
+  t.mock.method(globalThis, "fetch", async (target, options) => {
+    const body = JSON.parse(options.body);
+    if (new URL(target).origin !== new URL(baseURL).origin) {
+      const rows = Array.from({ length: 8 }, (_, i) => ({
+        Title: "岗位说明", Url: url + "/" + round + "/" + i, Summary: quote,
+      }));
+      return Response.json(body.Count ? { Result: { WebResults: rows } } : { Response: { Pages: [] } });
+    }
+    requests.push(body);
+    if (body.tools) return Response.json({
+      id: "agent", model: "test", created: 1,
+      choices: [{ index: 0, finish_reason: "tool_calls", message: {
+        role: "assistant", content: null, tool_calls: [{
+          id: "call", type: "function", function: { name: "global_search", arguments: JSON.stringify({
+            query: round === 1 ? "实习方向" : "产品实习 招聘要求",
+          }) },
+        }],
+      } }],
+    });
+    const { publicResearch } = JSON.parse(body.messages[1].content);
+    const ids = publicResearch.sources.map(({ id }) => id);
+    const copilot = { text: "可以先看岗位职责。", sourceIds: ["fake", ids[0], ...ids] };
+    return Response.json({ choices: [{ message: { content: JSON.stringify({ copilot }) } }] });
+  });
+  for (const text of ["下一段实习做些什么？", "那产品实习的要求呢？"]) {
+    round++;
+    workspace.chat.push({ who: "you", text });
+    const result = await coldTurn(
+      { revision: String(round), trigger: { type: "chat", text }, workspace },
+      agentEnv, AbortSignal.timeout(3000), {},
+    );
+    assert.equal(result.copilot.citedIds.length, 5);
+    assert.equal(result.copilot.citedIds.includes("fake"), false);
+    workspace.sources.push(...result.copilot.sources);
+    result.copilot.citedIds.forEach((id) => cited.add(id));
+  }
+  assert.equal(cited.size, 10);
+  assert.deepEqual(requests.map((r) => r.tool_choice), ["required", undefined, "required", undefined]);
+});
+
+for (const mode of ["search", "normalized", "draft", "skip", "offline", "private", "fallback"]) {
   test("cold-start Agent can choose one global search before drafting: " + mode, async (t) => {
     const baseURL = "https://model.example.org/v1";
     const agentEnv = { ...env, baseURL, chatURL: baseURL + "/chat/completions", model: "test", apiKey: "test" };
     const calls = [];
     const modelRequests = [];
     const query = "产品实习 招聘要求";
-    const text = "岗位涉及产品调研。你更想准备哪类岗位？";
+    const text = mode === "draft" ? "岗位涉及产品调研，可以先梳理一次调研经历。" : "岗位涉及产品调研。你更想准备哪类岗位？";
     const shouldSearch = ["search", "draft"].includes(mode);
     t.mock.method(globalThis, "fetch", async (target, options) => {
       const body = JSON.parse(options.body);
       if (new URL(target).origin !== new URL(baseURL).origin) {
         calls.push(new URL(target).hostname);
         assert.equal(body.Query, query);
+        if (mode === "draft") {
+          const rows = Array.from({ length: 8 }, (_, i) => ({ Title: "岗位要求", Url: url + "/" + i, Summary: quote }));
+          return Response.json(body.Count ? { Result: { WebResults: rows } } : { Response: { Pages: [] } });
+        }
         return body.Count
           ? Response.json({ Result: { WebResults: [{ Title: "岗位要求", Url: url, Summary: quote }] } })
           : Response.json({ Response: { Pages: [{ title: "岗位要求", url, passage: quote }] } });
@@ -47,11 +132,13 @@ for (const mode of ["search", "draft", "skip", "offline", "private", "fallback"]
           }],
         }, "tool_calls");
       }
-      const toolMessage = body.messages.find(({ role }) => role === "tool");
-      const sources = toolMessage ? JSON.parse(toolMessage.content).sources : [];
+      if (mode === "normalized") return complete({ content: "```json\n" + JSON.stringify({ copilot: text }) + "\n```" });
+      const toolMessage = !tools.length && JSON.parse(body.messages[1].content).publicResearch;
+      const sources = toolMessage?.sources || [];
       const sourceIds = [...(sources || []).map(({ id }) => id), "invented"];
       const output = { copilot: { text, sourceIds } };
       if (mode === "draft" && toolMessage) {
+        output.copilot.sourceIds = sources.slice(-2).map(({ id }) => id);
         output.foundation = {
           title: "产品实习",
           goal: "拿到产品实习",
@@ -64,12 +151,12 @@ for (const mode of ["search", "draft", "skip", "offline", "private", "fallback"]
           },
         };
       } else if (mode === "draft") {
-        const [{ id }] = JSON.parse(body.messages[1].content).sources;
+        const candidates = JSON.parse(body.messages[1].content).sources;
         return complete({ content: JSON.stringify({ brief: {
           situation: "你正在准备实习。",
           finding: "岗位涉及产品调研。",
           nextStep: "可以整理调研经历。",
-          references: [{ sourceId: id, quote }],
+          references: candidates.map(({ id }) => ({ sourceId: id, quote })),
         } }) });
       }
       return complete({ content: JSON.stringify(output) });
@@ -78,12 +165,13 @@ for (const mode of ["search", "draft", "skip", "offline", "private", "fallback"]
     const result = await coldTurn(
       {
         revision: "1",
-        trigger: { type: "chat", text: mode === "offline" ? "产品实习，不用联网" : "能查一下产品实习的岗位要求吗？" },
-        workspace: { formed: false, coldStartTurns: mode === "draft" ? 2 : 1, chat: [] },
+        trigger: { type: "chat", text: mode === "offline" ? "产品实习，不用联网" : "我想做产品实习，怎么准备？" },
+        workspace: { formed: false, coldStartTurns: mode === "draft" ? 3 : 1, chat: [] },
       },
       agentEnv, AbortSignal.timeout(3000), {},
     );
     if (mode === "draft") {
+      assert.equal(result.copilot.text, text);
       assert.equal(result.foundation.brief.finding, "岗位涉及产品调研。");
       assert.equal(modelRequests.length, 3);
     } else {
@@ -93,12 +181,22 @@ for (const mode of ["search", "draft", "skip", "offline", "private", "fallback"]
     assert.deepEqual(calls.sort(), shouldSearch ? ["api.wsa.cloud.tencent.com", "open.feedcoopapi.com"] : []);
     assert.equal(Boolean(modelRequests[0].tools?.length), mode !== "offline");
     if (shouldSearch) {
-      assert.equal(modelRequests[1].tool_choice, "none");
-      assert.deepEqual(result.copilot.sources.map((source) => source.url), [url]);
-      assert.deepEqual(result.copilot.citedIds, [result.copilot.sources[0].id]);
+      if (mode === "search") assert.equal(modelRequests[0].tool_choice, "required");
+      assert.equal(modelRequests[1].tools, undefined);
+      assert.equal(modelRequests[1].response_format.type, "json_object");
+      if (mode === "draft") {
+        const ids = result.copilot.sources.map(({ id }) => id);
+        assert.equal(ids.length, 8);
+        assert.deepEqual(result.copilot.citedIds, [...ids.slice(-2), ...ids.slice(0, 3)]);
+        assert.equal(result.foundation.brief.references.length, 5);
+      } else {
+        assert.deepEqual(result.copilot.sources.map((source) => source.url), [url]);
+        assert.deepEqual(result.copilot.citedIds, [result.copilot.sources[0].id]);
+      }
     } else {
       assert.equal(result.copilot.citedIds, undefined);
     }
+    if (mode === "normalized") assert.equal(modelRequests.length, 1);
     if (mode === "fallback") assert.equal(modelRequests[1].tools, undefined);
   });
 }
@@ -163,7 +261,7 @@ for (const mode of [
               situation: "你正在准备实习。",
               finding: "岗位涉及用户调研。",
               nextStep: "可梳理调研经历。",
-              references: input.sources.slice(0, mode === "excess" ? 4 : 3).map(({ id }, index) => ({
+              references: input.sources.slice(0, mode === "excess" ? 6 : 5).map(({ id }, index) => ({
                 quote: mode === "invalid" ? "没有出现在检索摘要里的内容" : quote,
                 sourceId: mode === "duplicate" ? input.sources[0].id : mode === "unknown" && index ? "fake" : id,
               })),
@@ -195,7 +293,7 @@ for (const mode of [
       {
         revision: "2",
         trigger: { type: "chat", text: mode === "offline" ? "产品实习，不用联网" : "产品实习" },
-        workspace: { formed: false, coldStartTurns: mode === "first" ? 1 : 2, chat: [] },
+        workspace: { formed: false, coldStartTurns: mode === "first" ? 1 : 3, chat: [] },
       },
       env,
       AbortSignal.timeout(2000),
@@ -226,7 +324,7 @@ for (const mode of [
     assert.equal(result.foundation.publicQuery, undefined);
     if (mode === "ok" || mode === "limit" || mode === "single") {
       assert.equal(result.copilot.sources.length, mode === "limit" ? 10 : 1);
-      assert.equal(result.foundation.brief.references.length, mode === "limit" ? 3 : 1);
+      assert.equal(result.foundation.brief.references.length, mode === "limit" ? 5 : 1);
       assert.deepEqual(
         result.copilot.citedIds,
         result.foundation.brief.references.map((ref) => ref.sourceId),

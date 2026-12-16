@@ -12,6 +12,7 @@ import {
   loadState,
   reducer,
 } from "../state/index.js";
+import { claimRecovery, hasInterruptedCard, requestNextCard } from "../lib/card-recovery.js";
 import { automaticWrapUpDue } from "../lib/decision-stage.js";
 import { formatCredits } from "../lib/credits.js";
 import { pagePath, pageRoute } from "../lib/page-routes.js";
@@ -262,6 +263,8 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
     const currentWorkspace = () => stateRef.current.workspaces.find((item) => item.id === workspaceId);
     const revision = String(workspace.revision || 0);
     const branchKey = branchKeyOf(workspace);
+    const nextCard = hasInterruptedCard(workspace) &&
+      ["MAKE_DECISION", "ANSWER_CHOICE", "ANSWER_CLOZE_STEP", "ANSWER_QUESTION_BATCH", "REQUEST_NEXT_STAGE_CARD"].includes(type);
     const speak = type === "SEND_CHAT" || type === "REQUEST_RESEARCH";
     pendingTurns.current.get(workspaceId)?.controller.abort();
     openingJobs.current.get(workspaceId)?.abort();
@@ -308,7 +311,7 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
           return next;
         });
       };
-      const result = await requestOrchestration(
+      const request = () => requestOrchestration(
         {
           revision,
           trigger: triggerFrom(type, payload, workspace),
@@ -318,6 +321,18 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
         controller.signal,
         { onProgress, onTurn },
       );
+      const result = nextCard
+        ? await requestNextCard(request, {
+            workspace,
+            signal: controller.signal,
+            stillCurrent: () => {
+              const current = currentWorkspace();
+              return isCurrent() && hasInterruptedCard(current) && String(current.revision || 0) === revision &&
+                branchKeyOf(current) === branchKey;
+            },
+            onReconnect: () => onProgress("reconnecting"),
+          })
+        : await request();
       if (preview && result.revision === revision && result.copilot?.sources?.length) {
         const current = currentWorkspace();
         if (current && !current.archived && branchKeyOf(current) === branchKey && current.revision === preview.revision)
@@ -331,6 +346,7 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
       if (!isCurrent()) return;
       const current = currentWorkspace();
       if (!current || current.archived) return;
+      if (nextCard && (branchKeyOf(current) !== branchKey || String(current.revision || 0) !== revision)) return;
       if (String(current.revision || 0) !== revision) {
         const closed = current.closure && current.closure.status !== "draft";
         if (attempt < 1 && !closed) return runTurn(current, type, payload, attempt + 1);
@@ -346,6 +362,7 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
       }
     } catch (error) {
       if (isCurrent()) {
+        if (nextCard) claimRecovery(workspace);
         const message = orchestrationErrorMessage(error);
         if (speak) failChatTurn(workspaceId, revision, type, message);
         else
@@ -421,6 +438,10 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
     }
     if (workspace && isLiveWorkspace(workspace) && orchestrated) {
       if (pending) return;
+      if (type === "REQUEST_NEXT_STAGE_CARD" && hasInterruptedCard(workspace)) {
+        void runTurn(workspace, type);
+        return;
+      }
       const next = dispatch({ type, payload });
       const nextWorkspace = next.workspaces.find((item) => item.id === next.activeWorkspaceId);
       if (nextWorkspace === workspace) return;
@@ -452,13 +473,17 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
     }
     setSummaryPreviews((previous) => ({ ...previous, [workspaceId]: null }));
   };
+  const interrupted = !selectedNodeId && hasInterruptedCard(w);
   const needsGuidance = canStartDecisionGuidance(w);
   const needsAutomaticWrapUp = isLiveWorkspace(w) && !w.archived && automaticWrapUpDue(w);
   useEffect(() => {
     if (view.type !== "workspace" || activeTurn || pendingTurns.current.has(w.id)) return;
-    if (needsAutomaticWrapUp) send("REQUEST_NEXT_STAGE_CARD");
+    if (interrupted) {
+      // 已保存的选择和事实只用于重建请求，不再执行提交回答的 reducer。
+      if (claimRecovery(w)) void runTurn(w, "REQUEST_NEXT_STAGE_CARD");
+    } else if (needsAutomaticWrapUp) send("REQUEST_NEXT_STAGE_CARD");
     else if (needsGuidance) send("START_DECISION_GUIDANCE");
-  }, [view.type, needsAutomaticWrapUp, needsGuidance, activeTurn?.status, w.id]);
+  }, [view.type, needsAutomaticWrapUp, needsGuidance, interrupted, activeTurn?.status, w.id, w.revision]);
   const cardTurn =
     activeTurn &&
     !["SEND_CHAT", "REQUEST_RESEARCH", "REQUEST_WRAP_UP"].includes(activeTurn.type) &&

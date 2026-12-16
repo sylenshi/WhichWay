@@ -1,3 +1,4 @@
+import { describeOutput, syntaxDetails } from "./diagnostics.js";
 import { logEvent } from "./log.js";
 import { timeInstructions } from "./time.js";
 import { chargeModelCall } from "../billing/index.js";
@@ -31,7 +32,7 @@ export function modelProviderOptions(env) {
 export async function generateModelJson(env, instructions, schema, input, signal, maxOutputTokens) {
   const start = Date.now();
   let outcome = "ok";
-  const stats = { maxOutputTokens: outputLimit(maxOutputTokens) };
+  const stats = { format: "json_object", maxOutputTokens: outputLimit(maxOutputTokens) };
   try {
     return await sendJson(env, instructions, schema, input, signal, stats);
   } catch (error) {
@@ -73,6 +74,7 @@ async function sendJson(env, instructions, schema, input, signal, stats) {
   });
   stats.httpStatus = response.status;
   if (!response.ok) throw new Error(`Model HTTP ${response.status}`);
+  stats.stage = "http-json";
   const data = await response.json();
   chargeModelCall(
     env.tier,
@@ -85,15 +87,35 @@ async function sendJson(env, instructions, schema, input, signal, stats) {
   );
   const content = data.choices?.[0]?.message?.content;
   stats.finishReason = data.choices?.[0]?.finish_reason;
-  stats.visibleChars = typeof content === "string" ? content.length : 0;
+  Object.assign(stats, describeOutput(content, content, env.debugJson));
+  stats.stage = "content";
   stats.inputTokens = data.usage?.prompt_tokens;
   stats.reasoningTokens = data.usage?.completion_tokens_details?.reasoning_tokens;
   stats.outputTokens = data.usage?.completion_tokens;
-  if (!content) throw new Error("Model did not return JSON");
-  const value = JSON.parse(content);
+  if (typeof content !== "string") throw new Error("Model did not return JSON");
+  return parseModelJson(content, schema, stats, env.debugJson);
+}
+
+export function parseModelJson(content, schema, stats = {}, debug = false) {
+  const raw = content.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, "$1");
+  stats.stage = "json";
+  stats.fenced = raw !== content.trim();
+  let value;
+  try {
+    value = JSON.parse(raw);
+  } catch (error) {
+    Object.assign(stats, syntaxDetails(error, raw, debug));
+    throw error;
+  }
+  stats.stage = "schema";
+  if (schema.shape?.copilot && typeof value?.text === "string" && value.copilot == null)
+    value.copilot = { text: value.text, sourceIds: value.sourceIds };
   if (schema.shape?.copilot && typeof value?.copilot === "string" && value.copilot.trim()) {
     value.copilot = { text: value.copilot.trim() };
     stats.normalizedCopilot = true;
   }
-  return schema.parse(value);
+  if (schema.shape?.copilot && value?.copilot?.sourceIds === null) delete value.copilot.sourceIds;
+  const result = schema.parse(value);
+  stats.stage = "complete";
+  return result;
 }

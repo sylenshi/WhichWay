@@ -200,7 +200,7 @@ export const blankWorkspace = (id) => ({
       sentAt: new Date().toISOString(),
       who: "ai",
       steps: [],
-      text: "你接下来想实现什么目标，或者正在比较哪几条路？说说你最拿不准的地方。",
+      text: "你好，我是小径。最近有什么事让你拿不定主意？不用先想好有哪些选项，从让你纠结的那一刻说起就好。",
     },
   ],
 });

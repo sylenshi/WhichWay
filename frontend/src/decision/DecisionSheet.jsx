@@ -94,6 +94,7 @@ export function DecisionSheet({
         history={history}
         send={send}
         busy={busy}
+        cardTurn={cardTurn}
         readOnly={comparisonReadOnly}
         onSelect={onSelect}
         selectedNodeId={selectedNodeId}

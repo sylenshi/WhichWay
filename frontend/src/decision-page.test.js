@@ -703,6 +703,16 @@ test("card submissions replace the decision card and keep their status out of th
   });
   assert.match(failed, /当前进度已保存。连接已断开/);
   assert.match(failed, /重试生成/);
+  const reconnecting = render(DecisionSheet, {
+    ...props, cardTurn: { status: "pending", stages: ["reconnecting"] },
+  });
+  assert.match(reconnecting, /正在重新连接.*自动重试一次/);
+  const restored = render(DecisionSheet, {
+    ...props, readOnly: false,
+    workspace: { ...workspace, id: "live-interrupted", demoScenario: undefined, showcase: undefined, formed: true,
+      pendingNodeTitle: true, decision: {choiceId: "job"}, activeCard: null, pendingQuestions: [] },
+  });
+  assert.match(restored, /下一步尚未生成.*你的选择已保存.*重试生成/);
 });
 
 test("a failed summary keeps the current card and gives the actual error", () => {
@@ -919,21 +929,31 @@ test("cold start offers direct entry after one message and recovers old over-lim
   assert.doesNotMatch(show(0), /直接进入决策面板/);
   assert.match(show(1), /直接进入决策面板/);
   assert.match(show(4), /直接进入决策面板/);
-  assert.doesNotMatch(show(4), /向问径发消息/);
+  assert.match(show(4), /向问径发消息/);
+  assert.match(show(6), /直接进入决策面板/);
+  assert.doesNotMatch(show(6), /向问径发消息/);
   assert.doesNotMatch(show(4, true), /直接进入决策面板/);
 });
 
-test("third-turn draft keeps the entry and removes further questions", () => {
+test("fifth-turn draft keeps the entry and removes further questions", () => {
   const insight = { id: "draft", status: "待确认", crystallize: "foundation", foundation: { title: "求职" } };
   const html = render(Icebreaker, {
-    workspace: { coldStartTurns: 3, chat: [{ id: "m", who: "ai", text: "准备好了", insight }] },
+    workspace: {
+      coldStartTurns: 5,
+      sources: [{ id: "job", title: "岗位说明", url: "https://example.org/job", text: "调研" }],
+      chat: [{ id: "m", who: "ai", text: "可以先整理调研案例。", citedIds: ["job"], insight }],
+    },
     send() {},
   });
   assert.match(html, /进入决策面板/);
+  assert.match(html, /引用 1：岗位说明/);
   assert.doesNotMatch(html, /继续聊聊|向问径发消息/);
 });
 
 test("admin page renders the tabbed sections and overview inside the app shell", () => {
+  const usage = render(AdminPage, { section: "usage" });
+  assert.match(usage, /异常或重试/);
+  assert.match(usage, /无检索记录/);
   const html = render(AdminPage, {});
   assert.match(html, /管理后台/);
   assert.match(html, /aria-current="page"/);
@@ -956,6 +976,41 @@ test("login page keeps guest browsing without the retired demo entry", () => {
   assert.ok(!html.includes("体验账号"));
 });
 
+test("canvas progress skips unused search and handles retry and completion", async () => {
+  const { CanvasProgress, advanceCanvas } = await server.ssrLoadModule("/src/decision/CanvasPanel.jsx");
+  const start = { stage: "analyzing" };
+  const generate = advanceCanvas(start, "generating");
+  assert.match(render(CanvasProgress, { progress: generate }), /检索资料（已跳过）/);
+  const retry = advanceCanvas(advanceCanvas(generate, "checking"), "retrying");
+  assert.equal(retry.stage, "generating");
+  assert.match(render(CanvasProgress, { progress: retry }), /重试中/);
+  const searched = ["searching", "researching", "generating", "checking"].reduce(advanceCanvas, start);
+  const html = render(CanvasProgress, { progress: { ...searched, done: "已更新" } });
+  assert.match(html, /分析决策.*检索资料.*生成画板.*核对引用.*cv-result.*<span>已更新/);
+  assert.doesNotMatch(html, /is-active|is-skipped/);
+  for (const done of ["已更新", "保留原画板"]) {
+    const matrix = render(CanvasProgress, { progress: { ...start, done } });
+    assert.equal(matrix.match(/is-skipped/g).length, 3);
+    assert.equal(matrix.match(/is-done/g).length, 2);
+    assert.match(matrix, /分析决策.*检索资料.*生成画板.*核对引用/);
+    assert.equal(matrix.match(/aria-current="step"/g).length, 1);
+    assert.match(matrix, /cv-result" aria-current="step".*lucide-flag/);
+    assert.ok(matrix.includes(`<span>${done}</span>`));
+  }
+});
+
+test("a reopened canvas keeps its completed progress without an active request", async () => {
+  const { CanvasPanel } = await server.ssrLoadModule("/src/decision/CanvasPanel.jsx");
+  const { blankWorkspace } = await server.ssrLoadModule("/src/state/workspace.js");
+  const workspace = { ...blankWorkspace("test"), formed: true, decisionCanvas: {
+    version: 2, template: "factors", title: "条件", items: [],
+    progress: { stage: "checking", searched: true, done: "已更新" },
+  } };
+  const html = render(CanvasPanel, { workspace, history: workspace });
+  assert.match(html, /智能辅助画板.*分析决策.*检索资料.*生成画板.*已更新/);
+  assert.doesNotMatch(html, /is-active/);
+});
+
 test("gallery and PDF use the same frozen decision tree and board with linked PDF citations", async () => {
   const { Snapshot } = await server.ssrLoadModule("/src/decision/CanvasPanel.jsx");
   const view = {
@@ -967,10 +1022,19 @@ test("gallery and PDF use the same frozen decision tree and board with linked PD
   for (const print of [false, true]) {
     const html = render(Snapshot, {view, print});
     assert.match(html, /重命名后的画板.*决策演进树.*起点.*aria-current="step".*选择乙.*条件分支图.*\[1\]/);
-    assert.doesNotMatch(html, /查看来源节点|返回当前推进/);
+    assert.match(html, /decision-graph-canvas.*decision-edge in-lineage.*画板来源/);
+    assert.doesNotMatch(html, /查看来源节点|返回当前推进|cv-tree|<button[^>]*data-node-id|<h3>决策演进树/);
     if (print) assert.match(html, /引用来源.*href="https:\/\/example.org\/source"/);
     else assert.match(html, /查看依据 公开报告/);
   }
+  const tree = Array.from({length: 9}, (_, i) => ({
+    id: String(i), parentId: String(i - 1), title: "步骤" + i, draft: i === 8 ? "进行中" : undefined,
+  }));
+  tree.push({id: "alt", parentId: "0", title: "其他分支", draft: "待继续"});
+  const wide = render(Snapshot, {view: {...view, tree, branch: "8"}, print: true});
+  assert.match(wide, /zoom:0\./);
+  assert.match(wide, /decision-edge off-lineage draft/);
+  assert.match(wide, /selected in-lineage .*draft-node.*画板来源.*stashed-draft-node/s);
   assert.match(render(Snapshot, {view: {...view, tree: undefined}}), /选择乙.*旧快照未保存演进树/);
 });
 

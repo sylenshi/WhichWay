@@ -4,6 +4,7 @@ export const clearedBranchAdvice = {
   choiceAdvice: null,
   clozeAdvice: null,
   guidancePending: false,
+  initialPanelPending: false,
 };
 const fields = [
   "demoScenario",

@@ -219,24 +219,24 @@ export function appendOrchestration(
   const collected = mergeSources(workspace, sources);
   let next = collected.formed ? applyTableProposals(collected, proposals) : collected;
   const messages = [];
+  const citations = citedIds?.length ? { citedIds } : {};
   if (!workspace.formed && foundation) {
     // 刚收起过一份基本相同的草案：这一份不整卡弹出，只在输入框上方留一条可点开的提示。
     const quiet =
       isSameDraft(workspace.foundationDismissed, draftSignature(foundation)) && coldTurns(workspace) < maxColdTurns;
-    messages.push(
-      chatLine("ai", text, {
-        id: makeId("insight"),
-        status: "待确认",
-        crystallize: "foundation",
-        foundation,
-        ...(quiet && { quiet: true }),
-        revision: String(workspace.revision || 0),
-        visualization,
-        title: foundation.title,
-        question: foundation.title,
-        sourceText: foundation.goal || text,
-      }),
-    );
+    const message = chatLine("ai", text, {
+      id: makeId("insight"),
+      status: "待确认",
+      crystallize: "foundation",
+      foundation,
+      ...(quiet && { quiet: true }),
+      revision: String(workspace.revision || 0),
+      visualization,
+      title: foundation.title,
+      question: foundation.title,
+      sourceText: foundation.goal || text,
+    });
+    messages.push({ ...message, ...citations });
   } else if (speak && text) {
     const selectedIds = new Set(evidenceProposal?.sourceIds || []);
     const evidence = (sources || []).filter(({ id }) => selectedIds.has(id));
@@ -253,10 +253,7 @@ export function appendOrchestration(
         next = applyResearchEvidence(next, pending);
       }
     }
-    messages.push({
-      ...chatLine("ai", text),
-      ...(citedIds?.length && { citedIds }),
-    });
+    messages.push({ ...chatLine("ai", text), ...citations });
   }
   if (!messages.length) return next;
   return { ...next, chat: [...(next.chat || []), ...messages] };

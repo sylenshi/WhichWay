@@ -59,7 +59,7 @@ export async function respondToOrchestrate(req, res, path) {
     return;
   }
   recordAudit({ req, kind: "use", action: parsed.data.trigger.type });
-  const id = crypto.randomUUID().slice(0, 8);
+  const id = crypto.randomUUID();
   const started = Date.now();
   const meta = {
     id,
@@ -105,7 +105,12 @@ export async function respondToOrchestrate(req, res, path) {
       finish(502, { error: "这次回复与当前进度不匹配，请重试。", reason: "revision" });
       return;
     }
-    logEvent({ ...meta, event: "finish", outcome: "ok", durationMs: Date.now() - started });
+    const cited = new Set(result.copilot?.citedIds || []);
+    for (const ref of result.foundation?.brief?.references || []) cited.add(ref.sourceId);
+    logEvent({
+      ...meta, event: "finish", outcome: "ok", durationMs: Date.now() - started,
+      hasDraft: Boolean(result.foundation), sourceCount: result.copilot?.sources?.length || 0, citedCount: cited.size,
+    });
     finish(200, result);
   } catch (error) {
     const reason = error?.reason || (signal.aborted ? "timeout" : "upstream");

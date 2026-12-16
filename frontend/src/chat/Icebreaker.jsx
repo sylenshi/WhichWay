@@ -10,7 +10,7 @@ import {
   documentOnlyMessage,
   useDocumentAttachment,
 } from "../documents/DocumentAttachment.jsx";
-import { ResearchSources } from "../documents/SourceLibrary.jsx";
+import { InlineCitations, ResearchSources } from "../documents/SourceLibrary.jsx";
 import { ComposerSendButton } from "./Composer.jsx";
 import { InsightCard } from "./InsightCard.jsx";
 
@@ -95,6 +95,7 @@ export function Icebreaker({
               <div className="cabin-bubble">
                 <p>{m.text}</p>
                 <SentDocument attachment={m.attachment} />
+                <InlineCitations workspace={workspace} ids={m.citedIds} />
                 <ResearchSources sources={m.sources} />
               </div>
               {m.insight && !m.insight.quiet && !workspace.archived && (!readOnly || onOpenExample) && (

@@ -1,4 +1,6 @@
 import { coldTurns, maxColdTurns } from "../chat/cold-start.js";
+import { snapshotWorkspace } from "../lib/orchestrate.js";
+import { canvasInputKey } from "../decision/canvas-data.js";
 import { applyMemoryEdits, emptyMemoryProfile, mergeMemoryEntries } from "../lib/memory-profile.js";
 import { clearedBranchAdvice, decisionSnapshot, ensureDecisionHistory } from "../lib/decision-history.js";
 import { automaticWrapUpDue, decisionRoundCount, limitStageCard } from "../lib/decision-stage.js";
@@ -1316,6 +1318,14 @@ export function reducer(state, action) {
           }
           if (!next.pendingQuestions?.length && (p.card || next.awaitingNextCard || w.pendingNodeTitle)) {
             next = { ...next, ...cardFields(limitStageCard(next, p.card)) };
+          }
+          if (w.initialPanelPending && p.card) {
+            next.initialPanelPending = false;
+            if (p.initialCanvas) {
+              next.decisionCanvas = p.initialCanvas;
+              next.canvasAnalyzedTurn = canvasInputKey(snapshotWorkspace(next), next.draftBaseId || next.headDecisionId || "");
+              next.canvasDirty = false;
+            }
           }
           if (next.choiceAdvice && next.choiceAdvice.question !== next.question) next = { ...next, choiceAdvice: null };
           if (next.clozeAdvice) {

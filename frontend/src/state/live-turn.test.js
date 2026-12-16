@@ -1,9 +1,11 @@
+import { hasInterruptedCard } from "../lib/card-recovery.js";
 import { mergeSources } from "./live-turn.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { assembleProduct, productState, reducer } from "./index.js";
 import { decisionSnapshot, workspaceAtDecision } from "../lib/decision-history.js";
 import { snapshotWorkspace, triggerFrom } from "../lib/orchestrate.js";
+import { canvasInputKey, canvasView } from "../decision/canvas-data.js";
 
 const active = (state) => state.workspaces.find((workspace) => workspace.id === state.activeWorkspaceId);
 const send = (state, type, payload) => reducer(state, { type, payload });
@@ -371,17 +373,25 @@ test("a dismissed opening draft stops popping up as a card until it really chang
     },
   });
   assert.equal(active(state).chat.at(-1).insight.quiet, undefined);
-  // 第 3 轮起不再降频：哪怕和收起的那份一样，草案也整卡弹出，输入随即锁定。
+  // 第 5 轮起不再降频：哪怕和收起的那份一样，草案也整卡弹出，输入随即锁定。
   const late = structuredClone(state);
-  active(late).coldStartTurns = 2;
-  const sent = send(late, "SEND_CHAT", "再说说。");
+  active(late).coldStartTurns = 3;
+  const fourth = send(late, "SEND_CHAT", "还想看别的方向。");
+  assert.equal(active(fourth).coldStartTurns, 4);
+  const sent = send(fourth, "SEND_CHAT", "再说说。");
   state = send(sent, "APPLY_TURN", {
     revision: String(active(sent).revision),
-    copilot: { text: "先开起来。" },
+    copilot: {
+      text: "岗位要求里提到了调研，可以先整理一个调研案例。",
+      sources: [{ id: "job", title: "岗位说明", url: "https://example.org/job", text: "调研" }],
+      citedIds: ["job"],
+    },
     foundation,
   });
   assert.equal(active(state).chat.at(-1).insight.quiet, undefined);
-  assert.equal(active(state).coldStartTurns, 3);
+  assert.equal(active(state).coldStartTurns, 5);
+  assert.deepEqual(active(state).chat.at(-1).citedIds, ["job"]);
+  assert.ok(active(state).sources.some(({ id }) => id === "job"));
   assert.deepEqual(send(state, "SEND_CHAT", "还想再聊一句"), state);
 });
 
@@ -410,6 +420,11 @@ test("confirming a choice records the card title before the model opens the next
   assert.equal(workspace.decision.choiceName, "直接准备秋招");
   assert.equal(workspace.decisionNodes.length, 1);
   assert.equal(workspace.pendingNodeTitle, true);
+  const restored = active(assembleProduct(JSON.parse(JSON.stringify(state))));
+  assert.ok(hasInterruptedCard(restored));
+  assert.deepEqual(triggerFrom("REQUEST_NEXT_STAGE_CARD", null, restored), {
+    type: "choice-confirm", choiceId: "job", choiceLabel: "直接准备秋招", rationale: "先把实习做实",
+  });
   const chatLength = workspace.chat.length;
   state = send(state, "APPLY_TURN", {
     revision: String(workspace.revision),
@@ -421,6 +436,7 @@ test("confirming a choice records the card title before the model opens the next
   workspace = active(state);
   assert.equal(workspace.chat.length, chatLength);
   assert.equal(workspace.decision, null);
+  assert.equal(hasInterruptedCard(workspace), false);
   assert.equal(workspace.decisionNodes[0].title, "春季精力安排");
   assert.equal(workspace.decisionNodes.length, 1);
   assert.equal(workspace.pendingQuestions[0].id, "q1");
@@ -642,6 +658,7 @@ test("redoing a saved batch reopens its original questions and creates a sibling
   assert.equal(first.title, firstCard.title);
   assert.equal(first.parentId, null);
   assert.equal(snapshotWorkspace(active(state)).decisionRounds, 1);
+  assert.ok(hasInterruptedCard(active(state)));
   assert.equal(triggerFrom("REQUEST_NEXT_STAGE_CARD", null, active(state)).answers.length, 2);
   state = send(state, "APPLY_TURN", {
     revision: String(active(state).revision),
@@ -1059,6 +1076,35 @@ test("time metadata travels only on the active branch and survives the recent ch
   assert.equal(snapshot.chat.at(-1).sentAt,w.chat.at(-1).sentAt);
   assert.deepEqual(snapshot.timeMentions,[{sentAt:createdAt,expression:"明年3月"}]);
   assert.ok(!JSON.stringify(snapshot).includes("私密项目"));
+});
+
+test("both entry paths wait for the shared panel result and avoid a second canvas job", () => {
+  for (const openPanel of [true, false]) {
+    let state = send(productState(), "SEND_CHAT", "实习方向");
+    const draft = { ...foundation, goal: openPanel ? "" : foundation.goal, guided: true, initialPanel: true, instantCard: true };
+    state = send(state, "APPLY_TURN", { revision: "1", openPanel, copilot: { text: "草案" }, foundation: draft });
+    if (!openPanel) state = send(state, "ACCEPT_INSIGHT", active(state).chat.at(-1).insight.id);
+    assert.equal(active(state).pendingQuestions.length, 0);
+    state = send(state, "START_DECISION_GUIDANCE");
+    const before = active(state);
+    assert.deepEqual(triggerFrom("START_DECISION_GUIDANCE", null, before), { type: "guide-start", initialPanel: true });
+    const source = { id: "s", url: "https://example.org/job", title: "公告", kind: "网页", text: "岗位内容" };
+    const suggestion = { candidateId: "study", criterionId: "time", text: "初步比较", refs: ["s"] };
+    const canvas = { template: "matrix", version: 2, preliminary: [suggestion], consulted: ["s"] };
+    const response = { revision: String(before.revision), card: foundation.card, initialCanvas: canvas,
+      copilot: { text: "已整理", sources: [source] } };
+    assert.equal(active(send(state, "APPLY_TURN", { ...response, revision: "0" })), before);
+    const next = active(send(state, "APPLY_TURN", response));
+    assert.equal(next.initialPanelPending, false);
+    assert.equal(next.pendingQuestions[0].id, "q1");
+    assert.equal(next.canvasAnalyzedTurn, canvasInputKey(snapshotWorkspace(next), ""));
+    assert.equal(next.canvasDirty, false);
+    assert.deepEqual(next.cells, before.cells);
+    const cell = canvasView(next, next.decisionCanvas).rows[0].cells[0];
+    assert.equal(cell.basis, "inference");
+    assert.deepEqual(cell.refs, ["s"]);
+    assert.equal(cell.text, "初步比较");
+  }
 });
 
 test("instant opening card survives late evidence and rejects stale versions", () => {

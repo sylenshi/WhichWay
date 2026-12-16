@@ -1,5 +1,4 @@
 import { modelFor } from "../model/env.js";
-import { coldTurns } from "./cold-start.js";
 
 const evidenceNeed =
   /查证|核实|搜索|检索|最新|政策|截止|官网|要求|门槛|薪资|学费|排名|分数线|数据来源|招聘信息|查一下|帮我查|查查|搜一下|查一查|报名|录取|分数|多少钱|什么时候|待遇|就业率|查资料|联网|验证|口碑|申请条件/;
@@ -46,7 +45,6 @@ export function routeModel(request, standard) {
   if (t.type === "research" || (w.formed && t.type === "chat" && needsResearch(request) && !complex.test(t.text)))
     return capEffort(modelFor(standard, "strong"), "high");
   if (t.type === "summary" || (t.advice && w.card?.kind !== "cloze-set")) return modelFor(standard, "strong");
-  if (!w.formed && !t.openPanel && coldTurns(w) < 2 && !w.attachments?.length) return modelFor(standard, "light");
   const text = [t.text, t.value, t.choiceLabel, ...(t.answers || []).map((a) => a.value)].join(" ");
   // 简短日程附带一句取舍说明时，仍按普通任务处理。其他复杂信号保留。
   const intent = t.type === "chat" && text.length < 120 && declinesResearch(text) && /日程|时间表|时间安排|小时|分钟/.test(text)

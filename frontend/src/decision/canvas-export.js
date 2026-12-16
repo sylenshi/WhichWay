@@ -1,3 +1,4 @@
+import graphStyles from "./decision-graph.css?inline";
 import canvasStyles from "./canvas.css?inline";
 
 // 仅复制已渲染的只读快照。独立打印文档不受弹窗高度、滚动容器和工作区布局影响。
@@ -6,7 +7,7 @@ export function printCanvas(frame, preview, title) {
   doc.documentElement.lang = "zh-CN";
   doc.title = title;
   const style = doc.createElement("style");
-  style.textContent = canvasStyles + `
+  style.textContent = graphStyles + canvasStyles + `
     @page { size: A4 landscape; margin: 12mm; }
     * { box-sizing: border-box; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
     body, h2, h3, h4, blockquote, p { margin: 0; }

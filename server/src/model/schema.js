@@ -3,6 +3,7 @@ import { contextLimit, entryLimit, memoryLimit, memorySections } from "./memory-
 import { z } from "zod";
 
 const statusSchema = z.enum(["满足", "部分满足", "不满足", "待核实"]);
+export const maxReplyCitations = 5;
 const sourceIdsSchema = z.array(z.string().min(1).max(100)).max(8);
 const sourceSchema = z.object({
   id: z.string().min(1).max(100),
@@ -166,7 +167,7 @@ const batchRecommendation = z.union([
 export const modelOutputSchema = z.object({
   copilot: z.object({
     text: z.string().min(1),
-    sourceIds: sourceIdsSchema.optional(),
+    sourceIds: z.array(z.string().min(1).max(100)).max(48).optional().catch(undefined),
   }),
   nodeTitle: z.string().optional(),
   nextStageTitle: optionalText,
@@ -264,6 +265,7 @@ export const requestSchema = z.object({
     z.object({ type: z.literal("tradeoff-canvas") }),
     z.object({
       type: z.literal("decision-canvas"),
+      prepare: z.boolean().optional(),
       template: z.string().max(20).optional(),
       previous: z.string().max(20).optional(),
       priorTitle: z.string().max(180).optional(),
@@ -276,7 +278,7 @@ export const requestSchema = z.object({
         .max(20)
         .optional(),
     }),
-    z.object({ type: z.literal("guide-start") }),
+    z.object({ type: z.literal("guide-start"), initialPanel: z.boolean().optional() }),
     z.object({ type: z.literal("resume"), advanced: z.boolean().optional() }),
   ]),
   workspace: z.object({

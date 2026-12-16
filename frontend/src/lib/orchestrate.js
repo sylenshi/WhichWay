@@ -169,7 +169,8 @@ export function snapshotWorkspace(workspace) {
 }
 
 export function triggerFrom(type, payload, workspace) {
-  if (type === "START_DECISION_GUIDANCE") return { type: "guide-start" };
+  if (type === "START_DECISION_GUIDANCE" || (type === "REQUEST_NEXT_STAGE_CARD" && workspace.guidancePending))
+    return { type: "guide-start", ...(workspace.initialPanelPending && { initialPanel: true }) };
   if (type === "REQUEST_RESEARCH") {
     return { type: "research", context: payload?.candidateId && payload?.criterionId ? payload : null };
   }
@@ -181,7 +182,6 @@ export function triggerFrom(type, payload, workspace) {
       return { type: "choice-confirm", choiceId, choiceLabel: choiceName, rationale, ...(scope && { scope }) };
     }
     if (!workspace.awaitingNextCard) return { type: "resume" };
-    if (workspace.guidancePending) return { type: "guide-start" };
     const batch = workspace.decisionNodes?.find(({ id }) => id === workspace.headDecisionId)?.questionBatch;
     const latest = currentDecisionStage(workspace).answers.at(-1);
     if (batch?.card.kind === "cloze-set" && latest?.question === batch.answers.at(-1)?.question) {

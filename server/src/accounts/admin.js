@@ -2,6 +2,7 @@ import { statSync } from "node:fs";
 import { MICROS_PER_CREDIT, normalizePrices, normalizeRetentionDays } from "../billing/index.js";
 import { recordAudit } from "./audit.js";
 import { zipFiles } from "../http/zip.js";
+import { recentTraces } from "../model/diagnostics.js";
 
 export const adminBasePath = "/orchestrate/admin";
 
@@ -307,6 +308,7 @@ export function createAdminApi({ db, billing, audit, readBody, adminUsername }) 
     const segments = path.slice(adminBasePath.length).split("/").filter(Boolean);
     const isGet = req.method === "GET";
     if (isGet && segments.length === 1 && segments[0] === "overview") return overview(res);
+    if (isGet && segments.length === 1 && segments[0] === "traces") return jsonReply(res, 200, { traces: await recentTraces() });
     if (isGet && segments.length === 1 && segments[0] === "usage") return usage(res, url.searchParams);
     if (isGet && segments.length === 1 && segments[0] === "logs") return logs(res, url.searchParams);
     if (isGet && segments.length === 1 && segments[0] === "storage") return jsonReply(res, 200, storageStats());

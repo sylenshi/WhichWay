@@ -1,3 +1,4 @@
+import { hasInterruptedCard } from "../lib/card-recovery.js";
 import { useState, useEffect, useRef } from "react";
 import { Button, toast } from "@heroui/react";
 import { ArrowRight, Check, CircleAlert, GitBranch, RotateCcw, Search, Sparkles } from "lucide-react";
@@ -5,6 +6,9 @@ import { DecisionWrapUp } from "./DecisionWrapUp.jsx";
 import { isLiveWorkspace } from "../state/index.js";
 
 const activityLabels = {
+  analyzing: ["综合分析当前取舍", "结合已有对话和资料，找出可能改变判断的条件。"],
+  searching: ["补查公开资料", "核实影响选择的公开信息。"],
+  generating: ["准备首题和画板", "用同一份分析整理第一道问题和画板。"],
   organizing: ["回顾已确认的信息", "把这一步放回整场决策里。"],
   "research-planning": ["判断是否需要补查资料", "找出会改变选择、可以用公开资料核实的条件。"],
   researching: ["查询相关公开资料", "寻找与当前取舍直接相关的经验和规则。"],
@@ -13,6 +17,7 @@ const activityLabels = {
   planning: ["拟定下一道决策题", "挑出一件可以推进当前选择的事。"],
   summarizing: ["整理决策纪要", "汇总已经确认的选择、剩余分歧和下一步。"],
   checking: ["核对下一步", "确认卡片、已知事实与参考依据对应。"],
+  reconnecting: ["正在重新连接", "连接中断，已保留你的回答，稍后自动重试一次。"],
   retrying: ["重新核对卡片内容", "正在修正这一轮的结构化结果。"],
 };
 
@@ -46,7 +51,7 @@ function CardTurnStatus({ turn }) {
               {turn.error}
             </p>
           ) : (
-            <p>{seconds >= 30 ? "这一步用时较长，你可以先查看下方画板。" : "完成后会自动显示下一步，无需重复提交。"}</p>
+            <p>{seconds >= 30 && turn.type !== "START_DECISION_GUIDANCE" ? "这一步用时较长，你可以先查看下方画板。" : "完成后会自动显示下一步，无需重复提交。"}</p>
           )}
         </div>
         {!failed && <span className="card-turn-time" role="timer">已用 {seconds} 秒</span>}
@@ -852,6 +857,19 @@ export function SingleDecisionCard({
     return <LegacyClozeStepCard workspace={workspace} questions={pending} send={send} busy={busy} />;
   }
 
+  if (hasInterruptedCard(workspace)) {
+    return (
+      <section className="single-card" aria-label="已保存的回答">
+        <h2 className="single-card-question">下一步尚未生成</h2>
+        <p role="status">
+          {workspace.pendingNodeTitle ? "你的选择已保存。" : "你的回答已保存。"}可以从这里继续，无需重新提交。
+        </p>
+        <Button size="sm" isDisabled={busy} onPress={() => send("REQUEST_NEXT_STAGE_CARD")}>
+          重试生成
+        </Button>
+      </section>
+    );
+  }
   if (workspace.awaitingNextCard || workspace.pendingNodeTitle) {
     return (
       <section className="single-card" aria-label="已保存的回答">

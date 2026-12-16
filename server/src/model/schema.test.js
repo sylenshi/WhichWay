@@ -53,15 +53,15 @@ test("decision background uses real citations and keeps personal outcomes unveri
   assert.equal(result.tableProposals[0].nextCheck, "问带教");
 });
 
-test("the third user turn closes discovery and proposes a draft even if the model keeps asking", () => {
+test("the fifth user turn closes discovery and proposes a draft even if the model keeps asking", () => {
   const trigger = { type: "chat", text: "暂时还没想好方向" };
   const result = { copilot: { text: "还要补充什么？" }, foundation: null };
-  const workspace = { formed: false, coldStartTurns: 2 };
+  const workspace = { formed: false, coldStartTurns: 4 };
   assert.equal(completeTurn(result, { trigger, workspace }), result);
-  const third = completeTurn(result, { trigger, workspace: { ...workspace, coldStartTurns: 3 } });
-  assert.equal(third.foundation.card.kind, "cloze-set");
-  assert.ok(third.foundation.title.length <= 8);
-  assert.doesNotMatch(third.copilot.text, /？/);
+  const fifth = completeTurn(result, { trigger, workspace: { ...workspace, coldStartTurns: 5 } });
+  assert.equal(fifth.foundation.card.kind, "cloze-set");
+  assert.ok(fifth.foundation.title.length <= 8);
+  assert.doesNotMatch(fifth.copilot.text, /？/);
 });
 
 test("the first turn keeps asking and does not open a draft", () => {
@@ -77,7 +77,7 @@ test("the first turn keeps asking and does not open a draft", () => {
   assert.equal(stillAsking.foundation, null);
   const ready = completeTurn(
     {
-      copilot: { text: "要一起看比较框架吗？" },
+      copilot: { text: "先看看留组还能不能独立负责一个项目，再决定要不要走。" },
       foundation: {
         title: "实习去留",
         card: { kind: "cloze-set", questions: [{ id: "first", question: "你希望实现什么？" }] },
@@ -87,7 +87,7 @@ test("the first turn keeps asking and does not open a draft", () => {
     { trigger, workspace: { formed: false, coldStartTurns: 3 } },
   );
   assert.equal(ready.foundation.title, "实习去留");
-  assert.match(ready.copilot.text, /打开下方卡片/);
+  assert.equal(ready.copilot.text, "先看看留组还能不能独立负责一个项目，再决定要不要走。");
   assert.doesNotMatch(ready.copilot.text, /？/);
 });
 
@@ -534,11 +534,11 @@ test("a dismissed opening draft travels with the cold-start snapshot and steers 
   assert.equal(requestSchema.parse(base).workspace.draftDismissed, undefined);
   const broken = requestSchema.parse({ ...base, workspace: { ...base.workspace, draftDismissed: "实习去留" } });
   assert.equal(broken.workspace.draftDismissed, undefined);
-  // 只有真的收起过草案，提示词才多出这一段；第 3 轮必须给草案的规矩不变。
+  // 只有真的收起过草案，提示词才多出这一段；第 5 轮必须给草案的规矩不变。
   assert.ok(!coldInstructionsFor(requestSchema.parse(base).workspace).includes("dismissedDraft"));
   const guided = coldInstructionsFor(carried.workspace);
   assert.ok(guided.includes("dismissedDraft"));
-  assert.match(guided, /turn 达到 3 时仍然必须给出草案/);
+  assert.match(guided, /turn 达到 5 时仍然必须给出草案/);
 });
 
 test("direct entry overrides the first-turn hold and uses a fallback if generation fails", () => {

@@ -74,6 +74,10 @@ test("admin api manages users, credits and system settings", async () => {
     assert.equal((await call("/orchestrate/admin/users")).status, 401);
 
     // 概览与用户列表。
+    assert.equal((await call("/orchestrate/admin/traces", { cookie: personCookie })).status, 403);
+    assert.equal((await call("/orchestrate/admin/traces")).status, 401);
+    const traces = await (await call("/orchestrate/admin/traces", { cookie: adminCookie })).json();
+    assert.ok(Array.isArray(traces.traces));
     const overview = await (await call("/orchestrate/admin/overview", { cookie: adminCookie })).json();
     assert.equal(overview.users, 2);
     assert.equal(overview.settings.initialCredits, 2000);
@@ -315,6 +319,10 @@ test("usage reset exports a full ledger zip and clears only model usage rows", a
     assert.equal(usage.days[0].calls, 2);
     assert.equal(usage.models[0].model, "light模型");
     assert.equal(usage.models[0].calls, 2);
+    assert.equal((await call("/orchestrate/admin/traces", { cookie: personCookie })).status, 403);
+    assert.equal((await call("/orchestrate/admin/traces")).status, 401);
+    const traces = await (await call("/orchestrate/admin/traces", { cookie: adminCookie })).json();
+    assert.ok(Array.isArray(traces.traces));
     const overview = await (await call("/orchestrate/admin/overview", { cookie: adminCookie })).json();
     assert.equal(overview.todayCalls, 2);
     const balanceBeforeReset = overview.credits;
