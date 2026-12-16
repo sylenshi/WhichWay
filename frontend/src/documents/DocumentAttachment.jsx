@@ -9,7 +9,7 @@ import {
   documentType,
   documentTypes,
   documentUnsupportedTypeMessage,
-} from "../../../shared/document.mjs";
+} from "./document-config.js";
 import "./document-attachment.css";
 
 export const documentOnlyMessage = "请读一下这份资料，帮我梳理其中与决策有关的信息。";

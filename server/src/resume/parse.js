@@ -9,7 +9,7 @@ import {
   resumeSections,
   resumeTextLimit,
   resumeTextTooLongMessage,
-} from "../../../shared/resume.mjs";
+} from "./resume-config.js";
 import { loadEnv } from "../model/env.js";
 import { generateModelJson } from "../model/model-json.js";
 

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { decisionCanvas, reserveQueries, validateItems } from "./canvas.js";
-import { availableTemplates } from "../../../shared/canvas.mjs";
+import { availableTemplates } from "./canvas-templates.js";
 
 test("automatic batch has at most 3 unique searches per turn, manual search independent", () => {
   assert.deepEqual(reserveQueries("x", ["学校 申请", "学校申请", "招生", "流程", "章程", "a@b.cn"]), [

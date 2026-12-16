@@ -47,7 +47,7 @@ export default [
     },
   },
   {
-    files: ["server/**/*.js", "shared/**/*.mjs"],
+    files: ["server/**/*.js"],
     languageOptions: {
       ecmaVersion: 2024,
       sourceType: "module",

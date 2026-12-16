@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { resumeDocxType, resumePdfType, resumeTextLimit } from "../../../shared/resume.mjs";
+import { resumeDocxType, resumePdfType, resumeTextLimit } from "./resume-config.js";
 import { extractResumeText, supportedResumeEntries } from "./parse.js";
 
 const signal = new AbortController().signal;

@@ -1,6 +1,6 @@
 import { graphNodes, distinguishingAnswer } from "./graph-nodes.js";
 import { publicSourceUrl } from "../lib/orchestrate.js";
-import { evidenceFallback, templates } from "../../../shared/canvas.mjs";
+import { evidenceFallback, templates } from "./canvas-templates.js";
 
 export function evidenceRecords(w, snapshot) {
   const notes = (w.sources || []).filter((s) => s.id && !s.url && s.text && s.title).slice(-10);

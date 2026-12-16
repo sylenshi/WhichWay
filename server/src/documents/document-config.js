@@ -14,8 +14,3 @@ export const documentTypes = {
   markdown: "text/plain",
   tex: "text/plain",
 };
-
-export function documentType(name) {
-  const extension = name.toLowerCase().split(".").at(-1);
-  return Object.hasOwn(documentTypes, extension) ? documentTypes[extension] : undefined;
-}

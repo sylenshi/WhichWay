@@ -1,4 +1,4 @@
-import { contextLimit, entryLimit, memoryLimit, memorySections } from "../../../shared/memory.mjs";
+import { contextLimit, entryLimit, memoryLimit, memorySections } from "./memory-config.js";
 
 export const emptyMemoryProfile = { entries: [], revision: 0 };
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;

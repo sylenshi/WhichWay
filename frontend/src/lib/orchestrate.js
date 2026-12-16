@@ -1,7 +1,7 @@
-import { timeExpressions } from "../../../shared/time.mjs";
-import { coldTurns } from "../../../shared/cold-start.mjs";
+import { timeExpressions } from "./time-expressions.js";
+import { coldTurns } from "../chat/cold-start.js";
 import { authenticatedFetch } from "./authenticated-fetch.js";
-import { documentContextLimit } from "../../../shared/document.mjs";
+import { documentContextLimit } from "../documents/document-config.js";
 import { activeDecisionPath, currentDecisionStage, decisionRoundCount } from "./decision-stage.js";
 
 const recentChat = 12;

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { availableTemplates, evidenceFallback, matrixCanvas, templates } from "../../../shared/canvas.mjs";
+import { availableTemplates, evidenceFallback, matrixCanvas, templates } from "./canvas-templates.js";
 import { generateModelJson } from "../model/model-json.js";
 import { logEvent } from "../model/log.js";
 import { hasSearch, createResearch, executeResearchPlan } from "../research/index.js";

@@ -1,4 +1,4 @@
-import { coldTurns, maxColdTurns } from "../../../shared/cold-start.mjs";
+import { coldTurns, maxColdTurns } from "../chat/cold-start.js";
 import { applyMemoryEdits, emptyMemoryProfile, mergeMemoryEntries } from "../lib/memory-profile.js";
 import { clearedBranchAdvice, decisionSnapshot, ensureDecisionHistory } from "../lib/decision-history.js";
 import { automaticWrapUpDue, decisionRoundCount, limitStageCard } from "../lib/decision-stage.js";

@@ -1,12 +1,13 @@
 import { capEffort, declinesResearch } from "./routing.js";
 import { timeInstructions } from "../model/time.js";
-import { enrichOpening } from "./opening.js";
-import { coldTurns, maxColdTurns } from "../../../shared/cold-start.mjs";
+import { enrichOpening, searchOpening } from "./opening.js";
+import { coldTurns, maxColdTurns } from "./cold-start.js";
 import { modelSource } from "../research/refine.js";
 import { modelFor } from "../model/env.js";
 import { chargeModelCall, mastraUsage } from "../billing/index.js";
-import { entryLimit, memorySections } from "../../../shared/memory.mjs";
+import { entryLimit, memorySections } from "../model/memory-config.js";
 import { Agent } from "@mastra/core/agent";
+import { createTool } from "@mastra/core/tools";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import {
@@ -38,6 +39,7 @@ import {
 import {
   adviceInstructions,
   coldInstructionsFor,
+  coldResearchInstructions,
   documentGuidance,
   factInstructions,
   instructions,
@@ -97,6 +99,32 @@ function createAgent(env, agentInstructions, tools) {
     },
     ...(tools && { tools }),
   });
+}
+
+async function generateAgentJson(env, instructions, schema, prompt, signal, meta, { tools, ...steps } = {}) {
+  const started = Date.now();
+  const generated = await createAgent(env, instructions, tools).generate(prompt, {
+    maxSteps: 1,
+    ...steps,
+    providerOptions: modelProviderOptions(env),
+    modelSettings: { maxOutputTokens: outputLimit() },
+    abortSignal: signal,
+    structuredOutput: { schema, jsonPromptInjection: true },
+  });
+  const usage = mastraUsage(generated);
+  logEvent({
+    ...meta,
+    event: "agent-generation",
+    inputTokens: usage.input,
+    outputTokens: usage.output,
+    finishReason: generated.finishReason,
+    tier: env.tier,
+    effort: env.reasoningEffort,
+    steps: generated.steps?.length,
+    durationMs: Date.now() - started,
+  });
+  chargeModelCall(env.tier, usage, { model: env.model });
+  return schema.parse(generated.object);
 }
 
 function limitedSignal(signal, duration) {
@@ -196,40 +224,22 @@ export async function generateOnce(request, env, extra, signal, onProgress, rese
       limitedSignal(signal, taskModelTimeout),
     );
   } else {
-    const agentStart = Date.now();
-    const generated = await createAgent(env, agentInstructions, tools).generate(
+    parsed = await generateAgentJson(
+      env,
+      agentInstructions,
+      modelOutputSchema,
       promptFor(request, extra, extra ? research?.responses : undefined),
-      {
-        maxSteps: tools ? 6 : 1,
-        ...(tools && {
-          prepareStep: ({ stepNumber }) => {
-            if (stepNumber >= 5 || research.exhausted)
-              return { toolChoice: "none" };
-          },
-        }),
-        providerOptions: modelProviderOptions(env),
-        modelSettings: { maxOutputTokens: outputLimit() },
-        abortSignal: signal,
-        structuredOutput: {
-          schema: modelOutputSchema,
-          jsonPromptInjection: true,
+      signal,
+      meta,
+      tools && {
+        tools,
+        maxSteps: 6,
+        prepareStep: ({ stepNumber }) => {
+          if (stepNumber >= 5 || research.exhausted)
+            return { toolChoice: "none" };
         },
       },
     );
-    const usage = mastraUsage(generated);
-    logEvent({
-      ...meta,
-      event: "agent-generation",
-      inputTokens: usage.input,
-      outputTokens: usage.output,
-      finishReason: generated.finishReason,
-      tier: env.tier,
-      effort: env.reasoningEffort,
-      steps: generated.steps?.length,
-      durationMs: Date.now() - agentStart,
-    });
-    chargeModelCall(env.tier, usage, { model: env.model });
-    parsed = modelOutputSchema.parse(generated.object);
   }
   onProgress?.("checking");
   let dropped = 0;
@@ -350,22 +360,55 @@ export async function coldTurn(request, env, signal, meta, onProgress, onDraft) 
     (gap ? "\n本轮已由系统准备个人事实题，省略 firstFact。" : "") +
     (request.personalMemory ? memoryGuidance : "") +
     (workspace.attachments?.length ? documentGuidance : "");
+  const offline = declinesResearch(trigger.text);
+  const canSearch = !offline && Boolean(env.searchKeys?.doubao || env.searchKeys?.yuanbao);
+  const schema = first ? questionSchema : coldOutputSchema;
+  const turnInput = { ...input, ...((forceDraft || accepted) && { action: "请直接返回完整 foundation，不再追问。" }) };
+  let lookup;
   try {
-    let parsed = await generateModelJson(
-      env,
-      instructions,
-      first ? questionSchema : coldOutputSchema,
-      { ...input, ...((forceDraft || accepted) && { action: "请直接返回完整 foundation，不再追问。" }) },
-      limitedSignal(signal, coldModelTimeout),
+    let parsed;
+    if (canSearch) {
+      const agentSignal = limitedSignal(signal, coldModelTimeout);
+      let attempted = false;
+      const globalSearch = createTool({
+        id: "global_search",
+        description: "检索会影响当前决策的公开事实，例如当期官方招生、招聘要求与截止时间。",
+        inputSchema: z.object({ query: z.string().trim().min(2).max(48) }),
+        execute: async ({ query }) => {
+          if (attempted) return { status: "budget", message: "本轮开场最多检索一次。" };
+          attempted = true;
+          lookup = await searchOpening(query, env, agentSignal, meta, onProgress);
+          return lookup;
+        },
+      });
+      try {
+        parsed = await generateAgentJson(
+          env, instructions + coldResearchInstructions, schema, JSON.stringify(turnInput), agentSignal, meta,
+          {
+            tools: { global_search: globalSearch },
+            maxSteps: 2,
+            prepareStep: ({ stepNumber }) => stepNumber >= 1 ? { toolChoice: "none" } : undefined,
+          },
+        );
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        logEvent({ ...meta, event: "cold-agent-fallback", outcome: failureReason(error, agentSignal) });
+      }
+    }
+    const sourceInput = lookup ? { publicResearch: lookup } : {};
+    const replyInstructions = lookup ? instructions + coldResearchInstructions : instructions;
+    parsed ??= await generateModelJson(
+      env, replyInstructions, schema, { ...turnInput, ...sourceInput }, limitedSignal(signal, coldModelTimeout),
     );
     const promised = offersDraft.test(parsed.copilot.text) && /搭|整理好了|开启|打开/u.test(parsed.copilot.text);
     if (!parsed.foundation && (forceDraft || accepted || (turns >= minColdTurns && promised))) {
       parsed = await generateModelJson(
         env,
-        instructions,
+        replyInstructions,
         coldOutputSchema,
         {
           ...input,
+          ...sourceInput,
           action: "已进入搭建环节。这一轮直接返回完整 foundation，把未知信息留给卡片。",
         },
         limitedSignal(signal, coldModelTimeout),
@@ -373,13 +416,21 @@ export async function coldTurn(request, env, signal, meta, onProgress, onDraft) 
       if (!parsed.foundation) throw new Error("准备好的草案缺少结构化数据");
     }
     const draft = parsed.foundation;
-    if (draft && declinesResearch(trigger.text)) draft.publicQuery = "";
+    if (draft && offline) draft.publicQuery = "";
     const output = finalizeOutput(parsed, revision);
     if (draft) {
       const { title, goal, table } = output.foundation;
       output.foundation = guideOpening({ title, goal, table });
     }
     const result = completeTurn(output, request);
+    const sources = lookup?.sources;
+    if (sources?.length) {
+      const ids = new Set(sources.map(({ id }) => id));
+      const citedIds = result.copilot.text === output.copilot.text
+        ? [...new Set(parsed.copilot.sourceIds)].filter((id) => ids.has(id))
+        : [];
+      result.copilot = { ...result.copilot, sources, ...(citedIds.length && { citedIds }) };
+    }
     if (!result.foundation) return result;
     if ((onDraft || gap || draft?.firstFact) && result.foundation.goal && result.foundation.table?.criteria?.length) {
       result.foundation = {
@@ -391,12 +442,12 @@ export async function coldTurn(request, env, signal, meta, onProgress, onDraft) 
         instantCard: true,
       };
     }
-    if (draft?.publicQuery)
+    if (draft?.publicQuery || sources?.length)
       onDraft?.({
         ...result,
-        foundation: { ...result.foundation, personalSummary: draft.personalSummary || result.foundation.goal },
+        foundation: { ...result.foundation, personalSummary: draft?.personalSummary || result.foundation.goal },
       });
-    return enrichOpening(result, draft, env, signal, meta, onProgress);
+    return enrichOpening(result, draft, env, signal, meta, onProgress, lookup);
   } catch (error) {
     if (signal?.aborted) throw fail(error, signal);
     logEvent({

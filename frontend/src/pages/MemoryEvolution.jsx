@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "@heroui/react";
 import { ArrowUp, Brain, List, LoaderCircle, Upload, X } from "lucide-react";
-import { entryLimit, memoryImportPrompt, memoryLimit } from "../../../shared/memory.mjs";
+import { entryLimit, memoryImportPrompt, memoryLimit } from "../lib/memory-config.js";
 import { readMemoryImport } from "../lib/memory-profile.js";
 import { ResumeImport } from "../documents/ResumeImport.jsx";
 import { orchestrationErrorMessage, requestOrchestration } from "../lib/orchestrate.js";

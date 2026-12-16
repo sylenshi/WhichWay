@@ -3,7 +3,7 @@ import {
   documentTooLargeMessage,
   documentTypes,
   documentUnsupportedTypeMessage,
-} from "../../../shared/document.mjs";
+} from "../documents/document-config.js";
 import { recordAudit } from "../accounts/audit.js";
 import { DocumentError, parseDocument } from "../documents/parse.js";
 import { BodyLimitError, BodyTimeoutError, readBody } from "../http/body.js";

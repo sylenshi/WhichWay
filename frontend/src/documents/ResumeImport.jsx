@@ -9,7 +9,7 @@ import {
   resumePdfType,
   resumeTextLimit,
   resumeTextTooLongMessage,
-} from "../../../shared/resume.mjs";
+} from "./resume-config.js";
 
 import exploringArt from "../assets/resume-exploring.png";
 

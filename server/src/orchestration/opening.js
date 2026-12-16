@@ -30,14 +30,12 @@ situation 用用户自己的计划开头，保留目标、时间与准备周期�
 finding 用具体动作概括引文共同或分别支持的观察，限定适用范围。聚焦直接影响本次选择的约束。比较已有录用条件时，不引用其他公司的招聘或面试资料。仅在准备面试时提炼岗位能力点。不把机会写成要求，不把举例说成通则。准备面试时优先提炼岗位工作内容，避免无关的实习时长。
 nextStep 据此提出一个用户现在能做的具体动作，说明如何帮助接下来的选择或准备。不要复述目标、空泛鼓励或预告第一题。`;
 
-export async function enrichOpening(result, draft, env, signal, meta, onProgress) {
+export async function searchOpening(query, env, signal, meta, onProgress) {
   const { doubao, yuanbao } = env.searchKeys || {};
-  const personalSummary = draft?.personalSummary || result.foundation.goal || "";
-  const foundation = { ...result.foundation, personalSummary };
-  const base = { ...result, foundation };
-  const query = draft?.publicQuery || "";
-  if ((!doubao && !yuanbao) || !/^[\p{L}\d +#-]{2,48}$/u.test(query) || /\d{5}|微信|电话|邮箱|学号|身份证/.test(query))
-    return base;
+  if (!doubao && !yuanbao) return { status: "unconfigured", message: "开场公开检索尚未配置。" };
+  if (!/^[\p{L}\d +#-]{2,48}$/u.test(query) || /\d{5}|微信|电话|邮箱|学号|身份证/.test(query)) {
+    return { status: "invalid_query", message: "仅可检索简短的公开关键词。" };
+  }
   // 仅提供两个渠道的密钥，不启用通用精排或额外查询。
   const research = createResearch({
     keys: { doubao, yuanbao },
@@ -45,11 +43,19 @@ export async function enrichOpening(result, draft, env, signal, meta, onProgress
     onProgress,
     onTool: (details) => logEvent({ ...meta, event: "research", mode: "opening", ...details }),
   });
+  const [result] = await research.executePlan([{ tool: "global_search", query, count: 10 }]);
+  signal.throwIfAborted();
+  return { ...result, sources: (result.sources || []).filter((s) => readableUrl(s.url)) };
+}
+
+export async function enrichOpening(result, draft, env, signal, meta, onProgress, lookup) {
+  const personalSummary = draft?.personalSummary || result.foundation.goal || "";
+  const foundation = { ...result.foundation, personalSummary };
+  const base = { ...result, foundation };
+  if (!lookup && !draft?.publicQuery) return base;
   try {
-    await research.executePlan([{ tool: "global_search", query, count: 10 }]);
-    signal.throwIfAborted();
-    const sources = [...research.sources.values()].filter((s) => readableUrl(s.url));
-    if (!sources.length) return base;
+    const { sources } = lookup ?? await searchOpening(draft.publicQuery, env, signal, meta, onProgress);
+    if (!sources?.length) return base;
     base.copilot = { ...result.copilot, sources };
     onProgress?.("research-summarizing", { label: "整理开场依据", text: sources.length + " 条公开资料" });
     const light = modelFor(env, "light");
@@ -86,7 +92,7 @@ export async function enrichOpening(result, draft, env, signal, meta, onProgress
           !/暑期实习/.test(source.title + source.text) && !/日常实习/.test(finding)) return base;
     }
     foundation.brief = brief;
-    base.copilot.citedIds = ids;
+    base.copilot.citedIds = [...new Set([...(base.copilot.citedIds || []), ...ids])];
   } catch (error) {
     if (signal.aborted) throw error;
     logEvent({ ...meta, event: "opening-research-fallback", reason: error?.name });

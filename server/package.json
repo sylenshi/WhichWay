@@ -8,7 +8,7 @@
     "dev": "node --watch src/server.js",
     "once": "node src/once.js",
     "test": "node --test",
-    "lint": "cd .. && eslint --config eslint.config.js server/src shared"
+    "lint": "cd .. && eslint --config eslint.config.js server/src"
   },
   "dependencies": {
     "@mastra/core": "^1.86.0",

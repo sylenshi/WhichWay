@@ -1,4 +1,4 @@
-import { coldTurns, maxColdTurns } from "../../../shared/cold-start.mjs";
+import { coldTurns, maxColdTurns } from "./cold-start.js";
 import { guideNextCard, isGuidanceTurn } from "../guidance/index.js";
 
 export const minColdTurns = 2;

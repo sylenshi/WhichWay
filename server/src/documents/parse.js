@@ -1,6 +1,6 @@
 import { setTimeout } from "node:timers/promises";
 import { randomUUID } from "node:crypto";
-import { documentTextLimit, documentTypes, documentUnsupportedTypeMessage } from "../../../shared/document.mjs";
+import { documentTextLimit, documentTypes, documentUnsupportedTypeMessage } from "./document-config.js";
 import { readDocxText, ResumeError } from "../resume/parse.js";
 
 const zhihu = "https://developer.zhihu.com";

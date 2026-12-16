@@ -35,20 +35,19 @@
 │       ├── components/       共用组件
 │       ├── styles/           页面样式
 │       └── assets/           静态资源
-├── server/src/
-│   ├── server.js             HTTP 服务入口
-│   ├── http/                 HTTP 通用处理
-│   ├── routes/               编排、文档与简历接口
-│   ├── accounts/             账号、会话与 SQLite 存储
-│   ├── orchestration/        回合分流、提示词、模型调用与结果校验
-│   ├── model/                模型配置、请求与响应约束
-│   ├── guidance/             目标引导与背景资料整理
-│   ├── research/             检索工具、渠道适配与结果合并
-│   ├── board/                取舍图与旧版画板
-│   ├── visualization/        格点说明与通用可视化
-│   ├── documents/            决策资料解析
-│   └── resume/               简历解析与候选记忆校验
-└── shared/                   前后端共用的文档、记忆和简历定义
+└── server/src/
+    ├── server.js             HTTP 服务入口
+    ├── http/                 HTTP 通用处理
+    ├── routes/               编排、文档与简历接口
+    ├── accounts/             账号、会话与 SQLite 存储
+    ├── orchestration/        回合分流、提示词、模型调用与结果校验
+    ├── model/                模型配置、请求与响应约束
+    ├── guidance/             目标引导与背景资料整理
+    ├── research/             检索工具、渠道适配与结果合并
+    ├── board/                取舍图与旧版画板
+    ├── visualization/        格点说明与通用可视化
+    ├── documents/            决策资料解析
+    └── resume/               简历解析与候选记忆校验
 ```
 
 ## 文档索引
@@ -74,7 +73,7 @@
 - **后端和存储**：`server/src/server.js` 是 Node.js HTTP 入口，路由在 `routes/`，账号、操作日志与 SQLite 存储在 `accounts/`。涉及数据结构时检查已有工作空间能否正常读取。
 - **AI 编排**：从 `server/src/orchestration/index.js` 查看触发条件，`turns.js` 负责模型调用，`instructions.js` 管理提示词，`complete-turn.js` 校验并整理结果。改动请求或响应时，同步核对 `server/src/model/schema.js`、前端消费逻辑和 [编排协议](docs/开发/编排协议.md)。
 - **公开检索**：主动查证与 Mastra Agent 自主调用共用 `server/src/research/index.js`。全网搜索由后端调度多个渠道，知乎另支持站内搜索和问题展开。用户侧只标注原文网站和发布方，不展示搜索服务商。改动检索时覆盖主动查证、对话工具和引导阶段的背景检索，保留来源 ID 校验，区分查阅资料和实际引用。详见 [公开检索](docs/开发/统一检索.md)。
-- **共享定义**：文档、记忆和简历相关定义在 `shared/`。改动时检查前后端调用方。
+- **前后端约定**：文档、记忆、简历、画板和对话相关规则放在各端对应的功能目录。改动接口字段、限制或两端都使用的判断规则时，同步核对前后端。
 
 ## 开发与验证
 

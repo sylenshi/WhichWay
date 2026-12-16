@@ -1,4 +1,4 @@
-import { coldTurns, maxColdTurns } from "../../../shared/cold-start.mjs";
+import { coldTurns, maxColdTurns } from "../chat/cold-start.js";
 import { decisionSnapshot } from "../lib/decision-history.js";
 import {
   automaticWrapUpDue,

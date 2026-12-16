@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Bookmark, Download } from "lucide-react";
-import { availableTemplates, templates } from "../../../shared/canvas.mjs";
+import { availableTemplates, templates } from "./canvas-templates.js";
 import { mergeSources } from "../state/live-turn.js";
 import { isLiveWorkspace } from "../state/index.js";
 import { requestOrchestration, snapshotWorkspace } from "../lib/orchestrate.js";

@@ -1,5 +1,5 @@
-import { documentContextLimit, documentNameLimit } from "../../../shared/document.mjs";
-import { contextLimit, entryLimit, memoryLimit, memorySections } from "../../../shared/memory.mjs";
+import { documentContextLimit, documentNameLimit } from "../documents/document-config.js";
+import { contextLimit, entryLimit, memoryLimit, memorySections } from "./memory-config.js";
 import { z } from "zod";
 
 const statusSchema = z.enum(["满足", "部分满足", "不满足", "待核实"]);

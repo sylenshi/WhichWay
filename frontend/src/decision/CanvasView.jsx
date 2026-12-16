@@ -2,7 +2,7 @@ import { useState, useRef, useLayoutEffect, useId } from "react";
 import { CellPreview, CellPreviewProvider } from "../cells/CellOverlays.jsx";
 import { sourceMeta } from "../documents/SourceLibrary.jsx";
 import { publicSourceUrl } from "../lib/orchestrate.js";
-import { templates } from "../../../shared/canvas.mjs";
+import { templates } from "./canvas-templates.js";
 
 function useCitation() {
   const [active, setActive] = useState(null);

@@ -1,5 +1,5 @@
 import { modelFor } from "../model/env.js";
-import { coldTurns } from "../../../shared/cold-start.mjs";
+import { coldTurns } from "./cold-start.js";
 
 const evidenceNeed =
   /查证|核实|搜索|检索|最新|政策|截止|官网|要求|门槛|薪资|学费|排名|分数线|数据来源|招聘信息|查一下|帮我查|查查|搜一下|查一查|报名|录取|分数|多少钱|什么时候|待遇|就业率|查资料|联网|验证|口碑|申请条件/;

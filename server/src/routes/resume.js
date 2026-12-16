@@ -8,7 +8,7 @@ import {
   resumePdfType,
   resumeTextLimit,
   resumeTextTooLongMessage,
-} from "../../../shared/resume.mjs";
+} from "../resume/resume-config.js";
 
 export async function respondToResume(req, res) {
   const sendResume = (status, body, error) => {

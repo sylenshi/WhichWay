@@ -1,4 +1,4 @@
-import { coldTurns, maxColdTurns } from "../../../shared/cold-start.mjs";
+import { coldTurns, maxColdTurns } from "./cold-start.js";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "@heroui/react";
 import { Plus, Sparkles } from "lucide-react";
