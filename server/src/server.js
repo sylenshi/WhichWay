@@ -9,7 +9,6 @@ import { resumeEndpoint } from "../../shared/resume.mjs";
 import { readBody } from "./http/body.js";
 import { adminBasePath } from "./accounts/admin.js";
 import { recordAudit } from "./accounts/audit.js";
-import { defaultPrices } from "./billing/index.js";
 import { ORCHESTRATE_TIMEOUT_MS } from "./orchestration/index.js";
 import { respondToDocument } from "./routes/document.js";
 import { respondToOrchestrate } from "./routes/orchestrate.js";
@@ -18,31 +17,6 @@ import { respondToResume } from "./routes/resume.js";
 const port = Number(process.env.WHICHWAY_PORT || 8787);
 const host = "127.0.0.1";
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-
-function priceFrom(value, fallback) {
-  const price = Number(value);
-  return Number.isFinite(price) && price >= 0 ? price : fallback;
-}
-
-// .env 只负责首次启动播种积分设置；之后以数据库为准，后台改价立即全局生效。
-function billingSeed(settings) {
-  const tier = (name, fallback) => ({
-    input: priceFrom(settings[`WHICHWAY_PRICE_${name}_INPUT`], fallback.input),
-    cached: priceFrom(settings[`WHICHWAY_PRICE_${name}_CACHED`], fallback.cached),
-    output: priceFrom(settings[`WHICHWAY_PRICE_${name}_OUTPUT`], fallback.output),
-  });
-  const initialCredits = Number(settings.WHICHWAY_INITIAL_CREDITS);
-  return {
-    signupAllowed: String(settings.WHICHWAY_SIGNUP_ALLOWED || "true").toLowerCase() !== "false",
-    initialCredits: Number.isFinite(initialCredits) && initialCredits >= 0 ? initialCredits : 2000,
-    logRetentionDays: Number(settings.WHICHWAY_LOG_RETENTION_DAYS),
-    prices: {
-      light: tier("LIGHT", defaultPrices.light),
-      standard: tier("STANDARD", defaultPrices.standard),
-      strong: tier("STRONG", defaultPrices.strong),
-    },
-  };
-}
 
 function persistEnvValue(key, value) {
   const file = path.join(projectRoot, ".env");
@@ -79,7 +53,6 @@ async function loadAccounts() {
       readBody,
       basePath,
       admin: { username: adminUsername, password: adminPassword },
-      seed: billingSeed(settings),
     }),
   };
 }

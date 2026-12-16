@@ -70,7 +70,6 @@ export async function createLocalAccounts({
   readBody,
   basePath = "/orchestrate/account",
   admin,
-  seed = {},
 }) {
   mkdirSync(dirname(filename), { recursive: true, mode: 0o700 });
   const db = new DatabaseSync(filename);
@@ -142,7 +141,7 @@ export async function createLocalAccounts({
   retireZhihuAccounts();
   retireDemoAccounts();
 
-  const billing = createBilling(db, seed);
+  const billing = createBilling(db);
   const audit = createAudit(db);
   // 启动即按保留期清理一次过期操作日志（0 表示永久保留）。
   audit.prune(billing.getSetting("logRetentionDays"));

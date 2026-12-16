@@ -13,16 +13,17 @@ export function tierModelLabel(tier) {
   return tiers.includes(tier) ? `${tier}模型` : tier || null;
 }
 
-export const defaultPrices = {
+const defaultPrices = {
   light: { input: 1, cached: 0.2, output: 4 },
   standard: { input: 4, cached: 0.8, output: 16 },
   strong: { input: 20, cached: 4, output: 80 },
 };
+const defaultLogRetentionDays = 180;
 
 // 日志保留天数：0 表示永久，上限 3650；缺失或非法回落 180。
 export function normalizeRetentionDays(value) {
   const days = Number(value);
-  if (!Number.isFinite(days) || days < 0) return 180;
+  if (!Number.isFinite(days) || days < 0) return defaultLogRetentionDays;
   return Math.min(3650, Math.round(days));
 }
 
@@ -42,13 +43,9 @@ export function normalizePrices(value) {
   return prices;
 }
 
-function withDefaults(value, fallback) {
-  return normalizePrices(value) ?? fallback;
-}
-
 let active = null;
 
-export function createBilling(db, seed = {}) {
+export function createBilling(db) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS billing_settings (
       name TEXT PRIMARY KEY, value TEXT NOT NULL
@@ -82,12 +79,10 @@ export function createBilling(db, seed = {}) {
   ).run();
 
   const defaults = {
-    signupAllowed: seed.signupAllowed ?? true,
-    initialCredits: Math.round(
-      Math.max(0, Number(seed.initialCredits ?? 2000) || 0) * MICROS_PER_CREDIT,
-    ),
-    prices: withDefaults(seed.prices, defaultPrices),
-    logRetentionDays: normalizeRetentionDays(seed.logRetentionDays),
+    signupAllowed: true,
+    initialCredits: 2000 * MICROS_PER_CREDIT,
+    prices: defaultPrices,
+    logRetentionDays: defaultLogRetentionDays,
   };
   const seedSetting = db.prepare("INSERT OR IGNORE INTO billing_settings VALUES (?, ?)");
   for (const [name, value] of Object.entries(defaults)) seedSetting.run(name, JSON.stringify(value));
@@ -102,7 +97,9 @@ export function createBilling(db, seed = {}) {
     if (row) {
       try {
         const parsed = JSON.parse(row.value);
-        if (parsed !== null && parsed !== undefined) return name === "prices" ? withDefaults(parsed, defaults.prices) : parsed;
+        if (parsed !== null && parsed !== undefined) {
+          return name === "prices" ? normalizePrices(parsed) ?? defaults.prices : parsed;
+        }
       } catch {
         /* 数据损坏时回落默认值。 */
       }

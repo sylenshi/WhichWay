@@ -34,7 +34,7 @@ const eventsOf = (db, accountId) =>
 
 const creditsOf = (db, id) => db.prepare("SELECT credits FROM accounts WHERE id = ?").get(id).credits;
 
-test("billing seeds settings from env defaults and exposes public settings in credits", () => {
+test("billing initializes missing settings and preserves saved settings when reopened", () => {
   const db = freshDb();
   const billing = createBilling(db);
   assert.deepEqual(billing.publicSettings(), {
@@ -49,23 +49,30 @@ test("billing seeds settings from env defaults and exposes public settings in cr
   });
   assert.equal(billing.signupAllowed(), true);
 
-  const custom = createBilling(freshDb(), {
+  const prices = {
+    light: { input: 2, cached: 0, output: 8 },
+    standard: { input: 5, cached: 1, output: 20 },
+    strong: { input: 25, cached: 5, output: 100 },
+  };
+  billing.setSetting("signupAllowed", false);
+  billing.setSetting("initialCredits", 12.5 * MICROS_PER_CREDIT);
+  billing.setSetting("logRetentionDays", 0);
+  billing.setSetting("prices", prices);
+
+  const reopened = createBilling(db);
+  assert.deepEqual(reopened.publicSettings(), {
     signupAllowed: false,
     initialCredits: 12.5,
     logRetentionDays: 0,
-    prices: { light: { input: 2, cached: 0, output: 8 } },
+    prices,
   });
-  assert.deepEqual(custom.publicSettings().initialCredits, 12.5);
-  assert.equal(custom.signupAllowed(), false);
-  assert.equal(custom.publicSettings().logRetentionDays, 0);
+  assert.equal(reopened.signupAllowed(), false);
 });
 
 test("charging computes cost per call with cached token split and writes a ledger row", async () => {
   const db = freshDb();
   insertUser(db, "alice");
-  const billing = createBilling(db, {
-    prices: { light: { input: 1, cached: 0.2, output: 4 }, standard: { input: 4, cached: 0.8, output: 16 }, strong: { input: 20, cached: 4, output: 80 } },
-  });
+  const billing = createBilling(db);
   await runWithAccount({ id: "alice", role: "user", credits: 0 }, () =>
     billing.chargeCall("light", { input: 1000, cached: 200, output: 500 }),
   );
@@ -120,7 +127,7 @@ test("admins are charged like users; missing request context is skipped", async 
 test("price changes apply immediately without rebuilding the billing service", async () => {
   const db = freshDb();
   insertUser(db, "alice");
-  const billing = createBilling(db, { prices: { light: { input: 1, cached: 0.2, output: 4 } } });
+  const billing = createBilling(db);
   billing.setSetting("prices", {
     light: { input: 10, cached: 2, output: 40 },
     standard: { input: 4, cached: 0.8, output: 16 },
@@ -149,7 +156,8 @@ test("canUseAI gates banned and empty-balance accounts of every role", () => {
 test("adjustCredits and grantInitial record their own ledger kinds", () => {
   const db = freshDb();
   insertUser(db, "alice", { credits: 0 });
-  const billing = createBilling(db, { initialCredits: 5 });
+  const billing = createBilling(db);
+  billing.setSetting("initialCredits", 5 * MICROS_PER_CREDIT);
   billing.grantInitial("alice");
   assert.equal(creditsOf(db, "alice"), 5 * MICROS_PER_CREDIT);
   assert.deepEqual(eventsOf(db, "alice").map(({ kind, delta_micro, note }) => ({ kind, delta_micro, note })), [
@@ -257,12 +265,10 @@ test("legacy concrete model names in ledger rows are rewritten into tier labels"
 test("usageByDay and usageByModel aggregate by local day and model", async () => {
   const db = freshDb();
   insertUser(db, "alice");
-  const billing = createBilling(db, {
-    prices: {
-      light: { input: 1, cached: 0, output: 1 },
-      standard: { input: 4, cached: 0.8, output: 16 },
-      strong: { input: 20, cached: 4, output: 80 },
-    },
+  const billing = createBilling(db);
+  billing.setSetting("prices", {
+    ...billing.publicSettings().prices,
+    light: { input: 1, cached: 0, output: 1 },
   });
   const charge = (tier, input, output) =>
     runWithAccount({ id: "alice", role: "user" }, () => billing.chargeCall(tier, { input, output }));
