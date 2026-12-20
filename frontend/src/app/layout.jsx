@@ -216,7 +216,7 @@ export function Sidebar({
                 aria-controls={accountMenuOpen ? "account-popover" : undefined}
                 onPress={() => setAccountMenuOpen((open) => !open)}
               >
-                <AccountAvatar />
+                <AccountAvatar avatar={account?.avatar} />
                 <span className="account-meta" hidden={!sidebarExpanded}>
                   <strong>{account?.username || (guest ? "游客" : "周予安")}</strong>
                 </span>

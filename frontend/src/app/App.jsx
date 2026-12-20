@@ -1,7 +1,7 @@
 import { studyPanel } from "../lib/showcases.js";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button, Toast, toast } from "@heroui/react";
-import { Archive, CircleCheck, LogOut, MessageSquare, PanelRight } from "lucide-react";
+import { Archive, CircleCheck, CircleUserRound, LogOut, MessageSquare, PanelRight } from "lucide-react";
 import { ensureDecisionHistory, workspaceAtDecision } from "../lib/decision-history.js";
 import {
   assembleProduct,
@@ -26,6 +26,7 @@ import { withDecisionMemory } from "../lib/decision-memory.js";
 import { emptyMemoryProfile } from "../lib/memory-profile.js";
 
 const branchKeyOf = (workspace) => `${workspace?.headDecisionId || ""}:${workspace?.draftBaseId || ""}`;
+import { AvatarDialog } from "../account/AvatarDialog.jsx";
 import { FeedbackDialog } from "../account/FeedbackDialog.jsx";
 import { ArchivedDecisions } from "../pages/ArchivedDecisions.jsx";
 import { LoginPreview } from "../pages/LoginPreview.jsx";
@@ -83,7 +84,16 @@ function accountSnapshot(state) {
   return { workspace: { ...state, workspaces: state.workspaces.filter(w => !w.showcase) } };
 }
 
-function App({ account, guest = false, initialSnapshot, onAccountSave, onAccountLogout, onAccountRefresh, latestForRun } = {}) {
+function App({
+  account,
+  guest = false,
+  initialSnapshot,
+  onAccountSave,
+  onAccountLogout,
+  onAccountRefresh,
+  onAccountAvatarChange,
+  latestForRun,
+} = {}) {
   const sessionRoute = useRef(null);
   if (sessionRoute.current === null) {
     const signedIn = Boolean(account || guest);
@@ -960,13 +970,17 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
             aria-label={`${account?.username || (guest ? "游客" : "周予安")}的账户`}
           >
             <div className="account-popover-profile">
-              <AccountAvatar />
+              <AccountAvatar avatar={account?.avatar} />
               <div>
                 <strong>{account?.username || (guest ? "游客" : "周予安")}</strong>
                 {account && <span className="account-credits">积分 {formatCredits(account.credits)}</span>}
               </div>
             </div>
             <div className="account-popover-actions">
+              <button type="button" aria-haspopup="dialog" onClick={() => openAccountDialog("avatar")}>
+                <CircleUserRound size={16} aria-hidden="true" />
+                <span>切换头像</span>
+              </button>
               <button type="button" aria-haspopup="dialog" onClick={() => openAccountDialog("archive")}>
                 <Archive size={16} aria-hidden="true" />
                 <span>归档决策</span>
@@ -1002,6 +1016,17 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
       )}
       {accountDialog === "logout" && (
         <LogoutDialog guest={guest} onClose={closeAccountDialog} onConfirm={confirmLogout} />
+      )}
+      {accountDialog === "avatar" && (
+        <AvatarDialog
+          avatar={account?.avatar}
+          onChange={onAccountAvatarChange}
+          onClose={closeAccountDialog}
+          onSaved={(choice) => {
+            closeAccountDialog();
+            toast.success(choice ? "头像已更新" : "已恢复默认头像");
+          }}
+        />
       )}
       {accountDialog === "feedback" && (
         <FeedbackDialog

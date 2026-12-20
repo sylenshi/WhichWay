@@ -115,6 +115,67 @@ test("password registration isolates account data and logging in again reopens t
   }
 });
 
+test("a chosen avatar is validated, saved with the account and cleared with null", async () => {
+  let origin;
+  const service = await createLocalAccounts({ filename: ":memory:", readBody });
+  const server = http.createServer((req, res) => {
+    req.headers.host = "127.0.0.1:5180";
+    service.handle(req, res, new URL(req.url, origin).pathname);
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  origin = `http://127.0.0.1:${server.address().port}`;
+  const api = (path, init) => fetch(`${origin}/orchestrate/account/${path}`, { ...init, redirect: "manual" });
+  const headers = { Origin: "http://127.0.0.1:5180", "Content-Type": "application/json" };
+  const summaryAvatar = async (cookie) =>
+    (await (await api("summary", { headers: { Cookie: cookie } })).json()).account.avatar;
+
+  try {
+    const created = await api("register", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ username: "user_a", password }),
+    });
+    const cookie = sessionCookie(created, "whichway_session");
+    const account = (await (await api("data", { headers: { Cookie: cookie } })).json()).account;
+    // 未自选时为空，由前端显示默认头像。
+    assert.equal(account.avatar, null);
+
+    const save = (avatar, extra = {}) =>
+      api("avatar", {
+        method: "PUT",
+        body: JSON.stringify({ avatar }),
+        headers: { ...headers, Cookie: cookie, "X-Whichway-Account": account.id, ...extra },
+      });
+    assert.equal((await save("amber-steps")).status, 200);
+    assert.deepEqual((await (await api("summary", { headers: { Cookie: cookie } })).json()).account, {
+      ...account,
+      avatar: "amber-steps",
+    });
+    assert.equal((await save("Amber Steps")).status, 400);
+    assert.equal((await save("amber-steps", { Cookie: "" })).status, 401);
+    assert.equal((await save("amber-steps", { "X-Whichway-Account": "someone-else" })).status, 409);
+    assert.equal(await summaryAvatar(cookie), "amber-steps");
+
+    // 自选头像随账号保存，重新登录仍然生效；传 null 恢复默认。
+    const again = await api("login", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ username: "user_a", password }),
+    });
+    const reopened = await (
+      await api("data", { headers: { Cookie: sessionCookie(again, "whichway_session") } })
+    ).json();
+    assert.equal(reopened.account.avatar, "amber-steps");
+    assert.equal((await save(null)).status, 200);
+    assert.equal(await summaryAvatar(cookie), null);
+  } finally {
+    server.close();
+    await once(server, "close");
+    service.close();
+  }
+});
+
 test("cloud account snapshots survive service restarts and reappear on a second device", async () => {
   const folder = await mkdtemp(join(tmpdir(), "whichway-account-test-"));
   const origin = "https://whichway.example.test";
@@ -348,16 +409,20 @@ test("legacy database migrates columns and backfills existing users with initial
     assert.equal(data.account.role, "user");
     assert.equal(data.account.banned, false);
     assert.equal(data.account.credits, 2000 * 1_000_000);
+    assert.equal(data.account.avatar, null);
     assert.equal(data.version, 3);
   } finally {
     server.close();
     await once(server, "close");
     service.close();
     const check = new DatabaseSync(filename);
-    const row = check.prepare("SELECT role, credits, created_at FROM accounts WHERE username = 'old_user'").get();
+    const row = check
+      .prepare("SELECT role, credits, created_at, avatar FROM accounts WHERE username = 'old_user'")
+      .get();
     assert.equal(row.role, "user");
     assert.equal(row.credits, 2000 * 1_000_000);
     assert.ok(row.created_at > 0);
+    assert.equal(row.avatar, null);
     check.close();
     await rm(folder, { recursive: true, force: true });
   }

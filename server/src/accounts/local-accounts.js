@@ -22,6 +22,8 @@ const dummySalt = randomBytes(16);
 const dummyHash = scryptSync("whichway-account-dummy", dummySalt, keyLength);
 const digest = (token) => createHash("sha256").update(token).digest("hex");
 const usernamePattern = /^[a-z0-9_]{3,32}$/;
+// 自选头像的样式 ID 形如「色系-径」（amber-steps）；具体有哪些取值由前端维护。
+const avatarPattern = /^[a-z]{1,16}-[a-z]{1,16}$/;
 const expertSnapshotKeys = new Set(["expertTeam", "expertConsultation", "expertId", "consultations"]);
 
 function stripExpertSnapshot(value) {
@@ -79,7 +81,8 @@ export async function createLocalAccounts({
     CREATE TABLE IF NOT EXISTS accounts (
       id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, password_hash TEXT NOT NULL,
       role TEXT NOT NULL DEFAULT 'user', banned INTEGER NOT NULL DEFAULT 0,
-      credits INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL DEFAULT 0
+      credits INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL DEFAULT 0,
+      avatar TEXT
     ) STRICT;
     CREATE TABLE IF NOT EXISTS sessions (
       token_hash TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id), expires_at INTEGER NOT NULL
@@ -146,7 +149,7 @@ export async function createLocalAccounts({
   // 启动即按保留期清理一次过期操作日志（0 表示永久保留）。
   audit.prune(billing.getSetting("logRetentionDays"));
 
-  // 旧库迁移：补上角色、封禁、积分和注册时间列；首次补列时给存量账号回填初始积分。
+  // 旧库迁移：补上角色、封禁、积分、注册时间和自选头像列；首次补列时给存量账号回填初始积分。
   function migrateAccounts() {
     const columns = new Set(db.prepare("PRAGMA table_info(accounts)").all().map(({ name }) => name));
     const add = (name, definition) => {
@@ -158,6 +161,8 @@ export async function createLocalAccounts({
     const hadCredits = columns.has("credits");
     add("credits", "credits INTEGER NOT NULL DEFAULT 0");
     add("created_at", "created_at INTEGER NOT NULL DEFAULT 0");
+    // 头像为空表示尚未自选，前端显示统一的默认头像。
+    add("avatar", "avatar TEXT");
     if (!hadCredits) {
       db.prepare("UPDATE accounts SET credits = ?, created_at = ?").run(
         billing.getSetting("initialCredits"),
@@ -246,8 +251,8 @@ export async function createLocalAccounts({
 
   function session(req) {
     const lookup = db.prepare(
-      `SELECT a.id, a.username, a.role, a.banned, a.credits
-      FROM sessions s JOIN accounts a ON a.id = s.account_id
+      `SELECT a.id, a.username, a.role, a.banned, a.credits, a.avatar
+        FROM sessions s JOIN accounts a ON a.id = s.account_id
       WHERE s.token_hash = ? AND s.expires_at > ? AND a.password_hash != ''`,
     );
     const now = Date.now();
@@ -370,7 +375,7 @@ export async function createLocalAccounts({
     const method = req.method;
     const credentials = method === "POST" && (action === "register" || action === "login");
     if (
-      !["data", "logout", "summary"].includes(action) &&
+      !["data", "logout", "summary", "avatar"].includes(action) &&
       !(action === "session" && method === "GET") &&
       !credentials
     ) {
@@ -417,6 +422,14 @@ export async function createLocalAccounts({
       recordAudit({ req, kind: "auth", action: "logout", accountId: account.id });
       revokePresentedSessions(req);
       return reply(res, 200, { ok: true }, "", req);
+    }
+    if (method === "PUT" && action === "avatar") {
+      const avatar = body?.avatar ?? null;
+      if (avatar !== null && (typeof avatar !== "string" || !avatarPattern.test(avatar))) {
+        return err(res, 400, "头像无效。");
+      }
+      db.prepare("UPDATE accounts SET avatar = ? WHERE id = ?").run(avatar, account.id);
+      return reply(res, 200, { account: { ...account, avatar } });
     }
     if (method === "PUT" && action === "data") {
       const { version, snapshot } = body || {};

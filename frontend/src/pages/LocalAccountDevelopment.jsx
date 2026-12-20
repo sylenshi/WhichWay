@@ -183,6 +183,22 @@ export function LocalAccountDevelopment() {
     }
   }
 
+  // 自选头像属于账号资料，直接保存，不经过工作区快照的保存队列。
+  const changeAvatar = useCallback(
+    async (avatar) => {
+      try {
+        const result = await api(basePath, "avatar", { method: "PUT", body: { avatar }, accountId });
+        setData((current) =>
+          current?.account?.id === result.account.id ? { ...current, account: result.account } : current,
+        );
+      } catch (failure) {
+        if (failure.status === 401) endSession();
+        throw failure;
+      }
+    },
+    [basePath, accountId, endSession],
+  );
+
   // 每轮编排后刷新积分余额等信息；失败时静默，会话失效交给现有校验。
   const refreshAccount = useCallback(async () => {
     try {
@@ -219,6 +235,7 @@ export function LocalAccountDevelopment() {
           latestForRun={latestForRun}
           onAccountLogout={logout}
           onAccountRefresh={refreshAccount}
+          onAccountAvatarChange={changeAvatar}
         />
         {(saveError || error) && (
           <div className="local-account-error" role="alert">

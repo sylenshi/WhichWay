@@ -592,12 +592,9 @@ button:disabled {
   padding: 10px 8px 12px;
   border-bottom: 1px solid var(--line);
 }
-.account-popover-profile img {
+.account-popover-profile .account-avatar {
   width: 34px;
   height: 34px;
-  border-radius: 50%;
-  object-fit: cover;
-  object-position: center 18%;
 }
 .account-popover-profile .account-credits {
   display: block;
@@ -667,6 +664,72 @@ button:disabled {
 .logout-header .account-bell {
   width: 28px;
   height: 28px;
+}
+.avatar-dialog {
+  width: min(448px, calc(100% - 24px));
+}
+.avatar-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.avatar-dialog-header h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+}
+.avatar-dialog-header .account-bell {
+  width: 28px;
+  height: 28px;
+}
+/* 每行 8 个头像，窄屏时整体缩小。 */
+.avatar-grid {
+  --avatar-choice-size: min(44px, calc((100vw - 90px) / 8));
+  display: grid;
+  grid-template-columns: repeat(8, var(--avatar-choice-size));
+  justify-content: space-between;
+  row-gap: 6px;
+  margin: 18px 0 20px;
+}
+.avatar-choice {
+  display: grid;
+  place-items: center;
+  width: var(--avatar-choice-size);
+  height: var(--avatar-choice-size);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+.avatar-choice:hover {
+  background: var(--surface-tertiary);
+}
+.avatar-choice .account-avatar {
+  width: calc(var(--avatar-choice-size) - 8px);
+  height: calc(var(--avatar-choice-size) - 8px);
+}
+.avatar-choice[aria-pressed="true"] .account-avatar {
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--focus-blue);
+}
+.confirmation-dialog .avatar-dialog-error {
+  margin: -6px 0 14px;
+  color: var(--risk-ink);
+  font-size: 13px;
+}
+.confirmation-actions.avatar-dialog-footer {
+  justify-content: space-between;
+}
+.avatar-dialog-footer span {
+  color: var(--secondary);
+  font-size: 13px;
+}
+.avatar-dialog-footer button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 .confirmation-dialog p {
   margin: 12px 0 24px;
@@ -1096,13 +1159,12 @@ button:disabled {
   background: var(--accent-soft);
   color: var(--accent-soft-foreground);
 }
-.account-card img {
+.account-avatar {
+  flex: none;
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  object-fit: cover;
-  object-position: center 18%;
-  flex: none;
+  background: linear-gradient(135deg, var(--avatar-from), var(--avatar-to));
 }
 .account-meta {
   flex: 1;
