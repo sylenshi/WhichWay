@@ -1,0 +1,2977 @@
+{
+  "stageGuide": null,
+  "questionKind": "preference",
+  "tableKind": "comparison",
+  "questionId": "接下来想先验证哪条路的可行性？:verify-stage-1797770318003-jpmob-commercial,verify-stage-1797770318003-jpmob-platform,verify-stage-1797770318003-jpmob-commercial-growth,__wait__",
+  "choiceLabel": "确认选择",
+  "activeStepLabel": "收入与带教",
+  "activeCard": {
+    "kind": "choice",
+    "purpose": "decision",
+    "scope": "checkpoint",
+    "question": "两边都能独立上线，你愿意用 7 万元年薪差，换主管每周亲自复盘吗？",
+    "explanation": "两组都满足独立上线项目、每周至少三个工作日九点前下班。当前取舍是固定年薪42万的增长工具组与35万的平台组，以及每月复盘与每周亲自带教的差异；最终签约留待你再确认阶段优先级。",
+    "options": [
+      {
+        "id": "commercial-growth",
+        "label": "倾向增长组：收入与独立交付",
+        "explanation": "固定42万，比平台组多7万；独立负责实验配置从需求到上线，导师每月复盘，适合把首年重心放在独立交付与收入积累。"
+      },
+      {
+        "id": "platform",
+        "label": "倾向平台组：密集带教促成长",
+        "explanation": "固定35万，评测模块由你独立负责，主管每周亲自复盘；短期少7万，换取更高反馈频率，适合优先加速专业能力。"
+      }
+    ],
+    "title": "收入与带教"
+  },
+  "clozeRound": null,
+  "awaitingNextCard": false,
+  "pendingNodeTitle": false,
+  "batchReplay": null,
+  "decisionStage": {
+    "id": "stage-1797770318003-jpmob",
+    "answers": [
+      {
+        "question": "这一步定了。接下来最需要先看清的是什么？",
+        "value": "转组申请通过了。增长工具组确认我能独立负责实验配置功能从需求到上线，导师每月复盘一次，固定42万。平台组评测模块也是我独立负责，主管每周亲自复盘，固定35万。两边都满足作息和项目要求。我还没决定，先帮我把多7万还是更密集的带教做成一个阶段选择，先别做纪要。",
+        "answeredAt": "2026-12-20T12:38:54.396Z",
+        "focus": "下一层"
+      }
+    ],
+    "factBatchSubmitted": true
+  },
+  "decisionRounds": 5,
+  "closure": null,
+  "pendingQuestions": [],
+  "questionHint": "两组都满足独立上线项目、每周至少三个工作日九点前下班。当前取舍是固定年薪42万的增长工具组与35万的平台组，以及每月复盘与每周亲自带教的差异；最终签约留待你再确认阶段优先级。",
+  "goal": "第一年独立负责一个上线项目，并保持每周至少三个工作日能在九点前下班",
+  "guided": true,
+  "question": "两边都能独立上线，你愿意用 7 万元年薪差，换主管每周亲自复盘吗？",
+  "relation": "",
+  "framework": "selection",
+  "formed": true,
+  "stage": "commit",
+  "candidates": [
+    {
+      "id": "platform",
+      "name": "大模型平台产品岗",
+      "role": "评测模块独立上线，固定年薪 35 万，主管每周复盘。",
+      "status": "继续了解"
+    },
+    {
+      "id": "commercial-growth",
+      "name": "商业化·增长工具组",
+      "role": "实验配置功能独立上线，固定年薪 42 万，导师每月复盘。",
+      "status": "继续了解"
+    }
+  ],
+  "criteria": [
+    {
+      "id": "project",
+      "name": "第一年独立负责上线项目",
+      "priority": "优先考虑",
+      "description": ""
+    },
+    {
+      "id": "mentorship",
+      "name": "有具体带教与反馈",
+      "priority": "优先考虑",
+      "description": ""
+    },
+    {
+      "id": "schedule",
+      "name": "每周至少三个工作日九点前下班",
+      "priority": "必须满足",
+      "description": ""
+    },
+    {
+      "id": "salary",
+      "name": "固定年薪超过32万底线",
+      "priority": "必须满足",
+      "description": ""
+    },
+    {
+      "id": "practice",
+      "name": "项目能力参照",
+      "priority": "优先考虑",
+      "description": "参考公开方法判断项目价值"
+    },
+    {
+      "id": "design",
+      "name": "如何设计验证",
+      "priority": "优先考虑"
+    },
+    {
+      "id": "quality",
+      "name": "如何发现误判",
+      "priority": "优先考虑"
+    },
+    {
+      "id": "launch",
+      "name": "上线后如何复盘",
+      "priority": "优先考虑"
+    },
+    {
+      "id": "feedback",
+      "name": "带教质量核实",
+      "priority": "优先考虑"
+    },
+    {
+      "id": "followup",
+      "name": "两次复盘之间",
+      "priority": "优先考虑"
+    }
+  ],
+  "arenaIds": [
+    "commercial",
+    "platform",
+    "commercial-growth"
+  ],
+  "cells": {
+    "platform": {
+      "project": {
+        "summary": "试用期独立负责评测模块，从需求到上线。",
+        "text": "试用期独立负责评测模块，从需求到上线。",
+        "status": "满足",
+        "sourceIds": []
+      },
+      "mentorship": {
+        "summary": "主管每周亲自复盘一次。",
+        "text": "主管每周亲自复盘一次。",
+        "status": "满足",
+        "sourceIds": []
+      },
+      "schedule": {
+        "summary": "主管邮件确认：普通周四天、上线周至少三天在21:00前下班，满足硬线。",
+        "text": "主管邮件确认：普通周四天、上线周至少三天在21:00前下班，满足硬线。",
+        "status": "满足",
+        "sourceIds": [
+          "source-1797770256531-ortid"
+        ]
+      },
+      "salary": {
+        "summary": "固定税前35万，高于32万底线。",
+        "text": "固定税前35万，高于32万底线。",
+        "status": "满足",
+        "sourceIds": [
+          "source-1797770256531-bdqz8"
+        ]
+      },
+      "practice": {
+        "text": "OpenAI 建议先定评测目标、数据集和指标。可追问能否参与定义通过标准。",
+        "summary": "OpenAI 建议先定评测目标、数据集和指标。可追问能否参与定义通过标准。",
+        "status": "个人取舍",
+        "sourceIds": [
+          "eval-openai"
+        ]
+      },
+      "feedback": {
+        "text": "每周见面不保证反馈有效。请主管举一次评审的例子，听听能否说清当时的情境、你的做法和具体影响。",
+        "summary": "每周见面不保证反馈有效。请主管举一次评审的例子，听听能否说清当时的情境、你的做法和具体影响。",
+        "status": "个人取舍",
+        "sourceIds": [
+          "feedback-cipd",
+          "career-ref-13"
+        ]
+      },
+      "design": {
+        "text": "人工评测可以用自定义样例，样例集也能按版本管理。问清能否自己选取真实失败案例，建立可复测的样例集。",
+        "summary": "人工评测可以用自定义样例，样例集也能按版本管理。问清能否自己选取真实失败案例，建立可复测的样例集。",
+        "status": "个人取舍",
+        "sourceIds": [
+          "career-ref-8",
+          "career-ref-7"
+        ]
+      },
+      "quality": {
+        "text": "模型可以逐条打分或成对比较，评审标准也能自定义。若评分和人工判断不一致，你能调整评分规则吗？",
+        "summary": "模型可以逐条打分或成对比较，评审标准也能自定义。若评分和人工判断不一致，你能调整评分规则吗？",
+        "status": "个人取舍",
+        "sourceIds": [
+          "career-ref-9",
+          "career-ref-10"
+        ]
+      },
+      "launch": {
+        "text": "上线前可组合代码、模型与人工评分，上线后还要监控异常。问清能否把线上失败案例补进回归测试。",
+        "summary": "上线前可组合代码、模型与人工评分，上线后还要监控异常。问清能否把线上失败案例补进回归测试。",
+        "status": "个人取舍",
+        "sourceIds": [
+          "career-ref-11",
+          "career-ref-12"
+        ]
+      },
+      "followup": {
+        "text": "可以借鉴共享议程，提前放入一个评测分歧，让主管在周会上一起判断，下周再看修改结果。",
+        "summary": "可以借鉴共享议程，提前放入一个评测分歧，让主管在周会上一起判断，下周再看修改结果。",
+        "status": "个人取舍",
+        "sourceIds": [
+          "career-ref-14"
+        ]
+      }
+    },
+    "commercial-growth": {
+      "project": {
+        "summary": "转组已通过，独立负责实验配置功能，从需求到上线。",
+        "text": "转组已通过，独立负责实验配置功能，从需求到上线。",
+        "status": "满足",
+        "sourceIds": []
+      },
+      "mentorship": {
+        "summary": "导师每月复盘一次。",
+        "text": "导师每月复盘一次。",
+        "status": "满足",
+        "sourceIds": []
+      },
+      "schedule": {
+        "summary": "主管邮件确认：普通周四天、上线周至少三天在21:00前下班，满足硬线。",
+        "text": "主管邮件确认：普通周四天、上线周至少三天在21:00前下班，满足硬线。",
+        "status": "满足",
+        "sourceIds": [
+          "source-1797770256531-sep8k"
+        ]
+      },
+      "salary": {
+        "summary": "转组后固定税前年薪仍为42万，高于32万底线。",
+        "text": "转组后固定税前年薪仍为42万，高于32万底线。",
+        "status": "满足",
+        "sourceIds": [
+          "source-1797770256531-mhrk6"
+        ]
+      },
+      "practice": {
+        "text": "微软实验平台用实验验证假设、衡量效果。可追问上线后能否参与分析实验结果。",
+        "summary": "微软实验平台用实验验证假设、衡量效果。可追问上线后能否参与分析实验结果。",
+        "status": "个人取舍",
+        "sourceIds": [
+          "exp-ms"
+        ]
+      },
+      "feedback": {
+        "text": "导师除了传授经验，还可以通过提问帮你澄清问题。请对方举例说明，月度复盘会怎样给出具体改进意见。",
+        "summary": "导师除了传授经验，还可以通过提问帮你澄清问题。请对方举例说明，月度复盘会怎样给出具体改进意见。",
+        "status": "个人取舍",
+        "sourceIds": [
+          "career-ref-16",
+          "career-ref-18"
+        ]
+      },
+      "design": {
+        "text": "先提出可验证的假设，再根据流量估算实验要跑多久。问清谁决定实验周期，你能否参与设计。",
+        "summary": "先提出可验证的假设，再根据流量估算实验要跑多久。问清谁决定实验周期，你能否参与设计。",
+        "status": "个人取舍",
+        "sourceIds": [
+          "career-ref-1",
+          "career-ref-2"
+        ]
+      },
+      "quality": {
+        "text": "先看实际分流比例是否异常，再核对用户分群和性能告警。问清谁能叫停数据不可信的实验。",
+        "summary": "先看实际分流比例是否异常，再核对用户分群和性能告警。问清谁能叫停数据不可信的实验。",
+        "status": "个人取舍",
+        "sourceIds": [
+          "career-ref-3",
+          "career-ref-15",
+          "career-ref-4"
+        ]
+      },
+      "launch": {
+        "text": "转化率上升时，也要看用户体验是否受损。问清能否参与上线决策，并把取舍和结果写进团队复盘。",
+        "summary": "转化率上升时，也要看用户体验是否受损。问清能否参与上线决策，并把取舍和结果写进团队复盘。",
+        "status": "个人取舍",
+        "sourceIds": [
+          "career-ref-6",
+          "career-ref-5"
+        ]
+      },
+      "followup": {
+        "text": "可以按周记录实验结果、建议和改进动作。问清遇到紧急上线问题时，月度复盘之外还有谁能及时反馈。",
+        "summary": "可以按周记录实验结果、建议和改进动作。问清遇到紧急上线问题时，月度复盘之外还有谁能及时反馈。",
+        "status": "个人取舍",
+        "sourceIds": [
+          "career-ref-17"
+        ]
+      }
+    }
+  },
+  "sources": [
+    {
+      "id": "source-7906207780ecdd56",
+      "title": "岗位详情 | 腾讯招聘",
+      "kind": "公开网页",
+      "url": "https://hr.tencent.com/jobdesc.html?postId=2110569968142827520"
+    },
+    {
+      "id": "source-4f409c891816df02",
+      "title": "AI产品经理(商业化方向) 20-30k",
+      "kind": "公开网页",
+      "url": "https://m.liepin.com/job/1986993817.shtml"
+    },
+    {
+      "id": "source-b0be1be300d4841b",
+      "title": "AI商业化产品经理-PDE",
+      "kind": "公开网页",
+      "url": "https://jobs.ultraai.site/jobs/kuaishou_campus/campus%3A13825"
+    },
+    {
+      "id": "source-1797769192382-grc1e",
+      "title": "对平台岗来说，你说的“第一年独立负责一个上线项目”，最低要满足哪一种，你才会认？",
+      "kind": "个人核实",
+      "text": "独立负责一个模块，从需求到上线"
+    },
+    {
+      "id": "source-1797769201106-16hgz",
+      "title": "编排提议",
+      "kind": "对话更新",
+      "text": "“会带”不等于独立负责，需确认模块范围、决策权和上线责任。"
+    },
+    {
+      "id": "source-1797769201106-wmmi9",
+      "title": "编排提议",
+      "kind": "对话更新",
+      "text": "通常下班时间不能证明每周稳定天数，但已显示作息风险。"
+    },
+    {
+      "id": "source-1797770178955-42pfq",
+      "title": "商业化岗通常22:30下班，那么每周大约有几个工作日能在21:00前下班？",
+      "kind": "个人核实",
+      "date": "2026/12/20",
+      "text": "我拿到了新的分组方案。原商业化组通常只有周五一天能早走，但可以申请转到增长工具小组，组长书面确认每周四天能在八点半前下班，年薪不变。平台组每周也能有四天，试用期主导评测模块上线，每周复盘一次。增长工具组由我负责实验，但还没问能不能独立上线。想先决定是否争取转组，再比较两个项目的成长机会和带教。"
+    },
+    {
+      "id": "source-1797770207732-f14lb",
+      "title": "关于「每周至少三个工作日九点前下班」，眼下哪项情况最需要先核实？",
+      "kind": "个人核实",
+      "date": "2026/12/20",
+      "text": "两个组的主管都已邮件确认，普通周四天、上线周至少三天在九点前走，满足我的硬线。增长工具组需要今天决定是否申请，申请成功就不能再回到原组，但不影响平台岗录用。我想现在先做转组选择，再核实项目权限、带教，最后才签约。"
+    },
+    {
+      "id": "source-1797770256531-5bct7",
+      "title": "编排提议",
+      "kind": "对话更新",
+      "date": "2026/12/20",
+      "text": "已由主管书面确认原商业化组的早下班频率。"
+    },
+    {
+      "id": "source-1797770256531-6fsf2",
+      "title": "编排提议",
+      "kind": "对话更新",
+      "date": "2026/12/20",
+      "text": "薪资数据已明确超过用户底线。"
+    },
+    {
+      "id": "source-1797770256531-ortid",
+      "title": "编排提议",
+      "kind": "对话更新",
+      "date": "2026/12/20",
+      "text": "已由主管书面确认，且上线周最低天数等于用户要求。"
+    },
+    {
+      "id": "source-1797770256531-bdqz8",
+      "title": "编排提议",
+      "kind": "对话更新",
+      "date": "2026/12/20",
+      "text": "薪资数据已明确超过用户底线。"
+    },
+    {
+      "id": "source-1797770256531-lmnhf",
+      "title": "编排提议",
+      "kind": "对话更新",
+      "date": "2026/12/20",
+      "text": "已有模块上线安排，但完整负责范围尚未确认。"
+    },
+    {
+      "id": "source-1797770256531-1s2f6",
+      "title": "编排提议",
+      "kind": "对话更新",
+      "date": "2026/12/20",
+      "text": "已有固定复盘频率，但带教细节仍不完整。"
+    },
+    {
+      "id": "source-1797770256531-y1gpo",
+      "title": "编排提议",
+      "kind": "对话更新",
+      "date": "2026/12/20",
+      "text": "负责实验不能直接证明具备完整模块的独立上线权限。"
+    },
+    {
+      "id": "source-1797770256531-vnh59",
+      "title": "编排提议",
+      "kind": "对话更新",
+      "date": "2026/12/20",
+      "text": "用户尚未提供增长工具组的带教安排。"
+    },
+    {
+      "id": "source-1797770256531-sep8k",
+      "title": "编排提议",
+      "kind": "对话更新",
+      "date": "2026/12/20",
+      "text": "已由主管书面确认，最低早下班天数达到用户要求。"
+    },
+    {
+      "id": "source-1797770256531-mhrk6",
+      "title": "编排提议",
+      "kind": "对话更新",
+      "date": "2026/12/20",
+      "text": "用户已确认转组年薪不变。"
+    },
+    {
+      "id": "source-1797770334396-wq1o6",
+      "title": "这一步定了。接下来最需要先看清的是什么？",
+      "kind": "个人核实",
+      "date": "2026/12/20",
+      "text": "转组申请通过了。增长工具组确认我能独立负责实验配置功能从需求到上线，导师每月复盘一次，固定42万。平台组评测模块也是我独立负责，主管每周亲自复盘，固定35万。两边都满足作息和项目要求。我还没决定，先帮我把多7万还是更密集的带教做成一个阶段选择，先别做纪要。"
+    },
+    {
+      "id": "exp-ms",
+      "title": "Microsoft Research · Experimentation Platform",
+      "kind": "官方资料",
+      "url": "https://www.microsoft.com/en-us/research/group/experimentation-platform-exp/",
+      "excerpt": "validate hypotheses, measure real-world impact",
+      "text": "微软实验平台将假设验证和真实影响衡量纳入产品开发流程。"
+    },
+    {
+      "id": "eval-openai",
+      "title": "OpenAI · Evaluation best practices",
+      "kind": "技术指南",
+      "url": "https://developers.openai.com/api/docs/guides/evaluation-best-practices",
+      "excerpt": "Combine metrics with human judgment to ensure you’re answering the right questions.",
+      "text": "评测需要明确目标、数据集和指标，并结合人工判断。"
+    },
+    {
+      "id": "feedback-cipd",
+      "title": "CIPD · Performance feedback: An evidence review",
+      "kind": "研究综述",
+      "url": "https://www.cipd.org/en/knowledge/evidence-reviews/performance-feedback/",
+      "excerpt": "feedback can also be detrimental to performance if not done in the right way",
+      "text": "反馈方式不当也可能损害表现，不能仅凭复盘频率判断带教效果。"
+    },
+    {
+      "id": "career-ref-1",
+      "title": "Microsoft Research · 实验前如何提出假设",
+      "url": "https://www.microsoft.com/en-us/research/group/experimentation-platform-exp/articles/patterns-of-trustworthy-experimentation-pre-experiment-stage/",
+      "kind": "公开资料",
+      "excerpt": "formulating the hypothesis of the A/B test",
+      "text": "实验开始前先定义可验证的假设。"
+    },
+    {
+      "id": "career-ref-2",
+      "title": "Statsig · 实验功效分析",
+      "url": "https://docs.statsig.com/experiments/power-analysis",
+      "kind": "公开资料",
+      "excerpt": "Longer experiments typically have more observations",
+      "text": "实验持续时间会影响能检测到的最小变化。"
+    },
+    {
+      "id": "career-ref-3",
+      "title": "Microsoft Research · 排查实验分流比例异常",
+      "url": "https://www.microsoft.com/en-us/research/group/experimentation-platform-exp/articles/diagnosing-sample-ratio-mismatch-in-a-b-testing/",
+      "kind": "公开资料",
+      "excerpt": "observed distribution of users in experiment variants",
+      "text": "对比实际分流比例和设定比例，识别异常。"
+    },
+    {
+      "id": "career-ref-4",
+      "title": "Microsoft Research · 实验平台告警",
+      "url": "https://www.microsoft.com/en-us/research/articles/alerting-in-microsofts-experimentation-platform-exp/",
+      "kind": "公开资料",
+      "excerpt": "To catch these issues early, we rely on alerts",
+      "text": "实验平台可以通过告警及早发现故障和性能下降。"
+    },
+    {
+      "id": "career-ref-5",
+      "title": "Microsoft Research · 实验结束后的复盘",
+      "url": "https://www.microsoft.com/en-us/research/group/experimentation-platform-exp/articles/patterns-of-trustworthy-experimentation-post-experiment-stage/",
+      "kind": "公开资料",
+      "excerpt": "sharing the results widely within the organization",
+      "text": "留存并分享实验结论，让其他团队复用。"
+    },
+    {
+      "id": "career-ref-6",
+      "title": "Spotify Engineering · 多指标实验的上线决策",
+      "url": "https://engineering.atspotify.com/2024/03/risk-aware-product-decisions-in-a-b-tests-with-multiple-metrics",
+      "kind": "公开资料",
+      "excerpt": "guardrail metrics (non-inferiority tests)",
+      "text": "同时考虑目标指标的改善和保护指标是否发生不可接受的下降。"
+    },
+    {
+      "id": "career-ref-7",
+      "title": "LangSmith · 评测数据集版本管理",
+      "url": "https://docs.langchain.com/langsmith/manage-datasets",
+      "kind": "公开资料",
+      "excerpt": "In LangSmith, datasets are versioned",
+      "text": "按版本管理样例，便于复现实验。"
+    },
+    {
+      "id": "career-ref-8",
+      "title": "Amazon Bedrock · 人工评测的提示词数据集",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-evaluation-prompt-datasets-custom-human.html",
+      "kind": "公开资料",
+      "excerpt": "you must specify a custom prompt dataset",
+      "text": "人工评测可围绕定制的输入样例进行。"
+    },
+    {
+      "id": "career-ref-9",
+      "title": "Google Cloud · 单项评分与成对比较",
+      "url": "https://docs.cloud.google.com/gemini/platform/models/eval-python-sdk/determine-eval",
+      "kind": "公开资料",
+      "excerpt": "compare the responses of two models and pick the better one",
+      "text": "可按标准单独打分，也可比较两个模型的回答。"
+    },
+    {
+      "id": "career-ref-10",
+      "title": "Amazon Bedrock · 用模型评审生成结果",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/evaluation-judge.html",
+      "kind": "公开资料",
+      "excerpt": "Each metric uses a different prompt for the evaluator model",
+      "text": "可用内置或自定义指标指导评审模型。"
+    },
+    {
+      "id": "career-ref-11",
+      "title": "Anthropic · 智能体评测方法",
+      "url": "https://www.anthropic.com/research/demystifying-evals-for-ai-agents",
+      "kind": "公开资料",
+      "excerpt": "code-based, model-based, and human",
+      "text": "代码、模型与人工评分可以结合使用，检查执行过程和结果。"
+    },
+    {
+      "id": "career-ref-12",
+      "title": "LangSmith · 离线与在线评测",
+      "url": "https://docs.langchain.com/langsmith/evaluation-types",
+      "kind": "公开资料",
+      "excerpt": "benchmarking, unit tests, regression tests",
+      "text": "上线前做基准和回归测试，上线后监控生产表现。"
+    },
+    {
+      "id": "career-ref-13",
+      "title": "CCL · 情境、行为、影响反馈法",
+      "url": "https://www.ccl.org/articles/leading-effectively-article/closing-the-gap-between-intent-vs-impact-sbii/",
+      "kind": "公开资料",
+      "excerpt": "clarify the situation, describe the behavior, then share the impact",
+      "text": "反馈应说明情境、可观察的行为及其影响。"
+    },
+    {
+      "id": "career-ref-14",
+      "title": "GitLab Handbook · 一对一会议议程",
+      "url": "https://handbook.gitlab.com/handbook/leadership/1-1/suggested-agenda-format/",
+      "kind": "公开资料",
+      "excerpt": "Include a link to the agenda",
+      "text": "一对一会议可以事先共建议程，保留后续要讨论的问题。"
+    },
+    {
+      "id": "career-ref-15",
+      "title": "Microsoft Research · 实验中的指标和分群",
+      "url": "https://www.microsoft.com/en-us/research/articles/patterns-of-trustworthy-experimentation-during-experiment-stage/",
+      "kind": "公开资料",
+      "excerpt": "well-designed metrics and reliable segments",
+      "text": "实验分析需要可靠的指标和用户分群。"
+    },
+    {
+      "id": "career-ref-16",
+      "title": "CIPD · 职场辅导与导师关系",
+      "url": "https://www.cipd.org/uk/knowledge/factsheets/coaching-mentoring-factsheet/",
+      "kind": "公开资料",
+      "excerpt": "questioning, listening, clarifying and reframing",
+      "text": "带教还包括提问、倾听和帮助澄清问题。"
+    },
+    {
+      "id": "career-ref-17",
+      "title": "美国人事管理局 · 主管绩效管理路线图",
+      "url": "https://www.opm.gov/policy-data-oversight/performance-management/performance-management-toolkit/best-practices/performance-management-roadmap-for-supervisors",
+      "kind": "公开资料",
+      "excerpt": "Keep records of accomplishments, feedback, and coaching",
+      "text": "持续记录成果、反馈和指导内容，方便回顾。"
+    },
+    {
+      "id": "career-ref-18",
+      "title": "CCL · 如何提供具体的反馈",
+      "url": "https://www.ccl.org/articles/leading-effectively-articles/review-time-how-to-give-different-types-of-feedback/",
+      "kind": "公开资料",
+      "excerpt": "specific, direct, and constructive information",
+      "text": "对具体行动提出建设性意见，帮助对方改进。"
+    }
+  ],
+  "actions": [],
+  "hypotheses": [],
+  "milestones": [],
+  "leap": {
+    "runway": "",
+    "downside": "",
+    "reversible": ""
+  },
+  "pathSteps": [],
+  "decision": null,
+  "chat": [
+    {
+      "id": "chat-1797769051909-7tyrq",
+      "who": "ai",
+      "text": "你好，我是小径。最近有什么事让你拿不定主意？不用先想好有哪些选项，从让你纠结的那一刻说起就好。",
+      "steps": []
+    },
+    {
+      "id": "chat-1797769051910-bz5c5",
+      "who": "you",
+      "text": "我应届，拿到两份杭州的 AI 产品岗录用，一份做商业化，一份做大模型平台，周五前要回复，想决定签哪份。",
+      "steps": []
+    },
+    {
+      "id": "chat-1797769061423-banr3",
+      "who": "ai",
+      "text": "关键可能不在“商业化”和“大模型平台”这两个名字，而在你入职后具体做什么：商业化岗通常要背客户转化、定价或收入目标，平台岗更偏产品规划、能力建设与跨研发协同，但也可能只是内部支持。公开岗位描述能说明这两类岗位的常见差异，不能证明你两份 offer 的实际考核方式。先别按“哪个更有前途”选，建议分别问清入职前六个月负责的具体产品、直接对接谁、成功指标是什么，以及是否有带教和真实决策空间。你更难接受哪一种工作状态：频繁面对客户和收入压力，还是围绕技术需求做产品、却较难直接看到业务结果？",
+      "steps": [],
+      "citedIds": [
+        "source-4f409c891816df02",
+        "source-7906207780ecdd56",
+        "source-b0be1be300d4841b"
+      ]
+    },
+    {
+      "id": "chat-1797769061423-rnbqz",
+      "who": "you",
+      "text": "商业化首年固定税前 42 万，通常晚上十点半下班。平台岗固定 35 万，通常七点半下班，总监说会带我。两家都超过我 32 万的底线。",
+      "steps": []
+    },
+    {
+      "id": "chat-1797769070101-1ru8h",
+      "who": "ai",
+      "text": "现在真正的取舍是：商业化用每年7万差价和更多夜间时间，换客户、收入结果带来的成长；平台岗钱少些，但若真能跟着总监独立负责模块，第一年的带教价值可能更值得。公开资料也显示，两类岗位都可能涉及客户与商业化，不能只凭名字判断。\n我倾向先核实平台岗的“带我”具体到什么程度：前六个月能否独立负责一个模块、有固定复盘，而不是长期做需求支持。若这些能写进沟通确认，平台岗可优先；若带教含糊、工作仍偏内部支持，而商业化岗有清晰产品和负责范围，就值得重新权衡。周五前，商业化岗十点半下班是否长期、平台岗七点半是否常态，也最好问清。",
+      "steps": []
+    },
+    {
+      "id": "chat-1797769070101-xfu2r",
+      "who": "you",
+      "text": "我实习时熬夜吃过亏，第一份工作想独立负责一个上线项目，也希望每周至少三个工作日能在九点前下班。带教和作息还只是口头沟通，不用联网，请帮我比较。",
+      "steps": []
+    },
+    {
+      "id": "chat-1797769082179-fxo0d",
+      "who": "ai",
+      "text": "按目前口头信息，平台岗更值得优先核实：35万已过你的32万底线，作息和带教也更接近第一年的目标；但它必须先同时满足独立负责上线项目、三个工作日九点前下班。若这两点无法确认，商业化的42万优势不足以抵消你已经因熬夜吃过亏的风险。",
+      "steps": [],
+      "insight": {
+        "id": "insight-1797769082179-tfihl",
+        "status": "已记下",
+        "crystallize": "foundation",
+        "foundation": {
+          "title": "两份offer取",
+          "goal": "第一年独立负责一个上线项目，并保持每周至少三个工作日能在九点前下班",
+          "table": {
+            "candidates": [
+              {
+                "id": "commercial",
+                "label": "商业化产品岗",
+                "explanation": "固定税前42万，通常晚上十点半下班；收入结果导向，具体项目与考核范围尚需确认。"
+              },
+              {
+                "id": "platform",
+                "label": "大模型平台产品岗",
+                "explanation": "固定35万，通常七点半下班，总监口头表示会带；独立负责项目和带教方式尚未明确。"
+              }
+            ],
+            "criteria": [
+              {
+                "id": "project",
+                "label": "第一年独立负责上线项目",
+                "hardLine": false
+              },
+              {
+                "id": "mentorship",
+                "label": "有具体带教与反馈",
+                "hardLine": false
+              },
+              {
+                "id": "schedule",
+                "label": "每周至少三个工作日九点前下班",
+                "hardLine": true
+              },
+              {
+                "id": "salary",
+                "label": "固定年薪超过32万底线",
+                "hardLine": true
+              }
+            ],
+            "cells": [
+              {
+                "candidateId": "commercial",
+                "criterionId": "project",
+                "summary": "需确认入职前六个月能否独立负责一个上线项目，而非长期配合他人。",
+                "status": "待核实"
+              },
+              {
+                "candidateId": "commercial",
+                "criterionId": "mentorship",
+                "summary": "目前没有具体带教安排信息，需明确由谁带、如何复盘。",
+                "status": "待核实"
+              },
+              {
+                "candidateId": "commercial",
+                "criterionId": "schedule",
+                "summary": "通常十点半下班，与每周至少三个工作日九点前下班明显冲突。",
+                "status": "待核实"
+              },
+              {
+                "candidateId": "commercial",
+                "criterionId": "salary",
+                "summary": "固定税前42万，已高于32万底线。",
+                "status": "待核实"
+              },
+              {
+                "candidateId": "platform",
+                "criterionId": "project",
+                "summary": "总监说会带，但尚未确认能否独立负责上线项目及具体模块。",
+                "status": "待核实"
+              },
+              {
+                "candidateId": "platform",
+                "criterionId": "mentorship",
+                "summary": "有总监带教的初步承诺，需明确频率、反馈方式和真实负责范围。",
+                "status": "待核实"
+              },
+              {
+                "candidateId": "platform",
+                "criterionId": "schedule",
+                "summary": "口头称通常七点半下班，符合方向，但仍需确认每周能稳定达到几天。",
+                "status": "待核实"
+              },
+              {
+                "candidateId": "platform",
+                "criterionId": "salary",
+                "summary": "固定35万，已高于32万底线。",
+                "status": "待核实"
+              }
+            ]
+          },
+          "guided": true,
+          "nodeTitle": "核实关键条件",
+          "card": {
+            "kind": "cloze-set",
+            "questions": [
+              {
+                "id": "key-condition",
+                "focus": "平台岗作息硬线",
+                "question": "平台岗入职后通常的一周里，实际能确定在九点前下班的有哪几天，还是仅能保证偶尔如此？",
+                "explanation": "这是你明确不能让步的条件。如果只能偶尔做到，平台岗就应按不满足硬线处理，不能由带教或7万差价抵消。",
+                "placeholder": "写下实际情况，不确定也可以说明"
+              }
+            ]
+          },
+          "instantCard": true,
+          "personalSummary": "第一年独立负责一个上线项目，并保持每周至少三个工作日能在九点前下班",
+          "initialPanel": true
+        },
+        "revision": "3",
+        "title": "两份offer取",
+        "question": "两份offer取",
+        "sourceText": "第一年独立负责一个上线项目，并保持每周至少三个工作日能在九点前下班"
+      }
+    }
+  ],
+  "suggestions": [
+    "我想梳理未来半年的求职或升学路线"
+  ],
+  "decisionCanvas": {
+    "version": 2,
+    "template": "tradeoff",
+    "title": "两份录用的取舍：收入换带教",
+    "items": [
+      {
+        "group": "获得",
+        "label": "平台组 | 获得：主管每周亲自复盘",
+        "text": "主管每周亲自复盘一次。每周见面不保证反馈有效，可请主管按情境、行为、影响给出具体反馈，并把评测分歧提前放进共享议程。",
+        "basis": "fact",
+        "refs": [
+          "feedback-cipd",
+          "career-ref-13",
+          "career-ref-14"
+        ]
+      },
+      {
+        "group": "获得",
+        "label": "平台组 | 获得：评测模块有公开方法可参照",
+        "text": "试用期独立负责评测模块，从需求到上线。可参照 OpenAI 先定评测目标、数据集和指标，用自定义样例建立按版本管理的样例集；上线后把线上失败案例补进回归测试。",
+        "basis": "fact",
+        "refs": [
+          "eval-openai",
+          "career-ref-8",
+          "career-ref-7",
+          "career-ref-11"
+        ]
+      },
+      {
+        "group": "获得",
+        "label": "增长组 | 获得：年薪、独立交付与实验方法参照",
+        "text": "转组已通过，固定税前年薪仍为 42 万，比平台组高 7 万，独立负责实验配置功能。可参照微软实验平台验证假设、衡量效果，先提可验证假设并按流量估算周期，上线决策兼顾转化率和用户体验。",
+        "basis": "fact",
+        "refs": [
+          "source-1797770256531-mhrk6",
+          "exp-ms",
+          "career-ref-1",
+          "career-ref-2",
+          "career-ref-6"
+        ]
+      },
+      {
+        "group": "放弃",
+        "label": "平台组 | 放弃：每年 7 万年薪差",
+        "text": "固定税前 35 万，仍高于 32 万底线，但比增长组每年少 7 万。",
+        "basis": "fact",
+        "refs": [
+          "source-1797770256531-bdqz8"
+        ]
+      },
+      {
+        "group": "放弃",
+        "label": "增长组 | 放弃：带教降为每月复盘",
+        "text": "导师每月复盘一次，而非每周。可请导师举例说明月度复盘怎样给出具体改进意见；紧急上线问题时，月度复盘之外还有谁能及时反馈，需要问清。",
+        "basis": "fact",
+        "refs": [
+          "career-ref-16",
+          "career-ref-18",
+          "career-ref-17"
+        ]
+      },
+      {
+        "group": "放弃",
+        "label": "增长组 | 放弃：原商业化组的席位",
+        "text": "申请成功后不能回原商业化组，但仍可选择平台岗。",
+        "basis": "inference",
+        "refs": []
+      },
+      {
+        "group": "待核实",
+        "label": "独立范围与复盘频率仍是口头承诺",
+        "text": "两组的作息已有主管邮件确认；独立负责的范围和复盘频率还只是口头沟通，签约前需要书面确认。",
+        "basis": "pending",
+        "refs": [],
+        "check": "请两组主管书面确认独立负责的范围和复盘频率"
+      }
+    ],
+    "consulted": [
+      "eval-openai",
+      "exp-ms",
+      "feedback-cipd",
+      "career-ref-1",
+      "career-ref-2",
+      "career-ref-3",
+      "career-ref-4",
+      "career-ref-5",
+      "career-ref-6",
+      "career-ref-7",
+      "career-ref-8",
+      "career-ref-9",
+      "career-ref-10",
+      "career-ref-11",
+      "career-ref-12",
+      "career-ref-13",
+      "career-ref-14",
+      "career-ref-15",
+      "career-ref-16",
+      "career-ref-17",
+      "career-ref-18"
+    ]
+  },
+  "visualization": null,
+  "decisionNodes": [
+    {
+      "id": "decision-1797769192383-ti348",
+      "parentId": null,
+      "date": "2026/12/20",
+      "confirmedAt": "2026-12-20T12:19:52.383Z",
+      "origin": "confirmed",
+      "title": "明确独立负责的标准",
+      "questionBatch": {
+        "card": {
+          "kind": "cloze-set",
+          "questions": [
+            {
+              "id": "key-condition",
+              "focus": "独立负责的标准",
+              "question": "对平台岗来说，你说的“第一年独立负责一个上线项目”，最低要满足哪一种，你才会认？",
+              "explanation": "你若接受“独立模块上线”为标准，平台岗更值得优先推进；若必须是端到端负责并对上线结果负责，就要先卡住具体项目范围再选。",
+              "placeholder": "写下实际情况，不确定也可以说明",
+              "options": [
+                {
+                  "id": "initial-0",
+                  "label": "独立负责一个模块，从需求到上线"
+                },
+                {
+                  "id": "initial-1",
+                  "label": "端到端负责一个项目，并对上线结果负责"
+                },
+                {
+                  "id": "initial-2",
+                  "label": "能独立做需求并推动上线，但不必对最终业务指标负责"
+                },
+                {
+                  "id": "initial-3",
+                  "label": "其他，我来补充"
+                }
+              ],
+              "custom": true
+            }
+          ]
+        },
+        "answers": [
+          {
+            "stepId": "key-condition",
+            "question": "对平台岗来说，你说的“第一年独立负责一个上线项目”，最低要满足哪一种，你才会认？",
+            "value": "独立负责一个模块，从需求到上线",
+            "answeredAt": "2026-12-20T12:19:52.382Z",
+            "focus": "独立负责的标准",
+            "choiceId": "initial-0"
+          }
+        ]
+      },
+      "snapshot": {
+        "questionKind": "action",
+        "tableKind": "comparison",
+        "activeStepLabel": "独立负责的标准",
+        "activeCard": null,
+        "clozeRound": {
+          "questions": [
+            {
+              "id": "key-condition",
+              "question": "对平台岗来说，你说的“第一年独立负责一个上线项目”，最低要满足哪一种，你才会认？",
+              "hint": "你若接受“独立模块上线”为标准，平台岗更值得优先推进；若必须是端到端负责并对上线结果负责，就要先卡住具体项目范围再选。",
+              "placeholder": "写下实际情况，不确定也可以说明",
+              "focus": "独立负责的标准",
+              "options": [
+                {
+                  "id": "initial-0",
+                  "label": "独立负责一个模块，从需求到上线"
+                },
+                {
+                  "id": "initial-1",
+                  "label": "端到端负责一个项目，并对上线结果负责"
+                },
+                {
+                  "id": "initial-2",
+                  "label": "能独立做需求并推动上线，但不必对最终业务指标负责"
+                },
+                {
+                  "id": "initial-3",
+                  "label": "其他，我来补充"
+                }
+              ],
+              "custom": true
+            }
+          ],
+          "answers": {
+            "key-condition": "独立负责一个模块，从需求到上线"
+          }
+        },
+        "awaitingNextCard": true,
+        "batchReplay": null,
+        "decisionStage": {
+          "id": "stage-1797769082179-jhq19",
+          "answers": [
+            {
+              "question": "对平台岗来说，你说的“第一年独立负责一个上线项目”，最低要满足哪一种，你才会认？",
+              "value": "独立负责一个模块，从需求到上线",
+              "answeredAt": "2026-12-20T12:19:52.382Z",
+              "focus": "独立负责的标准"
+            }
+          ],
+          "factBatchSubmitted": true
+        },
+        "decisionRounds": 1,
+        "pendingQuestions": [],
+        "questionHint": "",
+        "goal": "第一年独立负责一个上线项目，并保持每周至少三个工作日能在九点前下班",
+        "guided": true,
+        "question": "",
+        "relation": "",
+        "framework": "selection",
+        "formed": true,
+        "stage": "framing",
+        "arenaIds": [
+          "commercial",
+          "platform"
+        ],
+        "sources": [
+          {
+            "id": "source-7906207780ecdd56",
+            "title": "岗位详情 | 腾讯招聘",
+            "kind": "公开网页",
+            "url": "https://hr.tencent.com/jobdesc.html?postId=2110569968142827520"
+          },
+          {
+            "id": "source-4f409c891816df02",
+            "title": "AI产品经理(商业化方向) 20-30k",
+            "kind": "公开网页",
+            "url": "https://m.liepin.com/job/1986993817.shtml"
+          },
+          {
+            "id": "source-b0be1be300d4841b",
+            "title": "AI商业化产品经理-PDE",
+            "kind": "公开网页",
+            "url": "https://jobs.ultraai.site/jobs/kuaishou_campus/campus%3A13825"
+          },
+          {
+            "id": "source-1797769192382-grc1e",
+            "title": "对平台岗来说，你说的“第一年独立负责一个上线项目”，最低要满足哪一种，你才会认？",
+            "kind": "个人核实",
+            "text": "独立负责一个模块，从需求到上线"
+          },
+          {
+            "id": "exp-ms",
+            "title": "Microsoft Research · Experimentation Platform",
+            "kind": "官方资料",
+            "url": "https://www.microsoft.com/en-us/research/group/experimentation-platform-exp/",
+            "excerpt": "validate hypotheses, measure real-world impact",
+            "text": "微软实验平台将假设验证和真实影响衡量纳入产品开发流程。"
+          },
+          {
+            "id": "eval-openai",
+            "title": "OpenAI · Evaluation best practices",
+            "kind": "技术指南",
+            "url": "https://developers.openai.com/api/docs/guides/evaluation-best-practices",
+            "excerpt": "Combine metrics with human judgment to ensure you’re answering the right questions.",
+            "text": "评测需要明确目标、数据集和指标，并结合人工判断。"
+          },
+          {
+            "id": "feedback-cipd",
+            "title": "CIPD · Performance feedback: An evidence review",
+            "kind": "研究综述",
+            "url": "https://www.cipd.org/en/knowledge/evidence-reviews/performance-feedback/",
+            "excerpt": "feedback can also be detrimental to performance if not done in the right way",
+            "text": "反馈方式不当也可能损害表现，不能仅凭复盘频率判断带教效果。"
+          }
+        ],
+        "actions": [],
+        "hypotheses": [],
+        "milestones": [],
+        "leap": {
+          "runway": "",
+          "downside": "",
+          "reversible": ""
+        },
+        "pathSteps": [],
+        "decision": null,
+        "suggestions": [
+          "我想梳理未来半年的求职或升学路线"
+        ],
+        "decisionCanvas": {
+          "version": 2,
+          "template": "matrix",
+          "title": "两份录用的初步对照",
+          "items": [],
+          "consulted": []
+        },
+        "visualization": null,
+        "messageCount": 7,
+        "candidates": [
+          {
+            "id": "commercial",
+            "name": "商业化产品岗",
+            "role": "固定税前42万，通常晚上十点半下班；收入结果导向，具体项目与考核范围尚需确认。",
+            "status": "继续了解"
+          },
+          {
+            "id": "platform",
+            "name": "大模型平台产品岗",
+            "role": "固定35万，通常七点半下班，总监口头表示会带；独立负责项目和带教方式尚未明确。",
+            "status": "继续了解"
+          }
+        ],
+        "cells": {
+          "commercial": {
+            "project": {
+              "summary": "需确认入职前六个月能否独立负责一个上线项目，而非长期配合他人。",
+              "text": "需确认入职前六个月能否独立负责一个上线项目，而非长期配合他人。",
+              "status": "待核实",
+              "sourceIds": []
+            },
+            "mentorship": {
+              "summary": "目前没有具体带教安排信息，需明确由谁带、如何复盘。",
+              "text": "目前没有具体带教安排信息，需明确由谁带、如何复盘。",
+              "status": "待核实",
+              "sourceIds": []
+            },
+            "schedule": {
+              "summary": "通常十点半下班，与每周至少三个工作日九点前下班明显冲突。",
+              "text": "通常十点半下班，与每周至少三个工作日九点前下班明显冲突。",
+              "status": "待核实",
+              "sourceIds": []
+            },
+            "salary": {
+              "summary": "固定税前42万，已高于32万底线。",
+              "text": "固定税前42万，已高于32万底线。",
+              "status": "待核实",
+              "sourceIds": []
+            },
+            "practice": {
+              "text": "微软的实验方法强调衡量实际效果。可追问能否参与定义商业化指标。",
+              "summary": "微软的实验方法强调衡量实际效果。可追问能否参与定义商业化指标。",
+              "status": "个人取舍",
+              "sourceIds": [
+                "exp-ms"
+              ]
+            },
+            "feedback": {
+              "summary": "CIPD 的研究提醒，反馈方式会影响效果。可问遇到问题能否及时获得反馈。",
+              "text": "CIPD 的研究提醒，反馈方式会影响效果。可问遇到问题能否及时获得反馈。",
+              "status": "个人取舍",
+              "sourceIds": [
+                "feedback-cipd"
+              ]
+            }
+          },
+          "platform": {
+            "project": {
+              "summary": "总监说会带，但尚未确认能否独立负责上线项目及具体模块。",
+              "text": "总监说会带，但尚未确认能否独立负责上线项目及具体模块。",
+              "status": "待核实",
+              "sourceIds": []
+            },
+            "mentorship": {
+              "summary": "有总监带教的初步承诺，需明确频率、反馈方式和真实负责范围。",
+              "text": "有总监带教的初步承诺，需明确频率、反馈方式和真实负责范围。",
+              "status": "待核实",
+              "sourceIds": []
+            },
+            "schedule": {
+              "summary": "口头称通常七点半下班，符合方向，但仍需确认每周能稳定达到几天。",
+              "text": "口头称通常七点半下班，符合方向，但仍需确认每周能稳定达到几天。",
+              "status": "待核实",
+              "sourceIds": []
+            },
+            "salary": {
+              "summary": "固定35万，已高于32万底线。",
+              "text": "固定35万，已高于32万底线。",
+              "status": "待核实",
+              "sourceIds": []
+            },
+            "practice": {
+              "text": "OpenAI 建议先定评测目标、数据集和指标。可追问能否参与定义通过标准。",
+              "summary": "OpenAI 建议先定评测目标、数据集和指标。可追问能否参与定义通过标准。",
+              "status": "个人取舍",
+              "sourceIds": [
+                "eval-openai"
+              ]
+            },
+            "feedback": {
+              "summary": "CIPD 的研究提醒，反馈方式会影响效果。可请主管举例说明如何跟进改进。",
+              "text": "CIPD 的研究提醒，反馈方式会影响效果。可请主管举例说明如何跟进改进。",
+              "status": "个人取舍",
+              "sourceIds": [
+                "feedback-cipd"
+              ]
+            }
+          }
+        },
+        "criteria": [
+          {
+            "id": "project",
+            "name": "第一年独立负责上线项目",
+            "priority": "优先考虑",
+            "description": ""
+          },
+          {
+            "id": "mentorship",
+            "name": "有具体带教与反馈",
+            "priority": "优先考虑",
+            "description": ""
+          },
+          {
+            "id": "schedule",
+            "name": "每周至少三个工作日九点前下班",
+            "priority": "必须满足",
+            "description": ""
+          },
+          {
+            "id": "salary",
+            "name": "固定年薪超过32万底线",
+            "priority": "必须满足",
+            "description": ""
+          },
+          {
+            "id": "practice",
+            "name": "项目能力参照",
+            "priority": "优先考虑",
+            "description": "参考公开方法判断项目价值"
+          },
+          {
+            "id": "feedback",
+            "name": "带教质量核实",
+            "priority": "优先考虑"
+          }
+        ]
+      },
+      "sampleLabel": "明确独立负责的标准"
+    },
+    {
+      "id": "decision-1797769275178-uv48g",
+      "parentId": "decision-1797769192383-ti348",
+      "date": "2026/12/20",
+      "confirmedAt": "2026-12-20T12:21:15.178Z",
+      "origin": "confirmed",
+      "title": "先确认平台组作息",
+      "questionBatch": {
+        "card": {
+          "kind": "choice",
+          "title": "平台岗确认范围",
+          "purpose": "decision",
+          "scope": "checkpoint",
+          "question": "接受平台岗前，你希望把确认行动限定在哪一项？",
+          "explanation": "这决定签约前先锁住项目负责范围，还是先锁住作息承诺。",
+          "options": [
+            {
+              "id": "platform-project-confirm",
+              "label": "先书面确认完整模块负责范围",
+              "explanation": "请主管明确评测模块是否包含需求、上线及你的决策责任，避免试用期只做支持。"
+            },
+            {
+              "id": "platform-schedule-confirm",
+              "label": "先书面确认每周早下班天数",
+              "explanation": "请主管确认每周至少3个工作日21:00前下班，并说明评测模块上线期是否例外。"
+            }
+          ]
+        },
+        "answers": [
+          {
+            "stepId": "commercial-nine-frequency",
+            "question": "商业化岗通常22:30下班，那么每周大约有几个工作日能在21:00前下班？",
+            "value": "我又问了两个组的在职同事，商业化通常只有周五一天，平台组最近一个月每周有四天能在九点前走。每周三天是我的底线。平台主管在邮件里明确，试用期我负责评测模块，从需求跟到上线，每周有一次复盘。",
+            "answeredAt": "2026-12-20T12:20:15.582Z",
+            "focus": "每周九点前下班天数"
+          },
+          {
+            "question": "接受平台岗前，你希望把确认行动限定在哪一项？",
+            "value": "先书面确认每周早下班天数",
+            "choiceId": "platform-schedule-confirm"
+          }
+        ]
+      },
+      "snapshot": {
+        "questionKind": "preference",
+        "tableKind": "comparison",
+        "questionId": "接受平台岗前，你希望把确认行动限定在哪一项？:platform-project-confirm,platform-schedule-confirm",
+        "choiceLabel": "确认选择",
+        "activeStepLabel": "确认作息硬线",
+        "activeCard": null,
+        "clozeRound": null,
+        "awaitingNextCard": false,
+        "pendingNodeTitle": true,
+        "batchReplay": null,
+        "decisionStage": {
+          "id": "stage-1797769082179-jhq19",
+          "answers": [
+            {
+              "question": "对平台岗来说，你说的“第一年独立负责一个上线项目”，最低要满足哪一种，你才会认？",
+              "value": "独立负责一个模块，从需求到上线",
+              "answeredAt": "2026-12-20T12:19:52.382Z",
+              "focus": "独立负责的标准"
+            },
+            {
+              "question": "商业化岗通常22:30下班，那么每周大约有几个工作日能在21:00前下班？",
+              "value": "我又问了两个组的在职同事，商业化通常只有周五一天，平台组最近一个月每周有四天能在九点前走。每周三天是我的底线。平台主管在邮件里明确，试用期我负责评测模块，从需求跟到上线，每周有一次复盘。",
+              "answeredAt": "2026-12-20T12:20:15.582Z",
+              "focus": "每周九点前下班天数"
+            }
+          ],
+          "factBatchSubmitted": true
+        },
+        "decisionRounds": 3,
+        "pendingQuestions": [],
+        "cardSnapshot": {
+          "kind": "choice",
+          "date": "2026/12/20",
+          "question": "接受平台岗前，你希望把确认行动限定在哪一项？",
+          "chosenTitle": "先书面确认每周早下班天数",
+          "choiceId": "platform-schedule-confirm",
+          "rationale": "",
+          "options": [
+            {
+              "id": "platform-project-confirm",
+              "label": "先书面确认完整模块负责范围",
+              "explanation": "请主管明确评测模块是否包含需求、上线及你的决策责任，避免试用期只做支持。"
+            },
+            {
+              "id": "platform-schedule-confirm",
+              "label": "先书面确认每周早下班天数",
+              "explanation": "请主管确认每周至少3个工作日21:00前下班，并说明评测模块上线期是否例外。"
+            }
+          ]
+        },
+        "questionHint": "这决定签约前先锁住项目负责范围，还是先锁住作息承诺。",
+        "goal": "第一年独立负责一个上线项目，并保持每周至少三个工作日能在九点前下班",
+        "guided": true,
+        "question": "接受平台岗前，你希望把确认行动限定在哪一项？",
+        "relation": "",
+        "framework": "selection",
+        "formed": true,
+        "stage": "commit",
+        "arenaIds": [
+          "commercial",
+          "platform"
+        ],
+        "sources": [
+          {
+            "id": "source-7906207780ecdd56",
+            "title": "岗位详情 | 腾讯招聘",
+            "kind": "公开网页",
+            "url": "https://hr.tencent.com/jobdesc.html?postId=2110569968142827520"
+          },
+          {
+            "id": "source-4f409c891816df02",
+            "title": "AI产品经理(商业化方向) 20-30k",
+            "kind": "公开网页",
+            "url": "https://m.liepin.com/job/1986993817.shtml"
+          },
+          {
+            "id": "source-b0be1be300d4841b",
+            "title": "AI商业化产品经理-PDE",
+            "kind": "公开网页",
+            "url": "https://jobs.ultraai.site/jobs/kuaishou_campus/campus%3A13825"
+          },
+          {
+            "id": "source-1797769192382-grc1e",
+            "title": "对平台岗来说，你说的“第一年独立负责一个上线项目”，最低要满足哪一种，你才会认？",
+            "kind": "个人核实",
+            "text": "独立负责一个模块，从需求到上线"
+          },
+          {
+            "id": "source-1797769201106-16hgz",
+            "title": "编排提议",
+            "kind": "对话更新",
+            "text": "“会带”不等于独立负责，需确认模块范围、决策权和上线责任。"
+          },
+          {
+            "id": "source-1797769201106-wmmi9",
+            "title": "编排提议",
+            "kind": "对话更新",
+            "text": "通常下班时间不能证明每周稳定天数，但已显示作息风险。"
+          },
+          {
+            "id": "source-1797769215582-sab1m",
+            "title": "商业化岗通常22:30下班，那么每周大约有几个工作日能在21:00前下班？",
+            "kind": "个人核实",
+            "text": "我又问了两个组的在职同事，商业化通常只有周五一天，平台组最近一个月每周有四天能在九点前走。每周三天是我的底线。平台主管在邮件里明确，试用期我负责评测模块，从需求跟到上线，每周有一次复盘。"
+          },
+          {
+            "id": "source-1797769225468-1c8bn",
+            "title": "编排提议",
+            "kind": "对话更新",
+            "text": "用户提供的同事反馈与明确硬线直接冲突。"
+          },
+          {
+            "id": "source-1797769225468-c32zk",
+            "title": "编排提议",
+            "kind": "对话更新",
+            "text": "用户反馈支持达标，但属于同事经验而非本人书面承诺。"
+          },
+          {
+            "id": "source-1797769225468-fnkku",
+            "title": "编排提议",
+            "kind": "对话更新",
+            "text": "范围与端到端责任均达到用户明确的最低标准。"
+          },
+          {
+            "id": "source-1797769225468-rncyv",
+            "title": "编排提议",
+            "kind": "对话更新",
+            "text": "已有固定复盘机制，但带教深度仍可在沟通中确认。"
+          },
+          {
+            "id": "source-1797769225468-899ci",
+            "title": "编排提议",
+            "kind": "对话更新",
+            "text": "按用户提供的固定税前口径比较，超过底线10万。"
+          },
+          {
+            "id": "source-1797769225468-8345k",
+            "title": "编排提议",
+            "kind": "对话更新",
+            "text": "按用户提供的固定税前口径比较，超过底线3万。"
+          },
+          {
+            "id": "exp-ms",
+            "title": "Microsoft Research · Experimentation Platform",
+            "kind": "官方资料",
+            "url": "https://www.microsoft.com/en-us/research/group/experimentation-platform-exp/",
+            "excerpt": "validate hypotheses, measure real-world impact",
+            "text": "微软实验平台将假设验证和真实影响衡量纳入产品开发流程。"
+          },
+          {
+            "id": "eval-openai",
+            "title": "OpenAI · Evaluation best practices",
+            "kind": "技术指南",
+            "url": "https://developers.openai.com/api/docs/guides/evaluation-best-practices",
+            "excerpt": "Combine metrics with human judgment to ensure you’re answering the right questions.",
+            "text": "评测需要明确目标、数据集和指标，并结合人工判断。"
+          },
+          {
+            "id": "feedback-cipd",
+            "title": "CIPD · Performance feedback: An evidence review",
+            "kind": "研究综述",
+            "url": "https://www.cipd.org/en/knowledge/evidence-reviews/performance-feedback/",
+            "excerpt": "feedback can also be detrimental to performance if not done in the right way",
+            "text": "反馈方式不当也可能损害表现，不能仅凭复盘频率判断带教效果。"
+          }
+        ],
+        "actions": [],
+        "hypotheses": [],
+        "milestones": [],
+        "leap": {
+          "runway": "",
+          "downside": "",
+          "reversible": ""
+        },
+        "pathSteps": [],
+        "decision": {
+          "choiceId": "platform-schedule-confirm",
+          "choiceName": "先书面确认每周早下班天数",
+          "rationale": "",
+          "fallback": "",
+          "reviewAt": "",
+          "decidedAt": "2026/12/20",
+          "scope": "checkpoint"
+        },
+        "suggestions": [
+          "我想梳理未来半年的求职或升学路线"
+        ],
+        "decisionCanvas": {
+          "version": 2,
+          "template": "risks",
+          "title": "平台岗签约前核实",
+          "items": [
+            {
+              "label": "上线周也能早走吗？",
+              "text": "同事的作息只能说明过去一个月的情况，向主管确认上线周能否保证三天在九点前下班。",
+              "basis": "pending",
+              "refs": []
+            },
+            {
+              "label": "评测模块由谁定标准？",
+              "text": "参考 OpenAI 的评测流程，确认自己能否定义成功指标、选择样本并复盘误判。",
+              "basis": "inference",
+              "refs": [
+                "eval-openai"
+              ]
+            },
+            {
+              "label": "每周复盘怎么做？",
+              "text": "CIPD 提醒反馈方式会影响效果。请主管举一个从提出问题到跟进改进的例子。",
+              "basis": "inference",
+              "refs": [
+                "feedback-cipd"
+              ]
+            }
+          ]
+        },
+        "visualization": null,
+        "messageCount": 7,
+        "candidates": [
+          {
+            "id": "commercial",
+            "name": "商业化产品岗",
+            "role": "固定税前42万，通常晚上十点半下班；收入结果导向，具体项目与考核范围尚需确认。",
+            "status": "继续了解"
+          },
+          {
+            "id": "platform",
+            "name": "大模型平台产品岗",
+            "role": "固定35万，通常七点半下班，总监口头表示会带；独立负责项目和带教方式尚未明确。",
+            "status": "继续了解"
+          }
+        ],
+        "cells": {
+          "commercial": {
+            "project": {
+              "summary": "需确认入职前六个月能否独立负责一个上线项目，而非长期配合他人。",
+              "text": "需确认入职前六个月能否独立负责一个上线项目，而非长期配合他人。",
+              "status": "待核实",
+              "sourceIds": []
+            },
+            "mentorship": {
+              "summary": "目前没有具体带教安排信息，需明确由谁带、如何复盘。",
+              "text": "目前没有具体带教安排信息，需明确由谁带、如何复盘。",
+              "status": "待核实",
+              "sourceIds": []
+            },
+            "schedule": {
+              "summary": "据你询问的在职同事，通常仅周五1天能在21:00前下班，低于你要求的每周至少3天。",
+              "text": "据你询问的在职同事，通常仅周五1天能在21:00前下班，低于你要求的每周至少3天。",
+              "status": "不满足",
+              "sourceIds": [
+                "source-1797769201106-wmmi9",
+                "source-1797769225468-1c8bn"
+              ]
+            },
+            "salary": {
+              "summary": "固定税前42万，高于你32万的固定年薪底线。",
+              "text": "固定税前42万，高于你32万的固定年薪底线。",
+              "status": "满足",
+              "sourceIds": [
+                "source-1797769225468-899ci"
+              ]
+            },
+            "practice": {
+              "text": "微软的实验方法强调衡量实际效果。可追问能否参与定义商业化指标。",
+              "summary": "微软的实验方法强调衡量实际效果。可追问能否参与定义商业化指标。",
+              "status": "个人取舍",
+              "sourceIds": [
+                "exp-ms"
+              ]
+            },
+            "feedback": {
+              "summary": "CIPD 的研究提醒，反馈方式会影响效果。可问遇到问题能否及时获得反馈。",
+              "text": "CIPD 的研究提醒，反馈方式会影响效果。可问遇到问题能否及时获得反馈。",
+              "status": "个人取舍",
+              "sourceIds": [
+                "feedback-cipd"
+              ]
+            }
+          },
+          "platform": {
+            "project": {
+              "summary": "主管邮件明确试用期负责评测模块，从需求跟到上线，符合你设定的独立负责一个模块的最低标准。",
+              "text": "主管邮件明确试用期负责评测模块，从需求跟到上线，符合你设定的独立负责一个模块的最低标准。",
+              "status": "满足",
+              "sourceIds": [
+                "source-1797769201106-16hgz",
+                "source-1797769225468-fnkku"
+              ]
+            },
+            "mentorship": {
+              "summary": "主管邮件明确评测模块每周有一次复盘，形成具体反馈安排。",
+              "text": "主管邮件明确评测模块每周有一次复盘，形成具体反馈安排。",
+              "status": "满足",
+              "sourceIds": [
+                "source-1797769225468-rncyv"
+              ]
+            },
+            "schedule": {
+              "summary": "据平台组在职同事，最近一个月每周约4天能在21:00前下班，高于你的3天底线；仍待主管确认入职后安排。",
+              "text": "据平台组在职同事，最近一个月每周约4天能在21:00前下班，高于你的3天底线；仍待主管确认入职后安排。",
+              "status": "部分满足",
+              "sourceIds": [
+                "source-1797769225468-c32zk"
+              ]
+            },
+            "salary": {
+              "summary": "固定税前35万，高于你32万的固定年薪底线。",
+              "text": "固定税前35万，高于你32万的固定年薪底线。",
+              "status": "满足",
+              "sourceIds": [
+                "source-1797769225468-8345k"
+              ]
+            },
+            "practice": {
+              "text": "OpenAI 建议先定评测目标、数据集和指标。可追问能否参与定义通过标准。",
+              "summary": "OpenAI 建议先定评测目标、数据集和指标。可追问能否参与定义通过标准。",
+              "status": "个人取舍",
+              "sourceIds": [
+                "eval-openai"
+              ]
+            },
+            "feedback": {
+              "summary": "CIPD 的研究提醒，反馈方式会影响效果。可请主管举例说明如何跟进改进。",
+              "text": "CIPD 的研究提醒，反馈方式会影响效果。可请主管举例说明如何跟进改进。",
+              "status": "个人取舍",
+              "sourceIds": [
+                "feedback-cipd"
+              ]
+            }
+          }
+        },
+        "criteria": [
+          {
+            "id": "project",
+            "name": "第一年独立负责上线项目",
+            "priority": "优先考虑",
+            "description": ""
+          },
+          {
+            "id": "mentorship",
+            "name": "有具体带教与反馈",
+            "priority": "优先考虑",
+            "description": ""
+          },
+          {
+            "id": "schedule",
+            "name": "每周至少三个工作日九点前下班",
+            "priority": "必须满足",
+            "description": ""
+          },
+          {
+            "id": "salary",
+            "name": "固定年薪超过32万底线",
+            "priority": "必须满足",
+            "description": ""
+          },
+          {
+            "id": "practice",
+            "name": "项目能力参照",
+            "priority": "优先考虑",
+            "description": "参考公开方法判断项目价值"
+          },
+          {
+            "id": "feedback",
+            "name": "带教质量核实",
+            "priority": "优先考虑"
+          }
+        ]
+      },
+      "sampleLabel": "先确认平台组作息"
+    },
+    {
+      "id": "decision-1797770268207-uz2zm",
+      "parentId": "decision-1797769192383-ti348",
+      "date": "2026/12/20",
+      "confirmedAt": "2026-12-20T12:37:48.207Z",
+      "origin": "confirmed",
+      "title": "申请转增长工具组",
+      "questionBatch": {
+        "card": {
+          "kind": "choice",
+          "title": "今日转组选择",
+          "purpose": "decision",
+          "scope": "checkpoint",
+          "custom": true,
+          "question": "增长工具组需要今天决定是否申请，你会怎么选？",
+          "explanation": "申请成功后不能回到原商业化组，但不影响平台岗录用；选择后还需要核实独立上线权限与带教。",
+          "options": [
+            {
+              "id": "transfer-growth-now",
+              "label": "申请转增长工具组",
+              "explanation": "作息与薪资已满足硬线，并保留平台岗录用可能；独立负责上线项目仍待核实。"
+            },
+            {
+              "id": "stay-commercial-original",
+              "label": "留在原商业化组",
+              "explanation": "保留原组身份，但目前通常只有周五能早走，不满足你的作息硬线。"
+            }
+          ]
+        },
+        "answers": [
+          {
+            "stepId": "commercial-nine-frequency",
+            "question": "商业化岗通常22:30下班，那么每周大约有几个工作日能在21:00前下班？",
+            "value": "我拿到了新的分组方案。原商业化组通常只有周五一天能早走，但可以申请转到增长工具小组，组长书面确认每周四天能在八点半前下班，年薪不变。平台组每周也能有四天，试用期主导评测模块上线，每周复盘一次。增长工具组由我负责实验，但还没问能不能独立上线。想先决定是否争取转组，再比较两个项目的成长机会和带教。",
+            "answeredAt": "2026-12-20T12:36:18.954Z",
+            "focus": "每周九点前下班天数"
+          },
+          {
+            "stepId": "key-condition",
+            "question": "关于「每周至少三个工作日九点前下班」，眼下哪项情况最需要先核实？",
+            "value": "两个组的主管都已邮件确认，普通周四天、上线周至少三天在九点前走，满足我的硬线。增长工具组需要今天决定是否申请，申请成功就不能再回到原组，但不影响平台岗录用。我想现在先做转组选择，再核实项目权限、带教，最后才签约。",
+            "answeredAt": "2026-12-20T12:36:47.732Z",
+            "focus": "每周至少三个工作日九点前下班"
+          },
+          {
+            "question": "增长工具组需要今天决定是否申请，你会怎么选？",
+            "value": "申请转增长工具组",
+            "choiceId": "transfer-growth-now"
+          }
+        ]
+      },
+      "snapshot": {
+        "questionKind": "preference",
+        "tableKind": "comparison",
+        "questionId": "增长工具组需要今天决定是否申请，你会怎么选？:transfer-growth-now,stay-commercial-original",
+        "choiceLabel": "确认选择",
+        "activeStepLabel": "确定是否申请转组",
+        "activeCard": null,
+        "clozeRound": null,
+        "awaitingNextCard": false,
+        "pendingNodeTitle": true,
+        "batchReplay": null,
+        "decisionStage": {
+          "id": "stage-1797769082179-jhq19",
+          "answers": [
+            {
+              "question": "对平台岗来说，你说的“第一年独立负责一个上线项目”，最低要满足哪一种，你才会认？",
+              "value": "独立负责一个模块，从需求到上线",
+              "answeredAt": "2026-12-20T12:19:52.382Z",
+              "focus": "独立负责的标准"
+            },
+            {
+              "question": "商业化岗通常22:30下班，那么每周大约有几个工作日能在21:00前下班？",
+              "value": "我拿到了新的分组方案。原商业化组通常只有周五一天能早走，但可以申请转到增长工具小组，组长书面确认每周四天能在八点半前下班，年薪不变。平台组每周也能有四天，试用期主导评测模块上线，每周复盘一次。增长工具组由我负责实验，但还没问能不能独立上线。想先决定是否争取转组，再比较两个项目的成长机会和带教。",
+              "answeredAt": "2026-12-20T12:36:18.954Z",
+              "focus": "每周九点前下班天数"
+            },
+            {
+              "question": "关于「每周至少三个工作日九点前下班」，眼下哪项情况最需要先核实？",
+              "value": "两个组的主管都已邮件确认，普通周四天、上线周至少三天在九点前走，满足我的硬线。增长工具组需要今天决定是否申请，申请成功就不能再回到原组，但不影响平台岗录用。我想现在先做转组选择，再核实项目权限、带教，最后才签约。",
+              "answeredAt": "2026-12-20T12:36:47.732Z",
+              "focus": "每周至少三个工作日九点前下班"
+            }
+          ],
+          "factBatchSubmitted": true
+        },
+        "decisionRounds": 4,
+        "pendingQuestions": [],
+        "cardSnapshot": {
+          "kind": "choice",
+          "date": "2026/12/20",
+          "question": "增长工具组需要今天决定是否申请，你会怎么选？",
+          "chosenTitle": "申请转增长工具组",
+          "choiceId": "transfer-growth-now",
+          "rationale": "申请只放弃作息不合格的原组，保留平台岗。签约前还要确定增长组能否独立上线和谁来带我。",
+          "options": [
+            {
+              "id": "transfer-growth-now",
+              "label": "申请转增长工具组",
+              "explanation": "作息与薪资已满足硬线，并保留平台岗录用可能；独立负责上线项目仍待核实。"
+            },
+            {
+              "id": "stay-commercial-original",
+              "label": "留在原商业化组",
+              "explanation": "保留原组身份，但目前通常只有周五能早走，不满足你的作息硬线。"
+            }
+          ]
+        },
+        "questionHint": "申请成功后不能回到原商业化组，但不影响平台岗录用；选择后还需要核实独立上线权限与带教。",
+        "goal": "第一年独立负责一个上线项目，并保持每周至少三个工作日能在九点前下班",
+        "guided": true,
+        "question": "增长工具组需要今天决定是否申请，你会怎么选？",
+        "relation": "",
+        "framework": "selection",
+        "formed": true,
+        "stage": "commit",
+        "arenaIds": [
+          "commercial",
+          "platform",
+          "commercial-growth"
+        ],
+        "sources": [
+          {
+            "id": "source-7906207780ecdd56",
+            "title": "岗位详情 | 腾讯招聘",
+            "kind": "公开网页",
+            "url": "https://hr.tencent.com/jobdesc.html?postId=2110569968142827520"
+          },
+          {
+            "id": "source-4f409c891816df02",
+            "title": "AI产品经理(商业化方向) 20-30k",
+            "kind": "公开网页",
+            "url": "https://m.liepin.com/job/1986993817.shtml"
+          },
+          {
+            "id": "source-b0be1be300d4841b",
+            "title": "AI商业化产品经理-PDE",
+            "kind": "公开网页",
+            "url": "https://jobs.ultraai.site/jobs/kuaishou_campus/campus%3A13825"
+          },
+          {
+            "id": "source-1797769192382-grc1e",
+            "title": "对平台岗来说，你说的“第一年独立负责一个上线项目”，最低要满足哪一种，你才会认？",
+            "kind": "个人核实",
+            "text": "独立负责一个模块，从需求到上线"
+          },
+          {
+            "id": "source-1797769201106-16hgz",
+            "title": "编排提议",
+            "kind": "对话更新",
+            "text": "“会带”不等于独立负责，需确认模块范围、决策权和上线责任。"
+          },
+          {
+            "id": "source-1797769201106-wmmi9",
+            "title": "编排提议",
+            "kind": "对话更新",
+            "text": "通常下班时间不能证明每周稳定天数，但已显示作息风险。"
+          },
+          {
+            "id": "source-1797770178955-42pfq",
+            "title": "商业化岗通常22:30下班，那么每周大约有几个工作日能在21:00前下班？",
+            "kind": "个人核实",
+            "date": "2026/12/20",
+            "text": "我拿到了新的分组方案。原商业化组通常只有周五一天能早走，但可以申请转到增长工具小组，组长书面确认每周四天能在八点半前下班，年薪不变。平台组每周也能有四天，试用期主导评测模块上线，每周复盘一次。增长工具组由我负责实验，但还没问能不能独立上线。想先决定是否争取转组，再比较两个项目的成长机会和带教。"
+          },
+          {
+            "id": "source-1797770207732-f14lb",
+            "title": "关于「每周至少三个工作日九点前下班」，眼下哪项情况最需要先核实？",
+            "kind": "个人核实",
+            "date": "2026/12/20",
+            "text": "两个组的主管都已邮件确认，普通周四天、上线周至少三天在九点前走，满足我的硬线。增长工具组需要今天决定是否申请，申请成功就不能再回到原组，但不影响平台岗录用。我想现在先做转组选择，再核实项目权限、带教，最后才签约。"
+          },
+          {
+            "id": "source-1797770256531-5bct7",
+            "title": "编排提议",
+            "kind": "对话更新",
+            "date": "2026/12/20",
+            "text": "已由主管书面确认原商业化组的早下班频率。"
+          },
+          {
+            "id": "source-1797770256531-6fsf2",
+            "title": "编排提议",
+            "kind": "对话更新",
+            "date": "2026/12/20",
+            "text": "薪资数据已明确超过用户底线。"
+          },
+          {
+            "id": "source-1797770256531-ortid",
+            "title": "编排提议",
+            "kind": "对话更新",
+            "date": "2026/12/20",
+            "text": "已由主管书面确认，且上线周最低天数等于用户要求。"
+          },
+          {
+            "id": "source-1797770256531-bdqz8",
+            "title": "编排提议",
+            "kind": "对话更新",
+            "date": "2026/12/20",
+            "text": "薪资数据已明确超过用户底线。"
+          },
+          {
+            "id": "source-1797770256531-lmnhf",
+            "title": "编排提议",
+            "kind": "对话更新",
+            "date": "2026/12/20",
+            "text": "已有模块上线安排，但完整负责范围尚未确认。"
+          },
+          {
+            "id": "source-1797770256531-1s2f6",
+            "title": "编排提议",
+            "kind": "对话更新",
+            "date": "2026/12/20",
+            "text": "已有固定复盘频率，但带教细节仍不完整。"
+          },
+          {
+            "id": "source-1797770256531-y1gpo",
+            "title": "编排提议",
+            "kind": "对话更新",
+            "date": "2026/12/20",
+            "text": "负责实验不能直接证明具备完整模块的独立上线权限。"
+          },
+          {
+            "id": "source-1797770256531-vnh59",
+            "title": "编排提议",
+            "kind": "对话更新",
+            "date": "2026/12/20",
+            "text": "用户尚未提供增长工具组的带教安排。"
+          },
+          {
+            "id": "source-1797770256531-sep8k",
+            "title": "编排提议",
+            "kind": "对话更新",
+            "date": "2026/12/20",
+            "text": "已由主管书面确认，最低早下班天数达到用户要求。"
+          },
+          {
+            "id": "source-1797770256531-mhrk6",
+            "title": "编排提议",
+            "kind": "对话更新",
+            "date": "2026/12/20",
+            "text": "用户已确认转组年薪不变。"
+          },
+          {
+            "id": "exp-ms",
+            "title": "Microsoft Research · Experimentation Platform",
+            "kind": "官方资料",
+            "url": "https://www.microsoft.com/en-us/research/group/experimentation-platform-exp/",
+            "excerpt": "validate hypotheses, measure real-world impact",
+            "text": "微软实验平台将假设验证和真实影响衡量纳入产品开发流程。"
+          },
+          {
+            "id": "eval-openai",
+            "title": "OpenAI · Evaluation best practices",
+            "kind": "技术指南",
+            "url": "https://developers.openai.com/api/docs/guides/evaluation-best-practices",
+            "excerpt": "Combine metrics with human judgment to ensure you’re answering the right questions.",
+            "text": "评测需要明确目标、数据集和指标，并结合人工判断。"
+          },
+          {
+            "id": "feedback-cipd",
+            "title": "CIPD · Performance feedback: An evidence review",
+            "kind": "研究综述",
+            "url": "https://www.cipd.org/en/knowledge/evidence-reviews/performance-feedback/",
+            "excerpt": "feedback can also be detrimental to performance if not done in the right way",
+            "text": "反馈方式不当也可能损害表现，不能仅凭复盘频率判断带教效果。"
+          }
+        ],
+        "actions": [],
+        "hypotheses": [],
+        "milestones": [],
+        "leap": {
+          "runway": "",
+          "downside": "",
+          "reversible": ""
+        },
+        "pathSteps": [],
+        "decision": {
+          "choiceId": "transfer-growth-now",
+          "choiceName": "申请转增长工具组",
+          "rationale": "申请只放弃作息不合格的原组，保留平台岗。签约前还要确定增长组能否独立上线和谁来带我。",
+          "fallback": "",
+          "reviewAt": "",
+          "decidedAt": "2026/12/20",
+          "scope": "checkpoint"
+        },
+        "suggestions": [
+          "我想梳理未来半年的求职或升学路线"
+        ],
+        "decisionCanvas": {
+          "version": 2,
+          "template": "tradeoff",
+          "title": "转到增长工具组的得失",
+          "items": [
+            {
+              "group": "获得",
+              "label": "保留收入优势",
+              "text": "转组后固定年薪仍为 42 万，比平台岗高 7 万。新组确认上线周也能有三天按时下班。",
+              "basis": "fact",
+              "refs": [
+                "source-1797770256531-mhrk6"
+              ]
+            },
+            {
+              "group": "放弃",
+              "label": "原组的席位",
+              "text": "申请成功后不能回原商业化组，但仍可选择平台岗。",
+              "basis": "inference",
+              "refs": []
+            },
+            {
+              "group": "待核实",
+              "label": "能否跟进实验结果",
+              "text": "微软实验平台强调验证假设和衡量实际影响。确认能否参与结果分析和上线决策。",
+              "basis": "pending",
+              "refs": [
+                "exp-ms"
+              ]
+            },
+            {
+              "group": "待核实",
+              "label": "带教如何落地",
+              "text": "除了复盘频率，还应确认谁来反馈、如何跟踪改进。",
+              "basis": "pending",
+              "refs": [
+                "feedback-cipd"
+              ]
+            }
+          ]
+        },
+        "visualization": null,
+        "messageCount": 7,
+        "candidates": [
+          {
+            "id": "commercial",
+            "name": "商业化产品岗",
+            "role": "固定税前42万，通常晚上十点半下班；收入结果导向，具体项目与考核范围尚需确认。",
+            "status": "继续了解"
+          },
+          {
+            "id": "platform",
+            "name": "大模型平台产品岗",
+            "role": "固定35万，通常七点半下班，总监口头表示会带；独立负责项目和带教方式尚未明确。",
+            "status": "继续了解"
+          },
+          {
+            "id": "commercial-growth",
+            "name": "商业化·增长工具组",
+            "role": "商业化岗内转组，固定年薪不变；作息已确认，独立上线权限待核实，今天决定是否申请且成功后不可回原组。",
+            "status": "继续了解"
+          }
+        ],
+        "cells": {
+          "commercial": {
+            "project": {
+              "summary": "需确认入职前六个月能否独立负责一个上线项目，而非长期配合他人。",
+              "text": "需确认入职前六个月能否独立负责一个上线项目，而非长期配合他人。",
+              "status": "待核实",
+              "sourceIds": []
+            },
+            "mentorship": {
+              "summary": "目前没有具体带教安排信息，需明确由谁带、如何复盘。",
+              "text": "目前没有具体带教安排信息，需明确由谁带、如何复盘。",
+              "status": "待核实",
+              "sourceIds": []
+            },
+            "schedule": {
+              "summary": "主管邮件确认：通常只有周五一天能在21:00前下班，不满足每周至少三个工作日的硬线。",
+              "text": "主管邮件确认：通常只有周五一天能在21:00前下班，不满足每周至少三个工作日的硬线。",
+              "status": "不满足",
+              "sourceIds": [
+                "source-1797769201106-wmmi9",
+                "source-1797770256531-5bct7"
+              ]
+            },
+            "salary": {
+              "summary": "固定税前42万，高于32万底线。",
+              "text": "固定税前42万，高于32万底线。",
+              "status": "满足",
+              "sourceIds": [
+                "source-1797770256531-6fsf2"
+              ]
+            },
+            "practice": {
+              "text": "微软的实验方法强调衡量实际效果。可追问能否参与定义商业化指标。",
+              "summary": "微软的实验方法强调衡量实际效果。可追问能否参与定义商业化指标。",
+              "status": "个人取舍",
+              "sourceIds": [
+                "exp-ms"
+              ]
+            },
+            "feedback": {
+              "summary": "CIPD 的研究提醒，反馈方式会影响效果。可问遇到问题能否及时获得反馈。",
+              "text": "CIPD 的研究提醒，反馈方式会影响效果。可问遇到问题能否及时获得反馈。",
+              "status": "个人取舍",
+              "sourceIds": [
+                "feedback-cipd"
+              ]
+            }
+          },
+          "platform": {
+            "project": {
+              "summary": "平台组称试用期可主导评测模块上线；仍需确认是否由你完整负责从需求到上线，而非仅执行上线环节。",
+              "text": "平台组称试用期可主导评测模块上线；仍需确认是否由你完整负责从需求到上线，而非仅执行上线环节。",
+              "status": "部分满足",
+              "sourceIds": [
+                "source-1797769201106-16hgz",
+                "source-1797770256531-lmnhf"
+              ]
+            },
+            "mentorship": {
+              "summary": "平台组安排每周复盘一次，另有总监带教的初步承诺；具体带教人与反馈方式仍待确认。",
+              "text": "平台组安排每周复盘一次，另有总监带教的初步承诺；具体带教人与反馈方式仍待确认。",
+              "status": "部分满足",
+              "sourceIds": [
+                "source-1797770256531-1s2f6"
+              ]
+            },
+            "schedule": {
+              "summary": "主管邮件确认：普通周四天、上线周至少三天在21:00前下班，满足硬线。",
+              "text": "主管邮件确认：普通周四天、上线周至少三天在21:00前下班，满足硬线。",
+              "status": "满足",
+              "sourceIds": [
+                "source-1797770256531-ortid"
+              ]
+            },
+            "salary": {
+              "summary": "固定税前35万，高于32万底线。",
+              "text": "固定税前35万，高于32万底线。",
+              "status": "满足",
+              "sourceIds": [
+                "source-1797770256531-bdqz8"
+              ]
+            },
+            "practice": {
+              "text": "OpenAI 建议先定评测目标、数据集和指标。可追问能否参与定义通过标准。",
+              "summary": "OpenAI 建议先定评测目标、数据集和指标。可追问能否参与定义通过标准。",
+              "status": "个人取舍",
+              "sourceIds": [
+                "eval-openai"
+              ]
+            },
+            "feedback": {
+              "summary": "CIPD 的研究提醒，反馈方式会影响效果。可请主管举例说明如何跟进改进。",
+              "text": "CIPD 的研究提醒，反馈方式会影响效果。可请主管举例说明如何跟进改进。",
+              "status": "个人取舍",
+              "sourceIds": [
+                "feedback-cipd"
+              ]
+            }
+          },
+          "commercial-growth": {
+            "project": {
+              "summary": "已确认由你负责实验，但是否能独立负责一个模块从需求到上线仍待核实。",
+              "text": "已确认由你负责实验，但是否能独立负责一个模块从需求到上线仍待核实。",
+              "status": "待核实",
+              "sourceIds": [
+                "source-1797770256531-y1gpo"
+              ]
+            },
+            "mentorship": {
+              "summary": "尚未确认由谁带教、复盘频率及反馈方式。",
+              "text": "尚未确认由谁带教、复盘频率及反馈方式。",
+              "status": "待核实",
+              "sourceIds": [
+                "source-1797770256531-vnh59"
+              ]
+            },
+            "schedule": {
+              "summary": "主管邮件确认：普通周四天、上线周至少三天在21:00前下班，满足硬线。",
+              "text": "主管邮件确认：普通周四天、上线周至少三天在21:00前下班，满足硬线。",
+              "status": "满足",
+              "sourceIds": [
+                "source-1797770256531-sep8k"
+              ]
+            },
+            "salary": {
+              "summary": "转组后固定税前年薪仍为42万，高于32万底线。",
+              "text": "转组后固定税前年薪仍为42万，高于32万底线。",
+              "status": "满足",
+              "sourceIds": [
+                "source-1797770256531-mhrk6"
+              ]
+            },
+            "practice": {
+              "text": "微软实验平台用实验验证假设、衡量效果。可追问上线后能否参与分析实验结果。",
+              "summary": "微软实验平台用实验验证假设、衡量效果。可追问上线后能否参与分析实验结果。",
+              "status": "个人取舍",
+              "sourceIds": [
+                "exp-ms"
+              ]
+            },
+            "feedback": {
+              "summary": "CIPD 的研究提醒，反馈方式会影响效果。可问遇到问题能否及时获得反馈。",
+              "text": "CIPD 的研究提醒，反馈方式会影响效果。可问遇到问题能否及时获得反馈。",
+              "status": "个人取舍",
+              "sourceIds": [
+                "feedback-cipd"
+              ]
+            }
+          }
+        },
+        "criteria": [
+          {
+            "id": "project",
+            "name": "第一年独立负责上线项目",
+            "priority": "优先考虑",
+            "description": ""
+          },
+          {
+            "id": "mentorship",
+            "name": "有具体带教与反馈",
+            "priority": "优先考虑",
+            "description": ""
+          },
+          {
+            "id": "schedule",
+            "name": "每周至少三个工作日九点前下班",
+            "priority": "必须满足",
+            "description": ""
+          },
+          {
+            "id": "salary",
+            "name": "固定年薪超过32万底线",
+            "priority": "必须满足",
+            "description": ""
+          },
+          {
+            "id": "practice",
+            "name": "项目能力参照",
+            "priority": "优先考虑",
+            "description": "参考公开方法判断项目价值"
+          },
+          {
+            "id": "feedback",
+            "name": "带教质量核实",
+            "priority": "优先考虑"
+          }
+        ]
+      },
+      "sampleLabel": "申请转增长工具组"
+    },
+    {
+      "id": "decision-1797770334397-dsce8",
+      "parentId": "decision-1797770268207-uz2zm",
+      "date": "2026/12/20",
+      "confirmedAt": "2026-12-20T12:38:54.397Z",
+      "origin": "confirmed",
+      "title": "确认项目与带教",
+      "questionBatch": {
+        "card": {
+          "kind": "cloze-set",
+          "questions": [
+            {
+              "id": "next-round",
+              "focus": "下一层",
+              "question": "这一步定了。接下来最需要先看清的是什么？",
+              "explanation": "先把下一层的关键条件问清楚，再决定要不要收尾。",
+              "placeholder": "写下接下来最拿不准的一件事"
+            }
+          ]
+        },
+        "answers": [
+          {
+            "stepId": "next-round",
+            "question": "转组申请结果如何？两边分别能负责什么，谁来带教？",
+            "value": "转组申请通过了。增长工具组确认我能独立负责实验配置功能从需求到上线，导师每月复盘一次，固定42万。平台组评测模块也是我独立负责，主管每周亲自复盘，固定35万。两边都满足作息和项目要求。",
+            "answeredAt": "2026-12-20T12:38:54.396Z",
+            "focus": "下一层"
+          }
+        ]
+      },
+      "snapshot": {
+        "questionKind": "action",
+        "tableKind": "comparison",
+        "questionId": "增长工具组需要今天决定是否申请，你会怎么选？:transfer-growth-now,stay-commercial-original",
+        "choiceLabel": "确认选择",
+        "activeStepLabel": "下一步核实",
+        "activeCard": null,
+        "clozeRound": {
+          "questions": [
+            {
+              "id": "next-round",
+              "question": "这一步定了。接下来最需要先看清的是什么？",
+              "hint": "先把下一层的关键条件问清楚，再决定要不要收尾。",
+              "placeholder": "写下接下来最拿不准的一件事",
+              "focus": "下一层"
+            }
+          ],
+          "answers": {
+            "next-round": "转组申请通过了。增长工具组确认我能独立负责实验配置功能从需求到上线，导师每月复盘一次，固定42万。平台组评测模块也是我独立负责，主管每周亲自复盘，固定35万。两边都满足作息和项目要求。我还没决定，先帮我把多7万还是更密集的带教做成一个阶段选择，先别做纪要。"
+          }
+        },
+        "awaitingNextCard": true,
+        "pendingNodeTitle": false,
+        "batchReplay": null,
+        "decisionStage": {
+          "id": "stage-1797770318003-jpmob",
+          "answers": [
+            {
+              "question": "这一步定了。接下来最需要先看清的是什么？",
+              "value": "转组申请通过了。增长工具组确认我能独立负责实验配置功能从需求到上线，导师每月复盘一次，固定42万。平台组评测模块也是我独立负责，主管每周亲自复盘，固定35万。两边都满足作息和项目要求。我还没决定，先帮我把多7万还是更密集的带教做成一个阶段选择，先别做纪要。",
+              "answeredAt": "2026-12-20T12:38:54.396Z",
+              "focus": "下一层"
+            }
+          ],
+          "factBatchSubmitted": true
+        },
+        "decisionRounds": 5,
+        "pendingQuestions": [],
+        "questionHint": "",
+        "goal": "第一年独立负责一个上线项目，并保持每周至少三个工作日能在九点前下班",
+        "guided": true,
+        "question": "",
+        "relation": "",
+        "framework": "selection",
+        "formed": true,
+        "stage": "commit",
+        "arenaIds": [
+          "commercial",
+          "platform",
+          "commercial-growth"
+        ],
+        "sources": [
+          {
+            "id": "source-7906207780ecdd56",
+            "title": "岗位详情 | 腾讯招聘",
+            "kind": "公开网页",
+            "url": "https://hr.tencent.com/jobdesc.html?postId=2110569968142827520"
+          },
+          {
+            "id": "source-4f409c891816df02",
+            "title": "AI产品经理(商业化方向) 20-30k",
+            "kind": "公开网页",
+            "url": "https://m.liepin.com/job/1986993817.shtml"
+          },
+          {
+            "id": "source-b0be1be300d4841b",
+            "title": "AI商业化产品经理-PDE",
+            "kind": "公开网页",
+            "url": "https://jobs.ultraai.site/jobs/kuaishou_campus/campus%3A13825"
+          },
+          {
+            "id": "source-1797769192382-grc1e",
+            "title": "对平台岗来说，你说的“第一年独立负责一个上线项目”，最低要满足哪一种，你才会认？",
+            "kind": "个人核实",
+            "text": "独立负责一个模块，从需求到上线"
+          },
+          {
+            "id": "source-1797769201106-16hgz",
+            "title": "编排提议",
+            "kind": "对话更新",
+            "text": "“会带”不等于独立负责，需确认模块范围、决策权和上线责任。"
+          },
+          {
+            "id": "source-1797769201106-wmmi9",
+            "title": "编排提议",
+            "kind": "对话更新",
+            "text": "通常下班时间不能证明每周稳定天数，但已显示作息风险。"
+          },
+          {
+            "id": "source-1797770178955-42pfq",
+            "title": "商业化岗通常22:30下班，那么每周大约有几个工作日能在21:00前下班？",
+            "kind": "个人核实",
+            "date": "2026/12/20",
+            "text": "我拿到了新的分组方案。原商业化组通常只有周五一天能早走，但可以申请转到增长工具小组，组长书面确认每周四天能在八点半前下班，年薪不变。平台组每周也能有四天，试用期主导评测模块上线，每周复盘一次。增长工具组由我负责实验，但还没问能不能独立上线。想先决定是否争取转组，再比较两个项目的成长机会和带教。"
+          },
+          {
+            "id": "source-1797770207732-f14lb",
+            "title": "关于「每周至少三个工作日九点前下班」，眼下哪项情况最需要先核实？",
+            "kind": "个人核实",
+            "date": "2026/12/20",
+            "text": "两个组的主管都已邮件确认，普通周四天、上线周至少三天在九点前走，满足我的硬线。增长工具组需要今天决定是否申请，申请成功就不能再回到原组，但不影响平台岗录用。我想现在先做转组选择，再核实项目权限、带教，最后才签约。"
+          },
+          {
+            "id": "source-1797770256531-5bct7",
+            "title": "编排提议",
+            "kind": "对话更新",
+            "date": "2026/12/20",
+            "text": "已由主管书面确认原商业化组的早下班频率。"
+          },
+          {
+            "id": "source-1797770256531-6fsf2",
+            "title": "编排提议",
+            "kind": "对话更新",
+            "date": "2026/12/20",
+            "text": "薪资数据已明确超过用户底线。"
+          },
+          {
+            "id": "source-1797770256531-ortid",
+            "title": "编排提议",
+            "kind": "对话更新",
+            "date": "2026/12/20",
+            "text": "已由主管书面确认，且上线周最低天数等于用户要求。"
+          },
+          {
+            "id": "source-1797770256531-bdqz8",
+            "title": "编排提议",
+            "kind": "对话更新",
+            "date": "2026/12/20",
+            "text": "薪资数据已明确超过用户底线。"
+          },
+          {
+            "id": "source-1797770256531-lmnhf",
+            "title": "编排提议",
+            "kind": "对话更新",
+            "date": "2026/12/20",
+            "text": "已有模块上线安排，但完整负责范围尚未确认。"
+          },
+          {
+            "id": "source-1797770256531-1s2f6",
+            "title": "编排提议",
+            "kind": "对话更新",
+            "date": "2026/12/20",
+            "text": "已有固定复盘频率，但带教细节仍不完整。"
+          },
+          {
+            "id": "source-1797770256531-y1gpo",
+            "title": "编排提议",
+            "kind": "对话更新",
+            "date": "2026/12/20",
+            "text": "负责实验不能直接证明具备完整模块的独立上线权限。"
+          },
+          {
+            "id": "source-1797770256531-vnh59",
+            "title": "编排提议",
+            "kind": "对话更新",
+            "date": "2026/12/20",
+            "text": "用户尚未提供增长工具组的带教安排。"
+          },
+          {
+            "id": "source-1797770256531-sep8k",
+            "title": "编排提议",
+            "kind": "对话更新",
+            "date": "2026/12/20",
+            "text": "已由主管书面确认，最低早下班天数达到用户要求。"
+          },
+          {
+            "id": "source-1797770256531-mhrk6",
+            "title": "编排提议",
+            "kind": "对话更新",
+            "date": "2026/12/20",
+            "text": "用户已确认转组年薪不变。"
+          },
+          {
+            "id": "source-1797770334396-wq1o6",
+            "title": "这一步定了。接下来最需要先看清的是什么？",
+            "kind": "个人核实",
+            "date": "2026/12/20",
+            "text": "转组申请通过了。增长工具组确认我能独立负责实验配置功能从需求到上线，导师每月复盘一次，固定42万。平台组评测模块也是我独立负责，主管每周亲自复盘，固定35万。两边都满足作息和项目要求。我还没决定，先帮我把多7万还是更密集的带教做成一个阶段选择，先别做纪要。"
+          },
+          {
+            "id": "exp-ms",
+            "title": "Microsoft Research · Experimentation Platform",
+            "kind": "官方资料",
+            "url": "https://www.microsoft.com/en-us/research/group/experimentation-platform-exp/",
+            "excerpt": "validate hypotheses, measure real-world impact",
+            "text": "微软实验平台将假设验证和真实影响衡量纳入产品开发流程。"
+          },
+          {
+            "id": "eval-openai",
+            "title": "OpenAI · Evaluation best practices",
+            "kind": "技术指南",
+            "url": "https://developers.openai.com/api/docs/guides/evaluation-best-practices",
+            "excerpt": "Combine metrics with human judgment to ensure you’re answering the right questions.",
+            "text": "评测需要明确目标、数据集和指标，并结合人工判断。"
+          },
+          {
+            "id": "feedback-cipd",
+            "title": "CIPD · Performance feedback: An evidence review",
+            "kind": "研究综述",
+            "url": "https://www.cipd.org/en/knowledge/evidence-reviews/performance-feedback/",
+            "excerpt": "feedback can also be detrimental to performance if not done in the right way",
+            "text": "反馈方式不当也可能损害表现，不能仅凭复盘频率判断带教效果。"
+          }
+        ],
+        "actions": [],
+        "hypotheses": [],
+        "milestones": [],
+        "leap": {
+          "runway": "",
+          "downside": "",
+          "reversible": ""
+        },
+        "pathSteps": [],
+        "decision": null,
+        "suggestions": [
+          "我想梳理未来半年的求职或升学路线"
+        ],
+        "decisionCanvas": {
+          "version": 2,
+          "template": "matrix",
+          "title": "两个可签岗位的对照",
+          "items": [],
+          "consulted": []
+        },
+        "visualization": null,
+        "messageCount": 7,
+        "candidates": [
+          {
+            "id": "platform",
+            "name": "大模型平台产品岗",
+            "role": "评测模块独立上线，固定年薪 35 万，主管每周复盘。",
+            "status": "继续了解"
+          },
+          {
+            "id": "commercial-growth",
+            "name": "商业化·增长工具组",
+            "role": "实验配置功能独立上线，固定年薪 42 万，导师每月复盘。",
+            "status": "继续了解"
+          }
+        ],
+        "cells": {
+          "platform": {
+            "project": {
+              "summary": "试用期独立负责评测模块，从需求到上线。",
+              "text": "试用期独立负责评测模块，从需求到上线。",
+              "status": "满足",
+              "sourceIds": []
+            },
+            "mentorship": {
+              "summary": "主管每周亲自复盘一次。",
+              "text": "主管每周亲自复盘一次。",
+              "status": "满足",
+              "sourceIds": []
+            },
+            "schedule": {
+              "summary": "主管邮件确认：普通周四天、上线周至少三天在21:00前下班，满足硬线。",
+              "text": "主管邮件确认：普通周四天、上线周至少三天在21:00前下班，满足硬线。",
+              "status": "满足",
+              "sourceIds": [
+                "source-1797770256531-ortid"
+              ]
+            },
+            "salary": {
+              "summary": "固定税前35万，高于32万底线。",
+              "text": "固定税前35万，高于32万底线。",
+              "status": "满足",
+              "sourceIds": [
+                "source-1797770256531-bdqz8"
+              ]
+            },
+            "practice": {
+              "text": "OpenAI 建议先定评测目标、数据集和指标。可追问能否参与定义通过标准。",
+              "summary": "OpenAI 建议先定评测目标、数据集和指标。可追问能否参与定义通过标准。",
+              "status": "个人取舍",
+              "sourceIds": [
+                "eval-openai"
+              ]
+            },
+            "feedback": {
+              "summary": "CIPD 的研究提醒，反馈方式会影响效果。可请主管举例说明如何跟进改进。",
+              "text": "CIPD 的研究提醒，反馈方式会影响效果。可请主管举例说明如何跟进改进。",
+              "status": "个人取舍",
+              "sourceIds": [
+                "feedback-cipd"
+              ]
+            }
+          },
+          "commercial-growth": {
+            "project": {
+              "summary": "转组已通过，独立负责实验配置功能，从需求到上线。",
+              "text": "转组已通过，独立负责实验配置功能，从需求到上线。",
+              "status": "满足",
+              "sourceIds": []
+            },
+            "mentorship": {
+              "summary": "导师每月复盘一次。",
+              "text": "导师每月复盘一次。",
+              "status": "满足",
+              "sourceIds": []
+            },
+            "schedule": {
+              "summary": "主管邮件确认：普通周四天、上线周至少三天在21:00前下班，满足硬线。",
+              "text": "主管邮件确认：普通周四天、上线周至少三天在21:00前下班，满足硬线。",
+              "status": "满足",
+              "sourceIds": [
+                "source-1797770256531-sep8k"
+              ]
+            },
+            "salary": {
+              "summary": "转组后固定税前年薪仍为42万，高于32万底线。",
+              "text": "转组后固定税前年薪仍为42万，高于32万底线。",
+              "status": "满足",
+              "sourceIds": [
+                "source-1797770256531-mhrk6"
+              ]
+            },
+            "practice": {
+              "text": "微软实验平台用实验验证假设、衡量效果。可追问上线后能否参与分析实验结果。",
+              "summary": "微软实验平台用实验验证假设、衡量效果。可追问上线后能否参与分析实验结果。",
+              "status": "个人取舍",
+              "sourceIds": [
+                "exp-ms"
+              ]
+            },
+            "feedback": {
+              "summary": "CIPD 的研究提醒，反馈方式会影响效果。可问遇到问题能否及时获得反馈。",
+              "text": "CIPD 的研究提醒，反馈方式会影响效果。可问遇到问题能否及时获得反馈。",
+              "status": "个人取舍",
+              "sourceIds": [
+                "feedback-cipd"
+              ]
+            }
+          }
+        },
+        "criteria": [
+          {
+            "id": "project",
+            "name": "第一年独立负责上线项目",
+            "priority": "优先考虑",
+            "description": ""
+          },
+          {
+            "id": "mentorship",
+            "name": "有具体带教与反馈",
+            "priority": "优先考虑",
+            "description": ""
+          },
+          {
+            "id": "schedule",
+            "name": "每周至少三个工作日九点前下班",
+            "priority": "必须满足",
+            "description": ""
+          },
+          {
+            "id": "salary",
+            "name": "固定年薪超过32万底线",
+            "priority": "必须满足",
+            "description": ""
+          },
+          {
+            "id": "practice",
+            "name": "项目能力参照",
+            "priority": "优先考虑",
+            "description": "参考公开方法判断项目价值"
+          },
+          {
+            "id": "feedback",
+            "name": "带教质量核实",
+            "priority": "优先考虑"
+          }
+        ]
+      },
+      "sampleLabel": "确认项目与带教"
+    }
+  ],
+  "headDecisionId": "decision-1797770334397-dsce8",
+  "draftBaseId": "decision-1797770334397-dsce8",
+  "sampleFork": {
+    "original": "decision-1797769275178-uv48g",
+    "alternative": "decision-1797770268207-uz2zm"
+  },
+  "canvasGallery": [
+    {
+      "version": 1,
+      "template": "tradeoff",
+      "title": "转到增长工具组的得失",
+      "columns": [],
+      "rows": [],
+      "items": [
+        {
+          "group": "获得",
+          "label": "保留收入优势",
+          "text": "转组后固定年薪仍为 42 万，比平台岗高 7 万。新组确认上线周也能有三天按时下班。",
+          "basis": "fact",
+          "refs": []
+        },
+        {
+          "group": "放弃",
+          "label": "原组的席位",
+          "text": "申请成功后不能回原商业化组，但仍可选择平台岗。",
+          "basis": "inference",
+          "refs": []
+        },
+        {
+          "group": "待核实",
+          "label": "能否跟进实验结果",
+          "text": "微软实验平台强调验证假设和衡量实际影响。确认能否参与结果分析和上线决策。",
+          "basis": "pending",
+          "refs": [
+            "exp-ms"
+          ]
+        },
+        {
+          "group": "待核实",
+          "label": "带教如何落地",
+          "text": "除了复盘频率，还应确认谁来反馈、如何跟踪改进。",
+          "basis": "pending",
+          "refs": [
+            "feedback-cipd"
+          ]
+        }
+      ],
+      "sources": [
+        {
+          "id": "exp-ms",
+          "title": "Microsoft Research · Experimentation Platform",
+          "kind": "官方资料",
+          "url": "https://www.microsoft.com/en-us/research/group/experimentation-platform-exp/",
+          "excerpt": "validate hypotheses, measure real-world impact",
+          "text": "微软实验平台将假设验证和真实影响衡量纳入产品开发流程。"
+        },
+        {
+          "id": "feedback-cipd",
+          "title": "CIPD · Performance feedback: An evidence review",
+          "kind": "研究综述",
+          "url": "https://www.cipd.org/en/knowledge/evidence-reviews/performance-feedback/",
+          "excerpt": "feedback can also be detrimental to performance if not done in the right way",
+          "text": "反馈方式不当也可能损害表现，不能仅凭复盘频率判断带教效果。"
+        }
+      ],
+      "retrieved": 6,
+      "fallback": false,
+      "consulted": 2,
+      "pending": 2,
+      "workspaceId": "ws-job",
+      "id": "sample-decision-1797770268207-uz2zm",
+      "savedAt": "2026-12-20T12:37:48.207Z",
+      "branch": "decision-1797770268207-uz2zm",
+      "branchTitle": "申请转增长工具组",
+      "tree": [
+        {
+          "id": "decision-1797769192383-ti348",
+          "parentId": null,
+          "title": "明确独立负责的标准",
+          "date": "2026/12/20",
+          "confirmedAt": "2026-12-20T12:19:52.383Z"
+        },
+        {
+          "id": "decision-1797769275178-uv48g",
+          "parentId": "decision-1797769192383-ti348",
+          "title": "先确认平台组作息",
+          "date": "2026/12/20",
+          "confirmedAt": "2026-12-20T12:21:15.178Z"
+        },
+        {
+          "id": "decision-1797770268207-uz2zm",
+          "parentId": "decision-1797769192383-ti348",
+          "title": "申请转增长工具组",
+          "date": "2026/12/20",
+          "confirmedAt": "2026-12-20T12:37:48.207Z"
+        }
+      ]
+    },
+    {
+      "version": 1,
+      "template": "risks",
+      "title": "平台岗签约前核实",
+      "columns": [],
+      "rows": [],
+      "items": [
+        {
+          "label": "上线周也能早走吗？",
+          "text": "同事的作息只能说明过去一个月的情况，向主管确认上线周能否保证三天在九点前下班。",
+          "basis": "pending",
+          "refs": []
+        },
+        {
+          "label": "评测模块由谁定标准？",
+          "text": "参考 OpenAI 的评测流程，确认自己能否定义成功指标、选择样本并复盘误判。",
+          "basis": "inference",
+          "refs": [
+            "eval-openai"
+          ]
+        },
+        {
+          "label": "每周复盘怎么做？",
+          "text": "CIPD 提醒反馈方式会影响效果。请主管举一个从提出问题到跟进改进的例子。",
+          "basis": "inference",
+          "refs": [
+            "feedback-cipd"
+          ]
+        }
+      ],
+      "sources": [
+        {
+          "id": "eval-openai",
+          "title": "OpenAI · Evaluation best practices",
+          "kind": "技术指南",
+          "url": "https://developers.openai.com/api/docs/guides/evaluation-best-practices",
+          "excerpt": "Combine metrics with human judgment to ensure you’re answering the right questions.",
+          "text": "评测需要明确目标、数据集和指标，并结合人工判断。"
+        },
+        {
+          "id": "feedback-cipd",
+          "title": "CIPD · Performance feedback: An evidence review",
+          "kind": "研究综述",
+          "url": "https://www.cipd.org/en/knowledge/evidence-reviews/performance-feedback/",
+          "excerpt": "feedback can also be detrimental to performance if not done in the right way",
+          "text": "反馈方式不当也可能损害表现，不能仅凭复盘频率判断带教效果。"
+        }
+      ],
+      "retrieved": 6,
+      "fallback": false,
+      "consulted": 2,
+      "pending": 1,
+      "workspaceId": "ws-job",
+      "id": "sample-decision-1797769275178-uv48g",
+      "savedAt": "2026-12-20T12:21:15.178Z",
+      "branch": "decision-1797769275178-uv48g",
+      "branchTitle": "先确认平台组作息",
+      "tree": [
+        {
+          "id": "decision-1797769275178-uv48g",
+          "parentId": null,
+          "title": "先确认平台组作息",
+          "date": "2026/12/20",
+          "confirmedAt": "2026-12-20T12:21:15.178Z",
+          "answer": "1 组问答"
+        }
+      ]
+    },
+    {
+      "version": 1,
+      "template": "matrix",
+      "title": "两份录用的初步对照",
+      "columns": [
+        {
+          "id": "commercial",
+          "name": "商业化产品岗"
+        },
+        {
+          "id": "platform",
+          "name": "大模型平台产品岗"
+        }
+      ],
+      "rows": [
+        {
+          "id": "schedule",
+          "label": "每周至少三个工作日九点前下班",
+          "floor": true,
+          "cells": [
+            {
+              "label": "商业化产品岗 · 每周至少三个工作日九点前下班",
+              "status": "待核实",
+              "text": "通常十点半下班，与每周至少三个工作日九点前下班明显冲突。",
+              "selection": {
+                "candidateId": "commercial",
+                "criterionId": "schedule"
+              },
+              "refs": [],
+              "basis": "pending"
+            },
+            {
+              "label": "大模型平台产品岗 · 每周至少三个工作日九点前下班",
+              "status": "待核实",
+              "text": "口头称通常七点半下班，符合方向，但仍需确认每周能稳定达到几天。",
+              "selection": {
+                "candidateId": "platform",
+                "criterionId": "schedule"
+              },
+              "refs": [],
+              "basis": "pending"
+            }
+          ]
+        },
+        {
+          "id": "salary",
+          "label": "固定年薪超过32万底线",
+          "floor": true,
+          "cells": [
+            {
+              "label": "商业化产品岗 · 固定年薪超过32万底线",
+              "status": "待核实",
+              "text": "固定税前42万，已高于32万底线。",
+              "selection": {
+                "candidateId": "commercial",
+                "criterionId": "salary"
+              },
+              "refs": [],
+              "basis": "pending"
+            },
+            {
+              "label": "大模型平台产品岗 · 固定年薪超过32万底线",
+              "status": "待核实",
+              "text": "固定35万，已高于32万底线。",
+              "selection": {
+                "candidateId": "platform",
+                "criterionId": "salary"
+              },
+              "refs": [],
+              "basis": "pending"
+            }
+          ]
+        },
+        {
+          "id": "project",
+          "label": "第一年独立负责上线项目",
+          "floor": false,
+          "cells": [
+            {
+              "label": "商业化产品岗 · 第一年独立负责上线项目",
+              "status": "待核实",
+              "text": "需确认入职前六个月能否独立负责一个上线项目，而非长期配合他人。",
+              "selection": {
+                "candidateId": "commercial",
+                "criterionId": "project"
+              },
+              "refs": [],
+              "basis": "pending"
+            },
+            {
+              "label": "大模型平台产品岗 · 第一年独立负责上线项目",
+              "status": "待核实",
+              "text": "总监说会带，但尚未确认能否独立负责上线项目及具体模块。",
+              "selection": {
+                "candidateId": "platform",
+                "criterionId": "project"
+              },
+              "refs": [],
+              "basis": "pending"
+            }
+          ]
+        },
+        {
+          "id": "mentorship",
+          "label": "有具体带教与反馈",
+          "floor": false,
+          "cells": [
+            {
+              "label": "商业化产品岗 · 有具体带教与反馈",
+              "status": "待核实",
+              "text": "目前没有具体带教安排信息，需明确由谁带、如何复盘。",
+              "selection": {
+                "candidateId": "commercial",
+                "criterionId": "mentorship"
+              },
+              "refs": [],
+              "basis": "pending"
+            },
+            {
+              "label": "大模型平台产品岗 · 有具体带教与反馈",
+              "status": "待核实",
+              "text": "有总监带教的初步承诺，需明确频率、反馈方式和真实负责范围。",
+              "selection": {
+                "candidateId": "platform",
+                "criterionId": "mentorship"
+              },
+              "refs": [],
+              "basis": "pending"
+            }
+          ]
+        },
+        {
+          "id": "practice",
+          "label": "项目能力参照",
+          "floor": false,
+          "cells": [
+            {
+              "label": "商业化产品岗 · 项目能力参照",
+              "status": "个人取舍",
+              "text": "微软的实验方法强调衡量实际效果。可追问能否参与定义商业化指标。",
+              "selection": {
+                "candidateId": "commercial",
+                "criterionId": "practice"
+              },
+              "refs": [
+                "exp-ms"
+              ],
+              "basis": "fact"
+            },
+            {
+              "label": "大模型平台产品岗 · 项目能力参照",
+              "status": "个人取舍",
+              "text": "OpenAI 建议先定评测目标、数据集和指标。可追问能否参与定义通过标准。",
+              "selection": {
+                "candidateId": "platform",
+                "criterionId": "practice"
+              },
+              "refs": [
+                "eval-openai"
+              ],
+              "basis": "fact"
+            }
+          ]
+        },
+        {
+          "id": "feedback",
+          "label": "带教质量核实",
+          "floor": false,
+          "cells": [
+            {
+              "label": "商业化产品岗 · 带教质量核实",
+              "status": "个人取舍",
+              "text": "CIPD 的研究提醒，反馈方式会影响效果。可问遇到问题能否及时获得反馈。",
+              "selection": {
+                "candidateId": "commercial",
+                "criterionId": "feedback"
+              },
+              "refs": [
+                "feedback-cipd"
+              ],
+              "basis": "fact"
+            },
+            {
+              "label": "大模型平台产品岗 · 带教质量核实",
+              "status": "个人取舍",
+              "text": "CIPD 的研究提醒，反馈方式会影响效果。可请主管举例说明如何跟进改进。",
+              "selection": {
+                "candidateId": "platform",
+                "criterionId": "feedback"
+              },
+              "refs": [
+                "feedback-cipd"
+              ],
+              "basis": "fact"
+            }
+          ]
+        }
+      ],
+      "items": [],
+      "sources": [
+        {
+          "id": "exp-ms",
+          "title": "Microsoft Research · Experimentation Platform",
+          "kind": "官方资料",
+          "url": "https://www.microsoft.com/en-us/research/group/experimentation-platform-exp/",
+          "excerpt": "validate hypotheses, measure real-world impact",
+          "text": "微软实验平台将假设验证和真实影响衡量纳入产品开发流程。"
+        },
+        {
+          "id": "eval-openai",
+          "title": "OpenAI · Evaluation best practices",
+          "kind": "技术指南",
+          "url": "https://developers.openai.com/api/docs/guides/evaluation-best-practices",
+          "excerpt": "Combine metrics with human judgment to ensure you’re answering the right questions.",
+          "text": "评测需要明确目标、数据集和指标，并结合人工判断。"
+        },
+        {
+          "id": "feedback-cipd",
+          "title": "CIPD · Performance feedback: An evidence review",
+          "kind": "研究综述",
+          "url": "https://www.cipd.org/en/knowledge/evidence-reviews/performance-feedback/",
+          "excerpt": "feedback can also be detrimental to performance if not done in the right way",
+          "text": "反馈方式不当也可能损害表现，不能仅凭复盘频率判断带教效果。"
+        }
+      ],
+      "retrieved": 6,
+      "fallback": false,
+      "consulted": 3,
+      "pending": 8,
+      "workspaceId": "ws-job",
+      "id": "sample-decision-1797769192383-ti348",
+      "savedAt": "2026-12-20T12:19:52.383Z",
+      "branch": "decision-1797769192383-ti348",
+      "branchTitle": "明确独立负责的标准",
+      "tree": [
+        {
+          "id": "decision-1797769192383-ti348",
+          "parentId": null,
+          "title": "明确独立负责的标准",
+          "date": "2026/12/20",
+          "confirmedAt": "2026-12-20T12:19:52.383Z"
+        }
+      ]
+    }
+  ]
+}

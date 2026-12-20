@@ -124,6 +124,7 @@ export function snapshotWorkspace(workspace) {
     };
   });
   return {
+    ...(workspace.memoryContext && { memoryContext: workspace.memoryContext }),
     ...(workspace.createdAt && { createdAt: workspace.createdAt }),
     title: workspace.title || "",
     goal: workspace.goal || "",
@@ -135,6 +136,7 @@ export function snapshotWorkspace(workspace) {
     // 用户刚收起过开场草案：服务端据此不再把同一份草案原样送回来。
     ...(!workspace.formed && workspace.foundationDismissed && { draftDismissed: workspace.foundationDismissed }),
     ...(workspace.formed && {
+      ...(workspace.stageGuide && { stageGuide: workspace.stageGuide }),
       decisionStage: currentDecisionStage(workspace),
       decisionRounds: decisionRoundCount(workspace),
     }),
@@ -326,6 +328,7 @@ export function referenceDetailRequest(workspace, { candidateId, criterionId }, 
     revision: "reference",
     trigger: { type: "cell-detail", context: { candidateId, criterionId } },
     workspace: {
+      ...(workspace.memoryContext && { memoryContext: workspace.memoryContext }),
       createdAt: workspace.createdAt,
       formed: true,
       candidates: [{ id: candidateId, label: candidate.name }],

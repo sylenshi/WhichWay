@@ -1,3 +1,4 @@
+import { withPrivateMemory } from "../model/privacy.js";
 import { needsResearch, routeModel } from "./routing.js";
 import { withDecisionTime } from "../model/time.js";
 import { decisionCanvas } from "../board/canvas.js";
@@ -20,6 +21,7 @@ import { completeTurn, wrapUpPolicy } from "./complete-turn.js";
 import {
   adviceTurn,
   coldTurn,
+  compareMemory,
   editMemory,
   fail,
   generateOnce,
@@ -32,7 +34,7 @@ export const ORCHESTRATE_TIMEOUT_MS = 300_000;
 async function attachBoard(request, result, signal, meta, early) {
   if (result.foundation) {
     const board = await drawBoard(
-      { ...foundationSnapshot(result.foundation), chat: request.workspace?.chat || [] },
+      { ...foundationSnapshot(result.foundation), memoryContext: request.workspace?.memoryContext, chat: request.workspace?.chat || [] },
       signal,
       meta,
     );
@@ -43,7 +45,8 @@ async function attachBoard(request, result, signal, meta, early) {
 }
 
 export async function orchestrate(request, signal, meta, options) {
-  return turnLog.run(meta, () => withDecisionTime(request, () => runTurn(request, signal, meta, options)));
+  return withPrivateMemory(request, () =>
+    turnLog.run(meta, () => withDecisionTime(request, () => runTurn(request, signal, meta, options))));
 }
 
 async function runTurn(
@@ -54,6 +57,7 @@ async function runTurn(
 ) {
   const standard = loadEnv();
   const env = routeModel(request, standard);
+  if (request.trigger.type === "memory-compare") return compareMemory(request, standard, signal);
   if (request.trigger.type === "memory-edit") return editMemory(request, standard, signal, onProgress);
   if (request.trigger.type === "cell-detail") {
     return {
@@ -125,7 +129,7 @@ async function runTurn(
     w.criteria?.length &&
     !w.decisionStage?.answers?.length &&
     !w.nodes?.length &&
-    !w.background
+    !w.background && !w.memoryContext
   ) {
     return {
       ...finalizeOutput(

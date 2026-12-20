@@ -1,3 +1,4 @@
+import { DecisionMemory } from "../components/DecisionMemory.jsx";
 import { useState } from "react";
 import { Button } from "@heroui/react";
 import { ArrowRight, Brain, ChevronRight, ClipboardList } from "lucide-react";
@@ -26,6 +27,7 @@ export function HomePage({
   onOpenWorkspace,
 }) {
   const entries = memoryProfile?.entries || [];
+  const [memorySettings, setSettings] = useState();
   const [draft, setDraft] = useState("");
   const document = useDocumentAttachment();
   const canSend = document.ready && Boolean(draft.trim() || document.attachment);
@@ -44,7 +46,7 @@ export function HomePage({
 
   const start = () => {
     if (!canSend) return;
-    onSubmitDecision({ text: draft.trim() || documentOnlyMessage, attachment: document.attachment });
+    onSubmitDecision({ memorySettings, text: draft.trim() || documentOnlyMessage, attachment: document.attachment });
     setDraft("");
     document.clear();
   };
@@ -88,6 +90,7 @@ export function HomePage({
         <DocumentDraft document={document} />
         <div className="home-compose-foot">
           <DocumentUploadButton document={document} />
+          <DecisionMemory workspace={{ memorySettings }} profile={memoryProfile} message={draft} onChange={setSettings} />
           <span className="home-muted">按 Enter 发送</span>
           <Button variant="primary" onPress={start} isDisabled={!canSend}>
             开始梳理 <ArrowRight size={14} />
@@ -100,13 +103,13 @@ export function HomePage({
           <h2 id="home-scenes-title">从这些场景开始</h2>
           <span className="home-muted">升学、实习、Offer，点一下就能开始</span>
         </div>
-        <DecisionScenarioCarousel onStart={onStartDecision} />
+        <DecisionScenarioCarousel onStart={(message) => onStartDecision(message, memorySettings)} />
       </section>
 
       <section className="home-section" aria-labelledby="home-samples-title">
         <div className="home-section-head">
-          <h2 id="home-samples-title">示例与案例</h2>
-          <span className="home-muted">看看一场完整的决策长什么样</span>
+          <h2 id="home-samples-title">决策示例</h2>
+          <span className="home-muted">虚构场景 · 可交互的只读示例</span>
         </div>
         <div className="home-samples">
           {showcases.map((item) => {
@@ -120,10 +123,10 @@ export function HomePage({
               >
                 <img className="home-sample-art" src={isDecision ? careerArt : educationArt} alt="" loading="lazy" />
                 <span className="home-sample-copy">
-                  <span className="home-sample-badge">{isDecision ? "已完成的决策" : "对话示例"}</span>
+                  <span className="home-sample-badge">{isDecision ? "分支与画板" : "对话与查证"}</span>
                   <strong>{item.title}</strong>
                   <small>
-                    {isDecision ? "从条件到方案对照，走完一整套决策" : "一段完整对话，看小径怎么把问题问清楚"}
+                    {isDecision ? "出现转组机会后，回到原来的选择，对比两条路径。" : "直接秋招还是申请港硕，这学期该怎么安排？"}
                   </small>
                   <span className="home-sample-cta">
                     打开 <ArrowRight size={13} aria-hidden="true" />

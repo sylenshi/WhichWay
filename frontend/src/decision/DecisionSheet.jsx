@@ -1,3 +1,5 @@
+import { cardGuide } from "../lib/stage-guide.js";
+import { DecisionMemory } from "../components/DecisionMemory.jsx";
 import { Button } from "@heroui/react";
 import { Target } from "lucide-react";
 import { ensureDecisionHistory } from "../lib/decision-history.js";
@@ -10,6 +12,8 @@ import { CanvasPanel } from "./CanvasPanel.jsx";
 
 export function DecisionSheet({
   workspace,
+  memoryProfile,
+  onMemoryChange,
   historyWorkspace,
   canStoreCanvas,
   onSelect,
@@ -17,7 +21,7 @@ export function DecisionSheet({
   selectedNodeId,
   onViewNode = () => {},
   onBeginDraft = () => {},
-  readOnly = !!workspace.decision,
+  readOnly = !!workspace.decision || !!workspace.showcase,
   busy = false,
   cardTurn,
   summaryTurn,
@@ -25,6 +29,8 @@ export function DecisionSheet({
   onCloseSummary,
 }) {
   const history = historyWorkspace || ensureDecisionHistory(workspace);
+  const replayCard = selectedNodeId && history.decisionNodes?.find(n => n.id === selectedNodeId)?.questionBatch?.card;
+  const guide = workspace.stageGuide || cardGuide(replayCard || workspace.activeCard, workspace.activeStepLabel);
   const comparisonReadOnly = readOnly || Boolean(workspace.closure && workspace.closure.status !== "draft");
   return (
     <>
@@ -32,6 +38,9 @@ export function DecisionSheet({
         <div>
           <h1>{workspace.title}</h1>
         </div>
+        {!comparisonReadOnly && isLiveWorkspace(workspace) && (
+          <DecisionMemory workspace={workspace} profile={memoryProfile} onChange={onMemoryChange} busy={busy || !!summaryPreview} />
+        )}
         {!readOnly && isLiveWorkspace(workspace) && (
           <Button
             size="sm"
@@ -57,7 +66,13 @@ export function DecisionSheet({
         </div>
       )}
 
-      <BranchGraph workspace={history} selectedNodeId={selectedNodeId} onViewNode={onViewNode} send={send} />
+      {!history.showcase && guide && (selectedNodeId || !workspace.awaitingNextCard) && !workspace.closure && !summaryPreview && summaryTurn?.status !== "pending" && (
+        <dl className="decision-guide" aria-label="阶段提示">
+          <div><dt>{selectedNodeId ? "当时阶段" : "当前阶段"}</dt><dd>{guide.current}</dd></div>
+          <div><dt>{selectedNodeId ? "当时建议" : "下一步"}</dt><dd>{guide.next}</dd></div>
+        </dl>
+      )}
+      <BranchGraph key={history.id} workspace={history} selectedNodeId={selectedNodeId} onViewNode={onViewNode} send={send} />
 
       <div hidden={!!summaryPreview || summaryTurn?.status === "pending"}>
         <SingleDecisionCard

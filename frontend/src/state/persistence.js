@@ -3,7 +3,7 @@ import { normalizeMemoryProfile } from "../lib/memory-profile.js";
 import { coldDemo } from "../lib/demo-cold.js";
 import { thesisDemo } from "../lib/demo-thesis.js";
 import { internDemo } from "../lib/demo-intern.js";
-import { conversationShowcase } from "../lib/showcases.js";
+import { conversationShowcase, careerShowcase } from "../lib/showcases.js";
 import { hk, thesis, intern, defaultMemory, driveTree, demoInterfaceCopy } from "./fixtures.js";
 import { clone, makeId, blankWorkspace } from "./workspace.js";
 import { normalizeWorkspace } from "./foundation.js";
@@ -68,18 +68,7 @@ const builtinIds = new Set(["ws-cold", "ws-grad", "ws-job", "ws-hk"]);
 
 export function productState() {
   const live = blankWorkspace("ws-live");
-  const decision = {
-    ...ensureDecisionHistory(clone(internDemo)),
-    showcase: "decision",
-    title: "求职规划",
-    visualization: {
-      module: "chart",
-      mode: "interactive",
-      title: "Offer 取舍对比",
-      reason: "先核对薪资底线，再切换到作息、业务或带教，看各家的取舍。",
-      criterionIds: ["comp", "hours", "brand", "mentor"],
-    },
-  };
+  const decision = normalizeWorkspace(careerShowcase);
   return {
     version: 12,
     demoVersion: 4,

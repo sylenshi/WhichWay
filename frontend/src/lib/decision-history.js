@@ -20,6 +20,7 @@ const fields = [
   "constraints",
   "choiceLabel",
   "activeStepLabel",
+  "stageGuide",
   "activeCard",
   "clozeRound",
   "awaitingNextCard",
@@ -59,9 +60,10 @@ const fields = [
 ];
 
 export function decisionSnapshot(workspace) {
-  return copy(
-    Object.fromEntries(fields.filter((key) => workspace[key] !== undefined).map((key) => [key, workspace[key]])),
-  );
+  return copy({
+    stageGuide: null,
+    ...Object.fromEntries(fields.filter((key) => workspace[key] !== undefined).map((key) => [key, workspace[key]])),
+  });
 }
 
 // Old event nodes contain no table. Keep them separately; never invent historical snapshots.
@@ -100,6 +102,7 @@ export function workspaceAtDecision(workspace, nodeId) {
     decisionRounds: snapshot.decisionRounds,
     background: snapshot.background ?? null,
     board: Object.prototype.hasOwnProperty.call(node.snapshot || {}, "board") ? snapshot.board || null : null,
+    stageGuide: snapshot.stageGuide ?? null,
     decisionCanvas: snapshot.decisionCanvas ?? null,
     visualization: snapshot.visualization ?? null,
     ...clearedBranchAdvice,

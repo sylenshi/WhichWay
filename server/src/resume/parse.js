@@ -1,3 +1,4 @@
+import { redactPersonal } from "../model/privacy.js";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { SaxesParser } from "saxes";
@@ -143,19 +144,33 @@ export async function extractResumeText(body, type, signal) {
 
 const normalize = (value) => value.replace(/\s+/g, " ").trim();
 
+function quantities(text) {
+  return text.normalize("NFKC").replace(/(?<=\d),(?=\d{3})/g, "")
+    .replace(/\s+/g, "").match(/\d+(?:\.\d+)?(?:个百分点|万元|小时|分钟|个月|年|月|日|天|%|人|倍|元|万|亿|次|项|个|家|名|篇|分|周|岁|秒|ms|km|kg|GB|MB)?/giu) || [];
+}
+
 export function supportedResumeEntries(source, candidates) {
-  const normalizedSource = normalize(source);
+  const normalizedSource = normalize(redactPersonal(source));
   const seen = new Set();
-  return candidates.filter(({ section, text, evidence }) => {
+  const result = [];
+  for (const candidate of candidates) {
+    const { section } = candidate;
+    const text = redactPersonal(candidate.text);
+    const evidence = redactPersonal(candidate.evidence);
     const key = JSON.stringify([section, normalize(text)]);
-    if (seen.has(key) || !normalizedSource.includes(normalize(evidence))) return false;
+    if (seen.has(key) || !normalizedSource.includes(normalize(evidence)) ||
+      !evidence.replaceAll("【已隐藏】", "").trim() || text.includes("【已隐藏】")) continue;
     seen.add(key);
-    return true;
-  });
+    const values = quantities(evidence);
+    const mismatch = quantities(text).some((q) => !values.includes(q));
+    result.push({ section, text, evidence,
+      ...(mismatch && { warning: "数字、日期或单位与原文不一致，请修正或核对后再保存。" }) });
+  }
+  return result;
 }
 
 export async function parseResume(body, type, signal) {
-  const resume = await extractResumeText(body, type, signal);
+  const resume = redactPersonal(await extractResumeText(body, type, signal));
   let env;
   try {
     env = loadEnv();

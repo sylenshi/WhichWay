@@ -1,7 +1,9 @@
+import { isFactNode } from "../decision/stage-nodes.js";
+import { memorySettings, withDecisionMemory } from "../lib/decision-memory.js";
 import { coldTurns, maxColdTurns } from "../chat/cold-start.js";
 import { snapshotWorkspace } from "../lib/orchestrate.js";
 import { canvasInputKey } from "../decision/canvas-data.js";
-import { applyMemoryEdits, emptyMemoryProfile, mergeMemoryEntries } from "../lib/memory-profile.js";
+import { applyMemoryEdits, emptyMemoryProfile, mergeMemoryEntries, normalizeMemoryProfile } from "../lib/memory-profile.js";
 import { clearedBranchAdvice, decisionSnapshot, ensureDecisionHistory } from "../lib/decision-history.js";
 import { automaticWrapUpDue, decisionRoundCount, limitStageCard } from "../lib/decision-stage.js";
 import { nextColdStage } from "../lib/demo-cold.js";
@@ -57,17 +59,26 @@ export function reducer(state, action) {
   if (action.type === "UPDATE_MEMORY_PROFILE") {
     const current = state.memoryProfile || emptyMemoryProfile;
     if (p.revision !== current.revision) return state;
-    const entries =
-      p.operation === "reset"
-        ? []
-        : p.operation === "import"
-          ? mergeMemoryEntries(current.entries, p.entries)
-          : p.operation === "edit"
-            ? applyMemoryEdits(current.entries, p.edits)
-            : current.entries;
+    let entries;
+    switch (p.operation) {
+      case "reset": entries = []; break;
+      case "undo": entries = normalizeMemoryProfile({ entries: p.entries }).entries; break;
+      case "import": entries = mergeMemoryEntries(current.entries, p.entries); break;
+      case "edit": entries = applyMemoryEdits(current.entries, p.edits); break;
+      default: return state;
+    }
     if (entries.length === current.entries.length && entries.every((entry, index) => entry === current.entries[index]))
       return state;
-    return { ...state, memoryProfile: { ...current, entries, revision: current.revision + 1 } };
+    const removed = new Set(current.entries.map((item) => item.id));
+    for (const entry of entries) removed.delete(entry.id);
+    const workspaces = removed.size ? state.workspaces.map((workspace) => {
+      if (!workspace.memorySettings) return workspace;
+      const settings = memorySettings(workspace.memorySettings);
+      for (const id of removed) delete settings.corrections[id];
+      settings.included = settings.included.filter((id) => !removed.has(id));
+      return { ...workspace, memorySettings: settings };
+    }) : state.workspaces;
+    return { ...state, workspaces, memoryProfile: { ...current, entries, revision: current.revision + 1 } };
   }
   if (action.type === "START_CONVERSATION") {
     const text = String(p?.text || "").trim();
@@ -94,7 +105,7 @@ export function reducer(state, action) {
     return {
       ...next,
       workspaces: next.workspaces.map((item) =>
-        item.id === workspace.id ? { ...item, title, conversationDraftId: p.draftId } : item,
+        item.id === workspace.id ? { ...item, title, conversationDraftId: p.draftId, ...(p.memorySettings && { memorySettings: memorySettings(p.memorySettings) }) } : item,
       ),
       drive: next.drive.map((project) => (project.projectId === workspace.id ? { ...project, name: title } : project)),
     };
@@ -338,6 +349,16 @@ export function reducer(state, action) {
         return w;
 
       switch (action.type) {
+        case "TOGGLE_KEY_FACT": {
+          const node = w.decisionNodes.find(item => item.id === p.nodeId);
+          if (!isFactNode(node)) return w;
+          const ids = new Set(w.importantFacts || []);
+          if (!ids.delete(node.id)) ids.add(node.id);
+          return { ...w, importantFacts: [...ids] };
+        }
+        case "SET_DECISION_MEMORY":
+          if (!isLiveWorkspace(w) || w.showcase || w.archived) return w;
+          return { ...w, memorySettings: memorySettings(p), canvasEdit: (w.canvasEdit || 0) + 1, canvasDirty: true };
         case "CANVAS_RESULT":
           if (
             p.workspaceId !== w.id ||
@@ -605,6 +626,7 @@ export function reducer(state, action) {
             awaitingNextCard: Boolean(snap.awaitingNextCard),
             pendingNodeTitle: false,
             batchReplay: snap.batchReplay ?? null,
+            stageGuide: snap.stageGuide ?? null,
             decisionCanvas: snap.decisionCanvas ?? null,
             visualization: snap.visualization ?? null,
             background: snap.background ?? null,
@@ -671,6 +693,7 @@ export function reducer(state, action) {
           const nextState = {
             ...w,
             ...base,
+            stageGuide: base.stageGuide ?? null,
             decisionCanvas: base.decisionCanvas ?? null,
             visualization: base.visualization ?? null,
             background: base.background ?? null,
@@ -751,6 +774,7 @@ export function reducer(state, action) {
           const nextState = {
             ...w,
             ...base,
+            stageGuide: base.stageGuide ?? null,
             decisionCanvas: base.decisionCanvas ?? null,
             visualization: base.visualization ?? null,
             id: w.id,
@@ -821,6 +845,7 @@ export function reducer(state, action) {
               decisionRounds: inherited.decisionRounds,
               decisionStage: { id: makeId("stage"), answers: [] },
             }),
+            stageGuide: inherited.stageGuide ?? null,
             decisionCanvas: inherited.decisionCanvas ?? null,
             visualization: inherited.visualization ?? null,
             id: w.id,
@@ -1135,6 +1160,7 @@ export function reducer(state, action) {
             ...w,
             ...(node && {
               ...clone(node.snapshot),
+              stageGuide: node.snapshot.stageGuide ?? null,
               draftBaseId: node.id,
               headDecisionId: node.id,
               decisionRounds: node.snapshot?.decisionRounds,
@@ -1319,11 +1345,15 @@ export function reducer(state, action) {
           if (!next.pendingQuestions?.length && (p.card || next.awaitingNextCard || w.pendingNodeTitle)) {
             next = { ...next, ...cardFields(limitStageCard(next, p.card)) };
           }
+          if (!p.advice) {
+            if (p.stageGuide?.current && p.stageGuide.next) next.stageGuide = p.stageGuide;
+            else if (p.card) next.stageGuide = null;
+          }
           if (w.initialPanelPending && p.card) {
             next.initialPanelPending = false;
             if (p.initialCanvas) {
               next.decisionCanvas = p.initialCanvas;
-              next.canvasAnalyzedTurn = canvasInputKey(snapshotWorkspace(next), next.draftBaseId || next.headDecisionId || "");
+              next.canvasAnalyzedTurn = canvasInputKey(snapshotWorkspace(withDecisionMemory(next, state.memoryProfile)), next.draftBaseId || next.headDecisionId || "");
               next.canvasDirty = false;
             }
           }

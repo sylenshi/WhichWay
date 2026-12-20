@@ -168,3 +168,30 @@
 .decision-node:hover > span {
   color: var(--decision-accent);
 }
+
+.decision-guide {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 24px;
+  padding: 11px 14px;
+  margin: 8px 0;
+  border-radius: 12px;
+  background: #f2f7f5;
+  color: #243e36;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.decision-guide div { display: flex; gap: 10px; min-width: 0; }
+.decision-guide dt { flex: none; color: #356b60; font-weight: 600; }
+.decision-guide dd { margin: 0; overflow-wrap: anywhere; }
+
+.stage-facts-toggle {
+  align-self: flex-start;
+  padding: 5px 10px;
+  margin: 0 4px;
+  font-size: 13px;
+  color: #356b60;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.stage-facts-toggle:hover { background: #eef6f4; }

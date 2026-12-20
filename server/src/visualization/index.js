@@ -1,3 +1,4 @@
+import { memoryGuidance } from "../model/memory-config.js";
 import { timeInstructions } from "../model/time.js";
 import { Agent } from "@mastra/core/agent";
 import { createTool } from "@mastra/core/tools";
@@ -180,9 +181,9 @@ export async function generateReferenceDetail(workspace, context, signal, meta) 
   try {
     const result = await generateModelJson(
       loadEnv(),
-      referenceInstructions,
+      referenceInstructions + (workspace.memoryContext ? memoryGuidance : ""),
       referenceOutput,
-      { candidate, criterion, cell, sources },
+      { candidate, criterion, cell, sources, memoryContext: workspace.memoryContext },
       signal ? AbortSignal.any([signal, budget]) : budget,
     );
     return result.markdown;

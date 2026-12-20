@@ -1,3 +1,4 @@
+import { publicQuery } from "../model/privacy.js";
 import { modelSource } from "../research/refine.js";
 import { modelFor } from "../model/env.js";
 import { z } from "zod";
@@ -220,6 +221,7 @@ export async function collectDecisionBackground(request, env, signal, meta, onPr
     const seen = new Set(previous.map(queryKey));
     const plan = [];
     for (const entry of queries) {
+      if (!publicQuery(entry.query)) continue;
       const key = queryKey(entry.query);
       if (
         !key ||

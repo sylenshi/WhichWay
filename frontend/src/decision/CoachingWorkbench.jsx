@@ -1,3 +1,4 @@
+import { isFactNode } from "./stage-nodes.js";
 import { hasInterruptedCard } from "../lib/card-recovery.js";
 import { useState, useEffect, useRef } from "react";
 import { Button, toast } from "@heroui/react";
@@ -107,7 +108,7 @@ function CardTurnStatus({ turn }) {
 
 const customId = "__custom__";
 
-function QuestionBatchCard({ questions, send, busy, recommendations, previousAnswers = [] }) {
+function QuestionBatchCard({ questions, send, busy, locked = false, recommendations, previousAnswers = [] }) {
   const [drafts, setDrafts] = useState(() =>
     Object.fromEntries(previousAnswers.map(({ stepId, value }) => [stepId, value])),
   );
@@ -225,7 +226,7 @@ function QuestionBatchCard({ questions, send, busy, recommendations, previousAns
             )}
           </fieldset>
         ))}
-        <div className="single-confirm-row">
+        {!locked && <div className="single-confirm-row">
           <Button
             size="sm"
             type="button"
@@ -246,7 +247,7 @@ function QuestionBatchCard({ questions, send, busy, recommendations, previousAns
           <Button size="sm" type="submit" isDisabled={busy || !complete}>
             {submitLabel}
           </Button>
-        </div>
+        </div>}
       </form>
     </section>
   );
@@ -774,8 +775,20 @@ export function SingleDecisionCard({
           ))}
         </dl>
         {workspace.decision?.rationale && <p className="single-card-hint">{workspace.decision.rationale}</p>}
-        {!historyWorkspace.archived && (
+        {historyWorkspace.showcase && node.id === historyWorkspace.sampleFork?.original && (
           <div className="single-confirm-row">
+            <Button size="sm" variant="secondary" onPress={() => onViewNode(historyWorkspace.sampleFork.alternative)}>
+              <GitBranch size={14} aria-hidden="true" /> 新建分支 · 申请转组
+            </Button>
+          </div>
+        )}
+        {!historyWorkspace.archived && !historyWorkspace.showcase && (
+          <div className="single-confirm-row">
+            {isFactNode(node) && (
+              <Button size="sm" variant="secondary" onPress={() => send("TOGGLE_KEY_FACT", { nodeId: node.id })}>
+                {historyWorkspace.importantFacts?.includes(node.id) ? "取消关键标记" : "标为关键条件"}
+              </Button>
+            )}
             {node.id === historyWorkspace.headDecisionId && historyWorkspace.decision && (
               <Button size="sm" variant="secondary" onPress={() => onViewNode(null)}>
                 返回当前进度
@@ -804,7 +817,7 @@ export function SingleDecisionCard({
   }
   if (workspace.closure) {
     const canResume =
-      !historyWorkspace?.archived && !workspace.closure.final && (!workspace.closure.automatic || !selectedNodeId);
+      !historyWorkspace?.showcase && !historyWorkspace?.archived && !workspace.closure.final && (!workspace.closure.automatic || !selectedNodeId);
     const onResume = canResume
       ? () => {
           send("RESUME_WRAP_UP", { nodeId: selectedNodeId || null });
@@ -823,6 +836,8 @@ export function SingleDecisionCard({
     );
   }
   if (readOnly && historyWorkspace?.showcase === "decision" && !selectedNodeId && !historyWorkspace.decision) {
+    if (workspace.pendingQuestions?.length)
+      return <QuestionBatchCard questions={workspace.pendingQuestions} send={send} busy locked />;
     return <ChoiceStepCard workspace={workspace} send={send} locked busy={busy} />;
   }
 

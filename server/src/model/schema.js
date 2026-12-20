@@ -164,6 +164,11 @@ const batchRecommendation = z.union([
   optionRecommendation.extend({ stepId: z.string().min(1).max(100) }),
 ]);
 
+export const stageGuideSchema = z.object({
+  current: z.string().trim().min(2).max(36),
+  next: z.string().trim().min(2).max(90),
+}).optional().catch(undefined);
+
 export const modelOutputSchema = z.object({
   copilot: z.object({
     text: z.string().min(1),
@@ -171,6 +176,7 @@ export const modelOutputSchema = z.object({
   }),
   nodeTitle: z.string().optional(),
   nextStageTitle: optionalText,
+  stageGuide: stageGuideSchema,
   wrapUp: wrapUpSchema.nullable().optional(),
   card: cardSchema.nullable().optional(),
   recommendation: z.union([optionRecommendation, stepRecommendation]).nullable().optional().catch(undefined),
@@ -231,6 +237,11 @@ export const requestSchema = z.object({
       adviceStepId: z.string().max(100).optional(),
     }),
     z.object({
+      type: z.literal("memory-compare"),
+      existing: z.array(z.string().max(240)).max(memoryLimit),
+      candidates: z.array(z.string().max(240)).min(1).max(memoryLimit),
+    }),
+    z.object({
       type: z.literal("memory-edit"),
       instruction: z.string().trim().min(1).max(2000),
       entries: z
@@ -282,6 +293,16 @@ export const requestSchema = z.object({
     z.object({ type: z.literal("resume"), advanced: z.boolean().optional() }),
   ]),
   workspace: z.object({
+    memoryContext: z.object({
+      revision: z.number().int().nonnegative(),
+      entries: z.array(z.object({
+        section: z.enum(memorySections),
+        text: z.string().trim().min(1).max(entryLimit),
+        date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        corrected: z.boolean().optional(),
+        check: z.boolean().optional(),
+      })).min(1).max(memoryLimit).refine((items) => JSON.stringify(items).length <= contextLimit),
+    }).optional(),
     createdAt: timestamp,
     timeMentions: z.array(z.object({ expression: z.string().max(20), sentAt: timestamp })).max(12).optional().catch(undefined),
     title: z.string().optional(),
@@ -308,6 +329,7 @@ export const requestSchema = z.object({
       })
       .optional(),
     nodeTitle: z.string().optional(),
+    stageGuide: stageGuideSchema,
     coldStartTurns: z.number().int().min(0).optional(),
     decisionRounds: z.number().int().min(0).optional(),
     // 用户刚收起的开场草案长什么样：标题、第一阶段、第一题。
@@ -413,6 +435,7 @@ export function finalizeOutput(parsed, revision, { onDrop } = {}) {
       text: parsed.copilot.text,
     },
     nodeTitle: parsed.nodeTitle || "",
+    ...(parsed.stageGuide && { stageGuide: parsed.stageGuide }),
     ...(stageTitle && { nextStageTitle: stageTitle.slice(0, stageTitleLimit) }),
     ...(parsed.wrapUp && { wrapUp: { ...parsed.wrapUp, markdown: clipMarkdown(parsed.wrapUp.markdown) } }),
     card: parsed.card ?? null,

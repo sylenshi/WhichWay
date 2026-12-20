@@ -37,7 +37,7 @@ export default [
     plugins: { react },
     settings: { react: { version: "19" } },
     languageOptions: {
-      ecmaVersion: 2024,
+      ecmaVersion: 2025,
       sourceType: "module",
       parserOptions: { ecmaFeatures: { jsx: true } },
       globals: { ...globals.builtin, ...globals.browser, ...globals.node },

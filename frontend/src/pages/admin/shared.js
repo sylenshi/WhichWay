@@ -19,6 +19,7 @@ export const auditActionLabels = {
   logout: "退出登录",
   chat: "对话",
   "memory-edit": "编辑记忆",
+  "memory-compare": "比对记忆",
   "cloze-answer": "填空作答",
   "choice-confirm": "确认选择",
   "choice-answer": "选择回答",

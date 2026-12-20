@@ -18,16 +18,14 @@ const uploadTypes = new Map([
   ["docx", resumeDocxType],
 ]);
 
-export function ResumeImport({ onImport, disabled = false }) {
+export function ResumeImport({ onImport, onParsing, disabled = false }) {
   const fileInput = useRef(null);
   const pending = useRef(null);
   const [file, setFile] = useState(null);
   const [text, setText] = useState("");
-  const [draft, setDraft] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
-  const selected = draft.filter((entry) => entry.selected);
 
   useEffect(
     () => () => {
@@ -39,7 +37,6 @@ export function ResumeImport({ onImport, disabled = false }) {
   );
 
   function clearDraft() {
-    setDraft([]);
     setError("");
     setStatus("");
   }
@@ -51,6 +48,7 @@ export function ResumeImport({ onImport, disabled = false }) {
     const controller = new AbortController();
     pending.current = controller;
     setBusy(true);
+    onParsing?.(true);
     try {
       if (file && !file.size) throw new Error("这份简历是空文件。");
       if (file?.size > resumeFileLimit) throw new Error(resumeFileTooLargeMessage);
@@ -80,12 +78,16 @@ export function ResumeImport({ onImport, disabled = false }) {
         throw new Error(result?.error || "无法连接简历解析服务，请稍后再试。");
       }
       if (pending.current !== controller) return;
-      setDraft(result.entries.map((entry) => ({ ...entry, selected: true })));
-      setStatus(
-        result.entries.length
-          ? `已提取 ${result.entries.length} 条候选记忆，请对照原文确认。`
-          : "没有提取到可核对的经历、项目、教育背景或技能。",
-      );
+      if (result.entries.length) {
+        onImport(
+          result.entries.map((item) => ({ ...item, origin: "resume" })),
+          () => {
+            setText("");
+            setFile(null);
+            if (fileInput.current) fileInput.current.value = "";
+          },
+        );
+      } else setStatus("没有提取到可核对的经历、项目、教育背景或技能。");
     } catch (failure) {
       if (pending.current === controller) {
         setError(
@@ -98,23 +100,9 @@ export function ResumeImport({ onImport, disabled = false }) {
       if (pending.current === controller) {
         pending.current = null;
         setBusy(false);
+        onParsing?.(false);
       }
     }
-  }
-
-  function save() {
-    if (disabled) return;
-    const result = onImport(selected.map(({ section, text }) => ({ section, text })));
-    if (result.error) {
-      setError(result.error);
-      return;
-    }
-    setDraft([]);
-    setText("");
-    setFile(null);
-    fileInput.current.value = "";
-    setError("");
-    setStatus(result.count ? `已将 ${result.count} 条简历记录保存到我的记忆。` : "这些记录已在我的记忆中。");
   }
 
   return (
@@ -186,6 +174,7 @@ export function ResumeImport({ onImport, disabled = false }) {
                   pending.current = null;
                   controller?.abort();
                   setBusy(false);
+                  onParsing?.(false);
                   setStatus("已取消解析。");
                 }}
               >
@@ -193,7 +182,9 @@ export function ResumeImport({ onImport, disabled = false }) {
               </button>
             )}
           </div>
-          <p className="resume-import-hint">点击解析后，简历文字会发送给问径配置的 AI 服务。可先移除不想分享的内容。</p>
+          <p className="resume-import-hint">
+            系统会遮蔽可识别的联系方式和证件号，再将文字发送给 AI。请先移除其他隐私。保存记忆会保留对应脱敏片段。
+          </p>
         </form>
         {status && (
           <p className="resume-import-hint" role="status">
@@ -204,39 +195,6 @@ export function ResumeImport({ onImport, disabled = false }) {
           <p className="memory-error" role="alert">
             {error}
           </p>
-        )}
-        {draft.length > 0 && (
-          <fieldset className="resume-draft">
-            <legend>选择要保存的记录</legend>
-            {draft.map((entry, index) => (
-              <label className="resume-draft-entry" key={index}>
-                <input
-                  type="checkbox"
-                  disabled={disabled}
-                  checked={entry.selected}
-                  onChange={(event) => {
-                    const checked = event.target.checked;
-                    setDraft((current) =>
-                      current.map((item, i) => (i === index ? { ...item, selected: checked } : item)),
-                    );
-                    setError("");
-                  }}
-                />
-                <span>
-                  <strong>{entry.section}</strong> {entry.text}
-                  <small>原文 · {entry.evidence}</small>
-                </span>
-              </label>
-            ))}
-            <div className="memory-actions">
-              <button type="button" className="memory-primary" onClick={save} disabled={disabled || !selected.length}>
-                保存 {selected.length} 条到记忆
-              </button>
-              <button type="button" onClick={clearDraft}>
-                丢弃草稿
-              </button>
-            </div>
-          </fieldset>
         )}
       </div>
     </section>

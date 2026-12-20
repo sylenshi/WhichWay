@@ -1,40 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "@heroui/react";
-import { ArrowUp, Brain, List, LoaderCircle, Upload, X } from "lucide-react";
+import { ArrowUp, Brain, List, LoaderCircle, Upload } from "lucide-react";
 import { entryLimit, memoryImportPrompt, memoryLimit } from "../lib/memory-config.js";
-import { readMemoryImport } from "../lib/memory-profile.js";
+import { MemoryReview } from "../components/MemoryReview.jsx";
+import { origins, memoryEditInput, readMemoryImport } from "../lib/memory-profile.js";
 import { ResumeImport } from "../documents/ResumeImport.jsx";
 import { orchestrationErrorMessage, requestOrchestration } from "../lib/orchestrate.js";
 import thinkingArt from "../assets/memory-thinking.png";
-import "./memory-evolution.css";
-
-function MemoryDialog({ title, onClose, className = "", children }) {
-  const ref = useRef(null);
-  useEffect(() => {
-    const dialog = ref.current;
-    dialog.showModal();
-    return () => dialog.close();
-  }, []);
-  return (
-    <dialog
-      ref={ref}
-      className={`confirmation-dialog memory-dialog ${className}`}
-      aria-labelledby="memory-dialog-title"
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
-    >
-      <header className="memory-dialog-header">
-        <h2 id="memory-dialog-title">{title}</h2>
-        <button type="button" className="account-bell" aria-label="关闭弹窗" onClick={onClose}>
-          <X size={17} />
-        </button>
-      </header>
-      {children}
-    </dialog>
-  );
-}
+import { MemoryDialog } from "../components/MemoryDialog.jsx";
 
 function MemoryImport({ onClose, onImport }) {
   const [raw, setRaw] = useState("");
@@ -58,8 +31,7 @@ function MemoryImport({ onClose, onImport }) {
       setError(`一次可导入最多 ${memoryLimit} 条记忆，每条不超过 ${entryLimit} 字。`);
       return;
     }
-    const result = onImport(entries);
-    if (result) setError(result);
+    onImport(entries);
   };
   return (
     <MemoryDialog title="导入其他记忆" onClose={onClose} className="memory-import-dialog">
@@ -103,7 +75,7 @@ function MemoryImport({ onClose, onImport }) {
             取消
           </button>
           <button type="submit" className="memory-primary" disabled={!raw.trim()}>
-            导入
+            预览导入
           </button>
         </footer>
       </form>
@@ -113,6 +85,9 @@ function MemoryImport({ onClose, onImport }) {
 
 export function MemoryEvolution({ profile, navigation, onUpdate }) {
   const [dialog, setDialog] = useState("");
+  const [parsing, setParsing] = useState(false);
+  const [review, setReview] = useState(null);
+  const [undo, setUndo] = useState(null);
   const [editing, setEditing] = useState(false);
   const [instruction, setInstruction] = useState("");
   const [busy, setBusy] = useState(false);
@@ -143,22 +118,56 @@ export function MemoryEvolution({ profile, navigation, onUpdate }) {
     setMessage("");
     if (!editing) requestAnimationFrame(() => fieldRef.current?.focus({ preventScroll: true }));
   };
-  const change = (operation, payload) => onUpdate({ operation, revision: profile.revision, ...payload });
-  const importEntries = (imported) => {
-    if (pendingRef.current) return { error: "记忆正在更新，请稍后再导入。" };
-    const key = ({ section, text }) => JSON.stringify([section, text]);
-    const existing = new Set(entries.map(key));
-    const distinct = new Set(imported.map(key).filter((item) => !existing.has(item)));
-    const count = distinct.size;
-    if (entries.length + count > memoryLimit)
-      return { error: `个人画像最多保存 ${memoryLimit} 条，请减少要导入的记录。` };
-    if (count > 0) change("import", { entries: imported });
-    return { count };
+  const preview = (changes, done) => {
+    setDialog("");
+    setReview({ changes, done, revision: profileRef.current.revision });
+  };
+  const importEntries = (items, done) =>
+    preview(
+      items.map((item) => ({ ...item, operation: "add" })),
+      done,
+    );
+  const change = async (operation, payload = {}) => {
+    if (busy) return;
+    if (
+      (review && review.revision !== profile.revision) ||
+      (operation === "undo" && undo.revision !== profile.revision)
+    ) {
+      toast.danger("记忆已经变更，请重新操作。");
+      setReview(null);
+      return;
+    }
+    setBusy(true);
+    setDialog("");
+    setReview(null);
+    setMessage("");
+    try {
+      const saved = await onUpdate({ operation, revision: profile.revision, ...payload });
+      if (!saved) {
+        setUndo(null);
+        toast.danger("未能确认保存，请检查账号保存提示。");
+        return;
+      }
+      setUndo(operation === "edit" ? { entries, revision: profile.revision + 1 } : null);
+      review?.done?.();
+      setInstruction("");
+      toast.success(
+        operation === "reset"
+          ? "记忆已重置"
+          : operation === "undo"
+            ? "已撤销上次变更"
+            : "已保存 " + payload.edits.length + " 项变更",
+      );
+    } catch {
+      toast.danger("保存失败，请检查网络或重新加载。");
+    } finally {
+      setBusy(false);
+    }
   };
   const submit = async (event) => {
     event.preventDefault();
     const text = instruction.trim();
-    if (!text || pendingRef.current) return;
+    if (!text || parsing || pendingRef.current) return;
     const controller = new AbortController();
     const revision = String(profile.revision);
     pendingRef.current = controller;
@@ -168,7 +177,7 @@ export function MemoryEvolution({ profile, navigation, onUpdate }) {
       const result = await requestOrchestration(
         {
           revision,
-          trigger: { type: "memory-edit", instruction: text, entries },
+          trigger: { type: "memory-edit", instruction: text, entries: memoryEditInput(entries) },
           workspace: {},
         },
         AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]),
@@ -194,9 +203,7 @@ export function MemoryEvolution({ profile, navigation, onUpdate }) {
         setMessage("记忆已在这次更新期间发生变化，这次没有写入。请按当前内容重试。");
         return;
       }
-      change("edit", { edits });
-      setInstruction("");
-      toast.success("记忆已更新");
+      preview(edits.map((edit) => ({ ...edit, origin: "assistant" })));
     } catch (error) {
       if (pendingRef.current === controller) setMessage(orchestrationErrorMessage(error));
     } finally {
@@ -224,19 +231,31 @@ export function MemoryEvolution({ profile, navigation, onUpdate }) {
               </span>
               我的记忆
             </h2>
-            <p>已保存的 {entries.length} 条记忆</p>
+            <p>共 {entries.length} 条记忆</p>
           </div>
           <img className="memory-header-character" src={thinkingArt} alt="" />
         </header>
-        <div className="memory-panel memory-management">
+        <div className="memory-panel memory-management" inert={parsing}>
           <div className="memory-actions memory-management-actions">
+            {undo?.revision === profile.revision && (
+              <button type="button" disabled={busy} onClick={() => change("undo", { entries: undo.entries })}>
+                撤销上次变更
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => preview([{ operation: "add", section: "偏好", text: "", origin: "manual" }])}
+            >
+              手动添加
+            </button>
             {!!entries.length && (
               <button type="button" className="memory-reset-action" disabled={busy} onClick={() => setDialog("reset")}>
                 重置
               </button>
             )}
             <button type="button" disabled={busy} onClick={toggleEdit} aria-expanded={editing}>
-              {editing ? "取消" : entries.length ? "编辑" : "添加记忆"}
+              {editing ? "取消" : "AI 编辑"}
             </button>
             <button type="button" className="memory-primary" disabled={busy} onClick={() => setDialog("import")}>
               <Upload size={14} aria-hidden="true" />
@@ -245,10 +264,35 @@ export function MemoryEvolution({ profile, navigation, onUpdate }) {
           </div>
           {entries.length ? (
             <ul className="memory-entries" aria-label="已保存的记忆" aria-busy={busy}>
-              {entries.map(({ id, date, text, section }) => (
+              {entries.map(({ id, date, text, section, origin, evidence, modified }) => (
                 <li key={id}>
                   <span className="memory-entry-section">{section}</span>
-                  <span className="memory-entry-text">{text}</span>
+                  <div className="memory-entry-text">
+                    {text}
+                    <div className="memory-meta">
+                      {evidence ? (
+                        <details>
+                          <summary>简历 · 查看脱敏原文{modified && " · 已修改"}</summary>
+                          <blockquote>{evidence}</blockquote>
+                        </details>
+                      ) : (
+                        <span>
+                          {origins[origin] || "来源未记录"}
+                          {modified && " · 已修改"}
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => preview([{ operation: "replace", id, section, text, evidence }])}
+                      >
+                        编辑
+                      </button>
+                      <button type="button" disabled={busy} onClick={() => preview([{ operation: "remove", id }])}>
+                        删除
+                      </button>
+                    </div>
+                  </div>
                   {date && <time dateTime={date}>{date}</time>}
                 </li>
               ))}
@@ -264,6 +308,7 @@ export function MemoryEvolution({ profile, navigation, onUpdate }) {
           )}
           {editing && (
             <form className="memory-edit" onSubmit={submit}>
+              <p className="memory-help">AI 将读取现有记忆正文和编辑指令，不包含简历原文片段。核对后再保存。</p>
               {busy && (
                 <div className="memory-update-status" role="status">
                   <LoaderCircle size={15} aria-hidden="true" /> 记忆正在更新
@@ -295,17 +340,16 @@ export function MemoryEvolution({ profile, navigation, onUpdate }) {
           )}
         </div>
       </section>
-      <ResumeImport onImport={importEntries} disabled={busy} />
-      {dialog === "import" && (
-        <MemoryImport
-          onClose={() => setDialog("")}
-          onImport={(imported) => {
-            const { error } = importEntries(imported);
-            if (error) return error;
-            setDialog("");
-            toast.success("记忆已导入");
-            return "";
-          }}
+      <ResumeImport onImport={importEntries} onParsing={setParsing} disabled={busy || !!review || !!dialog} />
+      {dialog === "import" && <MemoryImport onClose={() => setDialog("")} onImport={importEntries} />}
+      {review && (
+        <MemoryReview
+          revision={review.revision}
+          entries={entries}
+          changes={review.changes}
+          busy={busy}
+          onClose={() => setReview(null)}
+          onConfirm={(edits) => change("edit", { edits })}
         />
       )}
       {dialog === "reset" && (
@@ -324,7 +368,6 @@ export function MemoryEvolution({ profile, navigation, onUpdate }) {
                 setInstruction("");
                 setMessage("");
                 setDialog("");
-                toast.success("个人记忆已重置");
               }}
             >
               重置记忆

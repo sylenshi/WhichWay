@@ -1,3 +1,4 @@
+import { studyPanel } from "../lib/showcases.js";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button, Toast, toast } from "@heroui/react";
 import { Archive, CircleCheck, LogOut, MessageSquare, PanelRight } from "lucide-react";
@@ -6,7 +7,6 @@ import {
   assembleProduct,
   canStartDecisionGuidance,
   createConversationDraft,
-  formFoundation,
   initialState,
   isLiveWorkspace,
   loadState,
@@ -22,7 +22,8 @@ import "../styles/index.css";
 import "../styles/density-pass.css";
 import "../decision/decision-refinement.css";
 import "../cells/cell-overlays.css";
-import { emptyMemoryProfile, memoryForChat } from "../lib/memory-profile.js";
+import { withDecisionMemory } from "../lib/decision-memory.js";
+import { emptyMemoryProfile } from "../lib/memory-profile.js";
 
 const branchKeyOf = (workspace) => `${workspace?.headDecisionId || ""}:${workspace?.draftBaseId || ""}`;
 import { FeedbackDialog } from "../account/FeedbackDialog.jsx";
@@ -72,13 +73,14 @@ function restoreView(route, workspaces, entry) {
   }
   if (route.preview) {
     const workspace = workspaces.find(({ id }) => id === route.workspaceId);
-    const foundation = workspace?.chat?.findLast((message) => message.insight?.foundation)?.insight.foundation;
-    if (foundation) {
-      return { ...route, demoWorkspace: { ...formFoundation(workspace, foundation), showcase: "decision" } };
-    }
+    if (workspace?.showcase === "conversation") return { ...route, demoWorkspace: studyPanel() };
     return { ...route, preview: false };
   }
   return route;
+}
+
+function accountSnapshot(state) {
+  return { workspace: { ...state, workspaces: state.workspaces.filter(w => !w.showcase) } };
 }
 
 function App({ account, guest = false, initialSnapshot, onAccountSave, onAccountLogout, onAccountRefresh, latestForRun } = {}) {
@@ -172,7 +174,7 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
     savedState.current = next;
     stateRef.current = next;
     setState(next);
-    return onAccountSave({ workspace: next });
+    return onAccountSave(accountSnapshot(next));
   });
   const pendingTurns = useRef(new Map());
   const openingJobs = useRef(new Map());
@@ -286,12 +288,17 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
           return { ...previous, [workspaceId]: { ...turn, stages: [...stages, { stage, detail }] } };
         });
       };
-      const personalMemory = type === "SEND_CHAT" ? memoryForChat(stateRef.current.memoryProfile) : "";
+      const snapshot = snapshotWorkspace(withDecisionMemory(workspace, stateRef.current.memoryProfile));
+      const outdated = () => {
+        const memorySettings = currentWorkspace()?.memorySettings;
+        const latest = withDecisionMemory({ ...workspace, memorySettings }, stateRef.current.memoryProfile);
+        return JSON.stringify(snapshot.memoryContext) !== JSON.stringify(latest.memoryContext);
+      };
       let preview;
       const onTurn = (draft) => {
         const current = currentWorkspace();
         if (
-          !draft?.foundation ||
+          !draft?.foundation || outdated() ||
           !isCurrent() ||
           current?.formed ||
           !current ||
@@ -315,8 +322,7 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
         {
           revision,
           trigger: triggerFrom(type, payload, workspace),
-          workspace: snapshotWorkspace(workspace),
-          ...(personalMemory && { personalMemory }),
+          workspace: snapshot,
         },
         controller.signal,
         { onProgress, onTurn },
@@ -333,6 +339,10 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
             onReconnect: () => onProgress("reconnecting"),
           })
         : await request();
+      if (outdated()) {
+        if (preview) return;
+        throw new Error("记忆已更改，请按最新条件重试。");
+      }
       if (preview && result.revision === revision && result.copilot?.sources?.length) {
         const current = currentWorkspace();
         if (current && !current.archived && branchKeyOf(current) === branchKey && current.revision === preview.revision)
@@ -530,7 +540,7 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
     if (!onAccountSave) return;
     if (savedState.current === state) return;
     savedState.current = state;
-    onAccountSave({ workspace: state });
+    onAccountSave(accountSnapshot(state));
   }, [state, onAccountSave]);
   useEffect(() => {
     setSelection(null);
@@ -600,9 +610,9 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
     dismissSidebarOverlay();
     navigate({ type: "workspace", workspaceId: id });
   };
-  const openDecisionDraft = (initialMessage = "") => {
+  const openDecisionDraft = (initialMessage = "", memorySettings) => {
     dismissSidebarOverlay();
-    navigate({ type: "new-conversation", draft: createConversationDraft(), initialMessage });
+    navigate({ type: "new-conversation", draft: { ...createConversationDraft(), memorySettings }, initialMessage });
   };
   const openGlobal = (type) => {
     dismissSidebarOverlay();
@@ -802,12 +812,20 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
               onOpenWorkspace={openWorkspace}
             />
           ) : view.type === "new-conversation" ? (
-            <Icebreaker key={view.draft.id} workspace={view.draft} initialMessage={view.initialMessage} send={send} />
+            <Icebreaker memoryProfile={state.memoryProfile} key={view.draft.id} workspace={view.draft} initialMessage={view.initialMessage} send={send} />
           ) : view.type === "memory" ? (
             <MemoryEvolution
               profile={state.memoryProfile || emptyMemoryProfile}
               navigation={view}
-              onUpdate={(payload) => dispatch({ type: "UPDATE_MEMORY_PROFILE", payload })}
+              onUpdate={async (payload) => {
+                const previous = stateRef.current;
+                const next = dispatch({ type: "UPDATE_MEMORY_PROFILE", payload });
+                if (next === previous) return false;
+                setSummaryPreviews({});
+                if (!onAccountSave) return true;
+                savedState.current = next;
+                return onAccountSave(accountSnapshot(next));
+              }}
             />
           ) : view.type === "admin" && account?.role === "admin" ? (
             <AdminPage
@@ -824,18 +842,20 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
             <Icebreaker
               key={w.id}
               workspace={w}
+              memoryProfile={state.memoryProfile}
+              onMemoryChange={(payload) => send("SET_DECISION_MEMORY", payload)}
               send={send}
               busy={busy}
               pendingText={pendingText}
               readOnly={w.showcase === "conversation" || !!w.archived}
               onOpenExample={
                 w.showcase === "conversation"
-                  ? (foundation) => {
+                  ? () => {
                       navigate({
                         type: "workspace",
                         workspaceId: w.id,
                         preview: true,
-                        demoWorkspace: { ...formFoundation(w, foundation), showcase: "decision" },
+                        demoWorkspace: studyPanel(),
                       });
                     }
                   : undefined
@@ -855,9 +875,11 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
               {view.type === "workspace" && (
                 <DecisionSheet
                   key={`${w.id}:${validSelectedNodeId || "draft"}`}
-                  workspace={shownWorkspace}
+                  workspace={readOnlyDecision ? shownWorkspace : withDecisionMemory(shownWorkspace, state.memoryProfile)}
+                  memoryProfile={state.memoryProfile}
+                  onMemoryChange={(payload) => send("SET_DECISION_MEMORY", payload)}
                   canStoreCanvas={(entry) =>
-                    new Blob([JSON.stringify({ snapshot: { workspace: stateRef.current }, entry })]).size <
+                    new Blob([JSON.stringify({ snapshot: accountSnapshot(stateRef.current), entry })]).size <
                     8 * 1024 * 1024 - 4096
                   }
                   historyWorkspace={historyWorkspace}
@@ -912,7 +934,7 @@ function App({ account, guest = false, initialSnapshot, onAccountSave, onAccount
             />
             <Companion
               key={`${w.id}:${validSelectedNodeId || "draft"}`}
-              workspace={isLiveWorkspace(w) && !validSelectedNodeId ? w : shownWorkspace}
+              workspace={isLiveWorkspace(w) && !validSelectedNodeId ? withDecisionMemory(w, state.memoryProfile) : shownWorkspace}
               readOnly={
                 !!w.archived ||
                 (isLiveWorkspace(w)

@@ -1,3 +1,5 @@
+import { publicQuery } from "../model/privacy.js";
+import { memoryGuidance } from "../model/memory-config.js";
 import { z } from "zod";
 import { availableTemplates, evidenceFallback, matrixCanvas, templates } from "./canvas-templates.js";
 import { generateModelJson } from "../model/model-json.js";
@@ -71,7 +73,7 @@ export function reserveQueries(turn, queries, manual = false) {
   const unique = new Map();
   for (const q of queries) {
     const key = q.toLowerCase().replace(/[\p{P}\s]/gu, "");
-    if (!key || /@|https?:|\d{7}|身份证|手机号|住址|本人|我的|简历编号|薪资\s*\d/i.test(q)) continue;
+    if (!key || !publicQuery(q) || /@|https?:|\d{7}|身份证|手机号|住址|本人|我的|简历编号|薪资\s*\d/i.test(q)) continue;
     unique.set(key, q);
   }
   if (manual) return [...unique.values()].slice(0, 1);
@@ -144,6 +146,7 @@ export async function decisionCanvas(
   };
   if (!w.formed || !allowed.length || (t.template && !allowed.includes(t.template))) return finish("hide");
   const base = {
+    memoryContext: w.memoryContext,
     title: w.title,
     goal: w.goal,
     card: w.card,
@@ -160,6 +163,7 @@ export async function decisionCanvas(
     const url = new URL(s.url);
     return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password;
   });
+  if (w.stageGuide) base.stageGuide = w.stageGuide;
   const planning = {
     ...base,
     ...(t.prepare && { context: "用户刚提交答案，新卡片尚未返回。依据最新答案选择模板并补查关键缺口，最终判断留到新卡片返回后。" }),
@@ -182,7 +186,7 @@ export async function decisionCanvas(
       plan.queries = [manual.query.trim()].filter((q) => q.length >= 2);
     } else {
       plan = await generate("plan", (timeout) =>
-        generateModelJson(standard, planPrompt, planSchema, planning, timeout),
+        generateModelJson(standard, planPrompt + (w.memoryContext ? memoryGuidance : ""), planSchema, planning, timeout),
       );
       if (!plan) {
         if (t.prepare) return finish("unavailable");
@@ -253,6 +257,7 @@ export async function decisionCanvas(
     if (attempt === 1) onProgress?.("generating");
     const matrix = template === "matrix";
     const prompt = (matrix ? matrixPrompt : analysisPrompt) +
+      "围绕 stageGuide 或 initialAnalysis 中当前取舍，优先展示会改变建议的条件和证据。新回答优先，跳过泛泛的背景。建议不是已确认事实。" + (w.memoryContext ? memoryGuidance : "") +
       (attempt === 1 ? "" : "上次输出不完整或格式错误，这次只给 2–3 项，确保 JSON 完整。");
     const raw = await generateModelJson(standard, prompt, matrix ? matrixSchema : outputSchema, input, timeout, 4800);
     onProgress?.("checking");

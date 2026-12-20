@@ -1,0 +1,663 @@
+{
+  "stageGuide": {
+    "current": "实习主线与作品精力的取舍",
+    "next": "写下每周可稳定投入的小时数，据此确定作品的最小范围。"
+  },
+  "questionKind": "action",
+  "tableKind": "comparison",
+  "activeStepLabel": "每周可用于作品与求职的精力",
+  "activeCard": {
+    "kind": "cloze-set",
+    "questions": [
+      {
+        "id": "key-condition",
+        "focus": "每周可用于作品与求职的精力",
+        "question": "下学期四天实习之外，你每周还能稳定留出多少不挤占睡眠和课程的时间，用于作品和求职？",
+        "explanation": "按你缺真实上线经历的短板，我倾向实习优先、作品只做一个小闭环；若额外精力不足，就先把作品压缩成能讲清思路的面试材料，精力较充裕时才并行做可演示项目。",
+        "placeholder": "写下实际情况，不确定也可以说明",
+        "options": [
+          {
+            "id": "initial-0",
+            "label": "几乎抽不出来"
+          },
+          {
+            "id": "initial-1",
+            "label": "每周2—3小时"
+          },
+          {
+            "id": "initial-2",
+            "label": "每周4—6小时"
+          },
+          {
+            "id": "initial-3",
+            "label": "每周8小时以上"
+          }
+        ],
+        "custom": true
+      }
+    ]
+  },
+  "clozeRound": {
+    "questions": [
+      {
+        "id": "key-condition",
+        "question": "下学期四天实习之外，你每周还能稳定留出多少不挤占睡眠和课程的时间，用于作品和求职？",
+        "hint": "按你缺真实上线经历的短板，我倾向实习优先、作品只做一个小闭环；若额外精力不足，就先把作品压缩成能讲清思路的面试材料，精力较充裕时才并行做可演示项目。",
+        "placeholder": "写下实际情况，不确定也可以说明",
+        "focus": "每周可用于作品与求职的精力",
+        "options": [
+          {
+            "id": "initial-0",
+            "label": "几乎抽不出来"
+          },
+          {
+            "id": "initial-1",
+            "label": "每周2—3小时"
+          },
+          {
+            "id": "initial-2",
+            "label": "每周4—6小时"
+          },
+          {
+            "id": "initial-3",
+            "label": "每周8小时以上"
+          }
+        ],
+        "custom": true
+      }
+    ],
+    "answers": {}
+  },
+  "awaitingNextCard": false,
+  "decisionStage": {
+    "id": "stage-1797770203073-z1nbo",
+    "answers": []
+  },
+  "pendingQuestions": [
+    {
+      "id": "key-condition",
+      "question": "下学期四天实习之外，你每周还能稳定留出多少不挤占睡眠和课程的时间，用于作品和求职？",
+      "hint": "按你缺真实上线经历的短板，我倾向实习优先、作品只做一个小闭环；若额外精力不足，就先把作品压缩成能讲清思路的面试材料，精力较充裕时才并行做可演示项目。",
+      "placeholder": "写下实际情况，不确定也可以说明",
+      "focus": "每周可用于作品与求职的精力",
+      "options": [
+        {
+          "id": "initial-0",
+          "label": "几乎抽不出来"
+        },
+        {
+          "id": "initial-1",
+          "label": "每周2—3小时"
+        },
+        {
+          "id": "initial-2",
+          "label": "每周4—6小时"
+        },
+        {
+          "id": "initial-3",
+          "label": "每周8小时以上"
+        }
+      ],
+      "custom": true
+    }
+  ],
+  "questionHint": "按你缺真实上线经历的短板，我倾向实习优先、作品只做一个小闭环；若额外精力不足，就先把作品压缩成能讲清思路的面试材料，精力较充裕时才并行做可演示项目。",
+  "goal": "做出一个能讲清楚的项目，毕业后尽快做上 AI 产品",
+  "guided": true,
+  "question": "下学期四天实习之外，你每周还能稳定留出多少不挤占睡眠和课程的时间，用于作品和求职？",
+  "relation": "",
+  "framework": "selection",
+  "formed": true,
+  "stage": "framing",
+  "candidates": [
+    {
+      "id": "c1",
+      "name": "字节 AI 产品实习",
+      "role": "优先投与落地、跨团队推进直接相关的岗位，确认当前入口和名额。",
+      "status": "继续了解"
+    },
+    {
+      "id": "c2",
+      "name": "美团 AI 产品实习",
+      "role": "投 CatPaw 等智能体平台方向，重点确认能否参与功能上线与迭代。",
+      "status": "继续了解"
+    },
+    {
+      "id": "c3",
+      "name": "独立做展示项目",
+      "role": "补足作品集，但不能把个人原型算作真实产品上线经历。",
+      "status": "继续了解"
+    },
+    {
+      "id": "c4",
+      "name": "港硕备选",
+      "role": "暂不主线准备，待实习机会和费用可行性更清楚后再评估。",
+      "status": "继续了解"
+    }
+  ],
+  "criteria": [
+    {
+      "id": "r1",
+      "name": "每周四天、连续四个月可满足",
+      "priority": "必须满足",
+      "description": ""
+    },
+    {
+      "id": "r2",
+      "name": "能参与真实上线并讲清自己的贡献",
+      "priority": "优先考虑",
+      "description": ""
+    },
+    {
+      "id": "r3",
+      "name": "不挤占作品准备与秋招",
+      "priority": "优先考虑",
+      "description": ""
+    },
+    {
+      "id": "r4",
+      "name": "35 万预算内且不贷款",
+      "priority": "必须满足",
+      "description": ""
+    }
+  ],
+  "arenaIds": [
+    "c1",
+    "c2",
+    "c3"
+  ],
+  "cells": {
+    "c1": {
+      "r1": {
+        "summary": "字节交易与广告岗位明确要求至少四天、四个月以上，时间匹配；需确认岗位仍在招。",
+        "text": "字节交易与广告岗位明确要求至少四天、四个月以上，时间匹配；需确认岗位仍在招。",
+        "status": "待核实",
+        "sourceIds": []
+      },
+      "r2": {
+        "summary": "职责包含推进上线及开发、测试、运营跟进，但实际负责范围需面试确认。",
+        "text": "职责包含推进上线及开发、测试、运营跟进，但实际负责范围需面试确认。",
+        "status": "待核实",
+        "sourceIds": []
+      },
+      "r3": {
+        "summary": "四个月实习会占用主要精力，需控制投递范围并同步准备作品。",
+        "text": "四个月实习会占用主要精力，需控制投递范围并同步准备作品。",
+        "status": "待核实",
+        "sourceIds": []
+      },
+      "r4": {
+        "summary": "实习路线不产生读研学费，主要核对实习期间生活支出。",
+        "text": "实习路线不产生读研学费，主要核对实习期间生活支出。",
+        "status": "待核实",
+        "sourceIds": []
+      }
+    },
+    "c2": {
+      "r1": {
+        "summary": "CatPaw 岗位要求至少四天、三个月以上，与你的条件匹配。",
+        "text": "CatPaw 岗位要求至少四天、三个月以上，与你的条件匹配。",
+        "status": "待核实",
+        "sourceIds": []
+      },
+      "r2": {
+        "summary": "职责覆盖功能迭代、跨团队推进，但未保证实习生独立负责上线。",
+        "text": "职责覆盖功能迭代、跨团队推进，但未保证实习生独立负责上线。",
+        "status": "待核实",
+        "sourceIds": []
+      },
+      "r3": {
+        "summary": "实习与作品准备并行，需提前限定项目范围。",
+        "text": "实习与作品准备并行，需提前限定项目范围。",
+        "status": "待核实",
+        "sourceIds": []
+      },
+      "r4": {
+        "summary": "不涉及读研预算，主要核对异地实习生活成本。",
+        "text": "不涉及读研预算，主要核对异地实习生活成本。",
+        "status": "待核实",
+        "sourceIds": []
+      }
+    },
+    "c3": {
+      "r1": {
+        "summary": "可安排在实习之外或入职前，时间较灵活。",
+        "text": "可安排在实习之外或入职前，时间较灵活。",
+        "status": "待核实",
+        "sourceIds": []
+      },
+      "r2": {
+        "summary": "可展示问题定义、PRD、原型和评测，但真实上线与协作仍缺。",
+        "text": "可展示问题定义、PRD、原型和评测，但真实上线与协作仍缺。",
+        "status": "待核实",
+        "sourceIds": []
+      },
+      "r3": {
+        "summary": "范围过大可能挤占投递，宜限定为一个核心功能。",
+        "text": "范围过大可能挤占投递，宜限定为一个核心功能。",
+        "status": "待核实",
+        "sourceIds": []
+      },
+      "r4": {
+        "summary": "不涉及读研费用，开发成本待按实际工具需求核算。",
+        "text": "不涉及读研费用，开发成本待按实际工具需求核算。",
+        "status": "待核实",
+        "sourceIds": []
+      }
+    },
+    "c4": {
+      "r1": {
+        "summary": "申请节奏可能与实习冲突，且你尚未考雅思。",
+        "text": "申请节奏可能与实习冲突，且你尚未考雅思。",
+        "status": "待核实",
+        "sourceIds": []
+      },
+      "r2": {
+        "summary": "能否补上线经历取决于具体项目资源，不能默认读研就有实习。",
+        "text": "能否补上线经历取决于具体项目资源，不能默认读研就有实习。",
+        "status": "待核实",
+        "sourceIds": []
+      },
+      "r3": {
+        "summary": "会延后进入职场，暂不符合尽快做 AI 产品的优先方向。",
+        "text": "会延后进入职场，暂不符合尽快做 AI 产品的优先方向。",
+        "status": "待核实",
+        "sourceIds": []
+      },
+      "r4": {
+        "summary": "35 万总预算是否覆盖学费与生活费尚未核实，且不能贷款。",
+        "text": "35 万总预算是否覆盖学费与生活费尚未核实，且不能贷款。",
+        "status": "待核实",
+        "sourceIds": []
+      }
+    }
+  },
+  "sources": [
+    {
+      "id": "source-e08ba47e6851dd7c",
+      "title": "实习生-AI产品经理(实习生)-南京3000-4999",
+      "url": "https://qnrc.newjobs.com.cn/positionDetail?id=651427586acfc23be900d81642f8015a",
+      "kind": "公开网页",
+      "retrievedAt": "2026-12-20T12:35:38.960Z"
+    },
+    {
+      "id": "source-1db60419da4779ee",
+      "title": "AI 产品经理(CatPaw 智能体平台方向)实习-日常实习",
+      "url": "https://zhaopin.meituan.com/web/position/detail?highlightType=social&jobUnionId=4731354212",
+      "kind": "公开网页",
+      "retrievedAt": "2026-12-20T12:36:05.814Z",
+      "text": "每周至少到岗 4 天,实习周期 3 个月以上"
+    },
+    {
+      "id": "source-41685a7df9f727ed",
+      "title": "豆包大模型AI产品实习生 - Seed MaaS",
+      "url": "https://jobs.bytedance.com/campus/m/position/detail/7701544087981689093?referral_code=89tn8k8&sourceJobId=7701247372194171189",
+      "kind": "公开网页",
+      "retrievedAt": "2026-12-20T12:36:05.814Z"
+    },
+    {
+      "id": "source-3f2e8226385206f9",
+      "title": "AI产品经理实习生 - 中国交易与广告 - 字节跳动",
+      "url": "https://jobs.bytedance.com/campus/position/detail/7600293338679986485",
+      "kind": "公开网页",
+      "retrievedAt": "2026-12-20T12:36:20.702Z",
+      "text": "能保证一周至少4天实习，实习期4个月以上"
+    }
+  ],
+  "actions": [],
+  "hypotheses": [],
+  "milestones": [],
+  "leap": {
+    "runway": "",
+    "downside": "",
+    "reversible": ""
+  },
+  "pathSteps": [],
+  "decision": null,
+  "chat": [
+    {
+      "id": "chat-1797770137092-t6ktx",
+      "sentAt": "2026-12-20T12:35:37.092Z",
+      "who": "ai",
+      "steps": [],
+      "text": "你好，我是小径。最近有什么事让你拿不定主意？不用先想好有哪些选项，从让你纠结的那一刻说起就好。"
+    },
+    {
+      "id": "chat-1797770137093-2vzl4",
+      "sentAt": "2026-12-20T12:35:37.093Z",
+      "who": "you",
+      "steps": [],
+      "text": "我大三，想做 AI 产品经理。是直接准备秋招，还是申请一年制港硕，多争取一次实习机会？"
+    },
+    {
+      "id": "chat-1797770152116-32tnu",
+      "sentAt": "2026-12-20T12:35:52.116Z",
+      "who": "ai",
+      "steps": [],
+      "text": "你说想多争取一次实习，是担心简历过不了筛选，还是上一段实习没留下能拿出来讲的项目？比如我查到的南京这份 AI 产品实习，每周能去三天、连续做三个月就有机会，未必需要等到读研。先说说你之前实际做过什么吧。",
+      "citedIds": [
+        "source-e08ba47e6851dd7c"
+      ]
+    },
+    {
+      "id": "chat-1797770152119-s3fas",
+      "sentAt": "2026-12-20T12:35:52.119Z",
+      "who": "you",
+      "steps": [],
+      "text": "我做过一段产品实习，只整理过需求，没独立做过上线项目。读研预算总共 35 万，不想贷款。"
+    },
+    {
+      "id": "chat-1797770164127-iqmd2",
+      "sentAt": "2026-12-20T12:36:04.127Z",
+      "who": "ai",
+      "steps": [],
+      "text": "如果上次只做了需求整理，那再实习一次，最想补上的应该是把一个功能从需求跟到上线的经历。读港硕能多给你一段准备时间，也要占用这 35 万预算。先看看本科阶段还有没有机会补上这段经历。你什么时候能开始实习？每周能去几天？"
+    },
+    {
+      "id": "chat-1797770164128-9ioaj",
+      "sentAt": "2026-12-20T12:36:04.128Z",
+      "who": "you",
+      "steps": [],
+      "text": "更想毕业后尽快做上 AI 产品。下学期每周能去四天，能做四个月。帮我查一下大厂官网的 AI 产品日常实习，四天够吗，能做些什么？"
+    },
+    {
+      "id": "chat-1797770177468-186rt",
+      "sentAt": "2026-12-20T12:36:17.468Z",
+      "who": "ai",
+      "steps": [],
+      "text": "四天够投一部分岗位。美团 CatPaw 要求每周至少 4 天、实习 3 个月以上，你的时间够。豆包 Seed MaaS 要求每周不少于 5 天，先放一放。筛下一轮时，我会更看重能不能跟进开发、测试和上线。你还打算同时准备语言考试吗？",
+      "citedIds": [
+        "source-1db60419da4779ee",
+        "source-41685a7df9f727ed"
+      ]
+    },
+    {
+      "id": "chat-1797770177470-rireq",
+      "sentAt": "2026-12-20T12:36:17.470Z",
+      "who": "you",
+      "steps": [],
+      "text": "雅思还没考，周末可以拿一天学。港硕是备选。想先做出一个能讲清楚的项目，你查查官网上哪些产品实习能跟到落地，帮我定下学期的重点吧。"
+    },
+    {
+      "id": "chat-1797770203071-694uk",
+      "sentAt": "2026-12-20T12:36:43.071Z",
+      "who": "ai",
+      "steps": [],
+      "text": "我会先把实习作为秋招准备的主线，周末留一天学雅思，保留港硕这个选项。字节交易与广告岗写了跟进开发、测试和运营，美团 CatPaw 也提到项目落地和迭代。这两份岗位说明都值得参考，但参与全流程和独立负责还有距离。面试时可以请对方讲讲，上一位实习生具体负责过哪个功能、上线后怎么复盘。",
+      "insight": {
+        "id": "insight-1797770203071-n2jii",
+        "status": "已记下",
+        "crystallize": "foundation",
+        "foundation": {
+          "title": "秋招前的实习安排",
+          "goal": "做出一个能讲清楚的项目，毕业后尽快做上 AI 产品",
+          "table": {
+            "candidates": [
+              {
+                "id": "c1",
+                "label": "字节 AI 产品实习",
+                "explanation": "优先投与落地、跨团队推进直接相关的岗位，确认当前入口和名额。"
+              },
+              {
+                "id": "c2",
+                "label": "美团 AI 产品实习",
+                "explanation": "投 CatPaw 等智能体平台方向，重点确认能否参与功能上线与迭代。"
+              },
+              {
+                "id": "c3",
+                "label": "独立做展示项目",
+                "explanation": "补足作品集，但不能把个人原型算作真实产品上线经历。"
+              },
+              {
+                "id": "c4",
+                "label": "港硕备选",
+                "explanation": "暂不主线准备，待实习机会和费用可行性更清楚后再评估。"
+              }
+            ],
+            "criteria": [
+              {
+                "id": "r1",
+                "label": "每周四天、连续四个月可满足",
+                "hardLine": true
+              },
+              {
+                "id": "r2",
+                "label": "能参与真实上线并讲清自己的贡献",
+                "hardLine": false
+              },
+              {
+                "id": "r3",
+                "label": "不挤占作品准备与秋招",
+                "hardLine": false
+              },
+              {
+                "id": "r4",
+                "label": "35 万预算内且不贷款",
+                "hardLine": true
+              }
+            ],
+            "cells": [
+              {
+                "candidateId": "c1",
+                "criterionId": "r1",
+                "summary": "字节交易与广告岗位明确要求至少四天、四个月以上，时间匹配；需确认岗位仍在招。",
+                "status": "待核实"
+              },
+              {
+                "candidateId": "c1",
+                "criterionId": "r2",
+                "summary": "职责包含推进上线及开发、测试、运营跟进，但实际负责范围需面试确认。",
+                "status": "待核实"
+              },
+              {
+                "candidateId": "c1",
+                "criterionId": "r3",
+                "summary": "四个月实习会占用主要精力，需控制投递范围并同步准备作品。",
+                "status": "待核实"
+              },
+              {
+                "candidateId": "c1",
+                "criterionId": "r4",
+                "summary": "实习路线不产生读研学费，主要核对实习期间生活支出。",
+                "status": "待核实"
+              },
+              {
+                "candidateId": "c2",
+                "criterionId": "r1",
+                "summary": "CatPaw 岗位要求至少四天、三个月以上，与你的条件匹配。",
+                "status": "待核实"
+              },
+              {
+                "candidateId": "c2",
+                "criterionId": "r2",
+                "summary": "职责覆盖功能迭代、跨团队推进，但未保证实习生独立负责上线。",
+                "status": "待核实"
+              },
+              {
+                "candidateId": "c2",
+                "criterionId": "r3",
+                "summary": "实习与作品准备并行，需提前限定项目范围。",
+                "status": "待核实"
+              },
+              {
+                "candidateId": "c2",
+                "criterionId": "r4",
+                "summary": "不涉及读研预算，主要核对异地实习生活成本。",
+                "status": "待核实"
+              },
+              {
+                "candidateId": "c3",
+                "criterionId": "r1",
+                "summary": "可安排在实习之外或入职前，时间较灵活。",
+                "status": "待核实"
+              },
+              {
+                "candidateId": "c3",
+                "criterionId": "r2",
+                "summary": "可展示问题定义、PRD、原型和评测，但真实上线与协作仍缺。",
+                "status": "待核实"
+              },
+              {
+                "candidateId": "c3",
+                "criterionId": "r3",
+                "summary": "范围过大可能挤占投递，宜限定为一个核心功能。",
+                "status": "待核实"
+              },
+              {
+                "candidateId": "c3",
+                "criterionId": "r4",
+                "summary": "不涉及读研费用，开发成本待按实际工具需求核算。",
+                "status": "待核实"
+              },
+              {
+                "candidateId": "c4",
+                "criterionId": "r1",
+                "summary": "申请节奏可能与实习冲突，且你尚未考雅思。",
+                "status": "待核实"
+              },
+              {
+                "candidateId": "c4",
+                "criterionId": "r2",
+                "summary": "能否补上线经历取决于具体项目资源，不能默认读研就有实习。",
+                "status": "待核实"
+              },
+              {
+                "candidateId": "c4",
+                "criterionId": "r3",
+                "summary": "会延后进入职场，暂不符合尽快做 AI 产品的优先方向。",
+                "status": "待核实"
+              },
+              {
+                "candidateId": "c4",
+                "criterionId": "r4",
+                "summary": "35 万总预算是否覆盖学费与生活费尚未核实，且不能贷款。",
+                "status": "待核实"
+              }
+            ]
+          },
+          "guided": true,
+          "nodeTitle": "核实关键条件",
+          "card": {
+            "kind": "cloze-set",
+            "questions": [
+              {
+                "id": "key-condition",
+                "focus": "实习落地权限",
+                "question": "面试时直接问带教：入职后能否负责一个有明确验收标准的小功能，并跟到上线或灰度？",
+                "explanation": "如果只能做资料整理，即使岗位名称匹配，也难补上你目前最缺的独立上线经历，应降低优先级。",
+                "placeholder": "写下实际情况，不确定也可以说明"
+              }
+            ]
+          },
+          "instantCard": true,
+          "personalSummary": "你下学期每周可到岗四天、连续四个月，已有实习但缺少独立上线经历。可以先主投四天可投的大厂日常实习，争取负责小模块并跟进上线，同时用一个小项目补作品短板；港硕作为备选，雅思暂不占主线。关键要确认岗位能否让你真正参与落地，而非只做资料整理。",
+          "initialPanel": true,
+          "brief": {
+            "situation": "你下学期每周能实习四天，连续四个月。想在秋招前做出一个能讲清楚的上线项目，同时保留申请港硕的机会。",
+            "finding": "字节交易与广告岗要求每周至少四天、持续四个月以上，美团 CatPaw 要求每周至少四天、持续三个月以上。你的时间都够。",
+            "nextStep": "先确认岗位是否还在招，再问清能否独立负责一个小模块，从需求跟到上线。用这个标准筛选第一批投递目标。",
+            "references": [
+              {
+                "sourceId": "source-3f2e8226385206f9",
+                "quote": "能保证一周至少4天实习，实习期4个月以上"
+              },
+              {
+                "sourceId": "source-1db60419da4779ee",
+                "quote": "每周至少到岗 4 天,实习周期 3 个月以上"
+              }
+            ]
+          }
+        },
+        "revision": "4",
+        "title": "秋招前的实习安排",
+        "question": "秋招前的实习安排",
+        "sourceText": "做出一个能讲清楚的项目，毕业后尽快做上 AI 产品"
+      },
+      "citedIds": [
+        "source-3f2e8226385206f9",
+        "source-1db60419da4779ee"
+      ]
+    }
+  ],
+  "suggestions": [
+    "我想梳理未来半年的求职或升学路线"
+  ],
+  "decisionCanvas": {
+    "version": 2,
+    "template": "matrix",
+    "title": "多维对比表",
+    "items": [],
+    "consulted": [
+      "source-e08ba47e6851dd7c",
+      "source-5bbbd204ddea6a37",
+      "source-f59d03c892ffe63d",
+      "source-63bca613bcf65cc8",
+      "source-153bb6c1006b7f4e",
+      "source-ccc8de8ba26a666e",
+      "source-9e05cb91a44abd90",
+      "source-b7a455518e52678b",
+      "source-2faf5fc8737c13b6",
+      "source-50b09efd9c1e03ce",
+      "source-519eb1ef12cff8a8",
+      "source-a3371b130f7eaf8d",
+      "source-b584f6c4e196ea66",
+      "source-f2a481206de839f3",
+      "source-4652153dbe55f417",
+      "source-76bf5b894f83d305",
+      "source-b75f1bcbcf32e994",
+      "source-0da02c319119d1ff",
+      "source-dfee2f54f3488986",
+      "source-0efbf1f59f3eaaff",
+      "source-1db60419da4779ee",
+      "source-2947a2749ed17b98",
+      "source-089ee013297ec369",
+      "source-8aa05674f9483eca",
+      "source-3b8fb64461006d44",
+      "source-fb8896147a053fc3",
+      "source-a5808f2b99be7abd",
+      "source-4b92c3b2e289ae79",
+      "source-41685a7df9f727ed",
+      "source-3f2e8226385206f9",
+      "source-fd0a6835094df666",
+      "source-f85a52d7486b746e",
+      "source-af5d2542068d62ec",
+      "source-51a140fd7e664603"
+    ],
+    "preliminary": [
+      {
+        "candidateId": "c1",
+        "criterionId": "r2",
+        "text": "职责包含大模型在商业化场景落地及跨部门推进；若你被分到具体模块，才可能跟到上线。",
+        "check": "面试追问：能否负责一个小模块并参与验收、上线后复盘？以邮件或书面说明为准。",
+        "refs": [
+          "source-3f2e8226385206f9"
+        ]
+      },
+      {
+        "candidateId": "c2",
+        "criterionId": "r2",
+        "text": "CatPaw写明推动智能体产品落地与迭代；是否轮到你做上线验收或复盘，不能默认。",
+        "check": "问清实习生交付边界、上线节奏，以及结项时能保留哪些成果证据。",
+        "refs": [
+          "source-1db60419da4779ee"
+        ]
+      },
+      {
+        "candidateId": "c3",
+        "criterionId": "r2",
+        "text": "可展示问题定义、PRD、原型和评测，但个人原型不能当作企业真实上线经历。",
+        "check": "限定一个核心功能，补用户反馈与评测记录；简历明确标注为个人项目。",
+        "refs": []
+      }
+    ],
+    "progress": {
+      "stage": "checking",
+      "searched": false,
+      "done": "已更新"
+    }
+  },
+  "visualization": null,
+  "decisionNodes": [],
+  "headDecisionId": null,
+  "draftBaseId": null
+}

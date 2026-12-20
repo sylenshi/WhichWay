@@ -1,3 +1,4 @@
+import { studyPanel } from "./lib/showcases.js";
 import { before, after, test } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
@@ -820,15 +821,45 @@ test("confirmed decisions show read-only snapshot card and its comparison", () =
   assert.ok(html.includes("cv-view"));
 });
 
-test("the offer showcase shows all dimensions and evidence-linked matrix entries", () => {
-  const workspace = productState().workspaces.find((w) => w.id === "ws-job");
+test("the samples show cited opening evidence and two paths with distinct comparison boards", () => {
+  const opening = productState().workspaces.find(w => w.showcase === "conversation");
+  const intro = render(Icebreaker, { workspace: opening, send() {}, readOnly: true, onOpenExample() {} });
+  const last = opening.chat.at(-1);
+  assert.ok(last.citedIds.length >= 2);
+  assert.ok(intro.includes(last.insight.foundation.brief.finding));
+  assert.match(intro, /draft-references/);
+  const panel = studyPanel();
+  const first = render(DecisionSheet, propsFor(panel));
+  assert.ok(first.includes(panel.pendingQuestions[0].question));
+  assert.doesNotMatch(first, /当前阶段/);
+  assert.doesNotMatch(first, /提交回答|生成决策纪要|问问小径/);
+  const workspace = productState().workspaces.find(w => w.id === "ws-job");
   const html = render(DecisionSheet, propsFor(workspace));
-  assert.ok(html.includes("Offer 取舍对比"));
-  assert.doesNotMatch(html, /只看差异|只看底线|全部维度/);
-  assert.ok(html.includes("42.6万"));
-  assert.equal((html.match(/scope="col"/g) || []).length, workspace.candidates.length);
-  const historical = workspaceAtDecision(workspace, "job-n1");
-  assert.ok(!render(DecisionSheet, propsFor(historical)).includes("Offer 取舍对比"));
+  assert.doesNotMatch(html, /回到分岔点|decision-guide|观察下方画板/);
+  assert.match(html, /我的画廊 · 3/);
+  const board = html.split('class="cv-gallery"')[0];
+  const canvas = workspace.decisionCanvas;
+  assert.equal(canvas.template, "tradeoff");
+  assert.ok(board.includes('data-template="tradeoff"'));
+  assert.deepEqual([...new Set(canvas.items.map(item => item.group))], ["获得", "放弃", "待核实"]);
+  const cited = new Set(canvas.items.flatMap(item => item.refs || []));
+  const urls = new Set(workspace.sources.filter(s => cited.has(s.id) && s.url && s.excerpt).map(s => s.url));
+  assert.ok(urls.size >= 14);
+  assert.ok(board.includes("实际引用 " + urls.size + " 条"));
+  assert.match(html, /智能辅助画板/);
+  assert.ok(workspace.activeCard && !workspace.closure);
+  const { original, alternative } = workspace.sampleFork;
+  const branch = id => workspace.decisionNodes.find(node => node.id === id);
+  assert.equal(branch(original).parentId, branch(alternative).parentId);
+  assert.ok(branch(original).snapshot.candidates.length < branch(alternative).snapshot.candidates.length);
+  const fork = render(DecisionSheet, { ...propsFor(workspaceAtDecision(workspace, original)), historyWorkspace: workspace, selectedNodeId: original });
+  assert.match(fork, /新建分支/);
+  assert.match(html, /平台岗/);
+  const node = workspace.decisionNodes.find(n => n.snapshot.decision?.choiceName);
+  const historical = workspaceAtDecision(workspace, node.id);
+  const record = render(DecisionSheet, { ...propsFor(historical), historyWorkspace: workspace, selectedNodeId: node.id });
+  assert.ok(record.includes(node.snapshot.decision.choiceName));
+  assert.doesNotMatch(record, /重做这批问题|切至此分支|标为关键条件/);
 });
 
 test("a static diagram offers details only on a step with a valid cell reference", () => {

@@ -13,7 +13,7 @@ const request = requestSchema.parse({
     sources: [{ id: "s", title: "岗位", text: "参与项目", kind: "公告", url: "https://example.org/job" }],
   },
 });
-const plan = { dilemma: "方向", constraints: [], tradeoffs: ["项目机会"], personalGap: "优先级", template: "matrix", queries: [] };
+const plan = { stageGuide: { current: "评估转组收益", next: "核实独立项目机会" }, dilemma: "方向", constraints: [], tradeoffs: ["项目机会"], personalGap: "优先级", template: "matrix", queries: [] };
 const reply = (data) => Response.json({ choices: [{ message: { content: JSON.stringify(data) } }] });
 
 test("strong analysis precedes two concurrent standard calls with shared evidence and validated matrix", async (t) => {
@@ -33,19 +33,33 @@ test("strong analysis precedes two concurrent standard calls with shared evidenc
     }
     return reply({ question: "更希望改善哪一点？", explanation: "决定是否要换组", focus: "目标", options: ["项目深度", "方向"] });
   });
-  const work = initialPanel(request, env, AbortSignal.timeout(3000), {}, (stage) => stages.push(stage));
+  const memoryContext = { revision: 2, entries: [{ section: "偏好", text: "通勤最多45分钟" }] };
+  const work = initialPanel({ ...request, workspace: { ...request.workspace, memoryContext } }, env, AbortSignal.timeout(3000), {}, (stage) => stages.push(stage));
   await new Promise((resolve) => setImmediate(resolve));
   release.resolve();
   assert.deepEqual(calls.map((item) => item.model), ["strong", "standard", "standard"]);
   const result = await work;
+  for (const { input } of calls) assert.deepEqual(input.memoryContext, memoryContext);
   assert.deepEqual(calls[1].input.analysis, calls[2].input.initialAnalysis);
   for (const { input } of calls.slice(1)) assert.equal(input.sources[0].id, "s");
+  assert.deepEqual(result.stageGuide, plan.stageGuide);
   assert.equal(result.card.questions[0].focus, "decision-goal");
   assert.equal(result.card.questions[0].options[1].label, "方向");
   assert.equal(result.initialCanvas.preliminary.length, 1);
   assert.deepEqual(result.initialCanvas.preliminary[0].refs, ["s"]);
   assert.deepEqual(stages, ["analyzing", "planning", "generating", "checking"]);
   assert.equal(result.tableProposals, undefined);
+});
+
+test("a missing analysis can recover the stage guide from the first question", async (t) => {
+  t.mock.method(globalThis, "fetch", async (_, { body }) => {
+    const { model, messages } = JSON.parse(body);
+    if (model === "strong") return new Response("", { status: 503 });
+    if (JSON.parse(messages[1].content).template) return reply({ cells: [] });
+    return reply({ question: "有独立项目吗？", explanation: "决定转组收益", focus: "项目", stageGuide: plan.stageGuide });
+  });
+  const result = await initialPanel(request, env, AbortSignal.timeout(3000), {});
+  assert.deepEqual(result.stageGuide, plan.stageGuide);
 });
 
 test("a question failure still delivers the independent board and a usable fact question", async (t) => {

@@ -325,6 +325,7 @@ export function replayQuestionNode(workspace, node) {
     choiceAdvice: null,
     clozeAdvice: null,
     guidancePending: false,
+    stageGuide: snap.stageGuide ?? null,
     decisionCanvas: snap.decisionCanvas ?? null,
     visualization: snap.visualization ?? null,
     background: snap.background ?? null,

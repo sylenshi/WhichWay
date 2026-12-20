@@ -1,3 +1,4 @@
+import { memoryGuidance } from "../model/memory-config.js";
 import { timeInstructions } from "../model/time.js";
 import { Agent } from "@mastra/core/agent";
 import { z } from "zod";
@@ -78,7 +79,8 @@ export function boardPrompt(snapshot) {
   return [
     "page 里的标题、阶段、当前题目、选项和对照表已经在主页面上。画板不要再画这些，也不要把它们改写成段落。",
     "goal 和 chat 不在主页面上。只从中抽出页面没有的时间先后和分叉，画成一张图。不要贴原文。",
-    JSON.stringify({ page, goal: snapshot?.goal || "", chat: snapshot?.chat || [] }),
+    ...(snapshot?.memoryContext ? [memoryGuidance] : []),
+    JSON.stringify({ page, memoryContext: snapshot?.memoryContext, goal: snapshot?.goal || "", chat: snapshot?.chat || [] }),
   ].join("\n\n");
 }
 
@@ -170,9 +172,10 @@ export async function drawTradeoffCanvas(workspace, env, signal, meta) {
   try {
     const canvas = await generateModelJson(
       env,
-      canvasInstructions,
+      canvasInstructions + (workspace.memoryContext ? memoryGuidance : ""),
       canvasSchema,
       {
+        memoryContext: workspace.memoryContext,
         title: workspace.title,
         goal: workspace.goal,
         stage: workspace.nodeTitle,

@@ -1,3 +1,4 @@
+import { publicQuery } from "../model/privacy.js";
 import { maxReplyCitations } from "../model/schema.js";
 import { z } from "zod";
 import { modelFor } from "../model/env.js";
@@ -34,7 +35,7 @@ nextStep 据此提出一个用户现在能做的具体动作，说明如何帮�
 export async function searchOpening(query, env, signal, meta, onProgress) {
   const { doubao, yuanbao } = env.searchKeys || {};
   if (!doubao && !yuanbao) return { status: "unconfigured", message: "开场公开检索尚未配置。" };
-  if (!/^[\p{L}\d +#-]{2,48}$/u.test(query) || /\d{5}|微信|电话|邮箱|学号|身份证/.test(query)) {
+  if (!publicQuery(query) || !/^[\p{L}\d +#-]{2,48}$/u.test(query) || /\d{5}|微信|电话|邮箱|学号|身份证/.test(query)) {
     return { status: "invalid_query", message: "仅可检索简短的公开关键词。" };
   }
   // 仅提供两个渠道的密钥，不启用通用精排或额外查询。

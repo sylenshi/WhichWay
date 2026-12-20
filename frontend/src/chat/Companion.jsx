@@ -26,7 +26,7 @@ export function Companion({
   const lockedCopy = workspace.archived
     ? "已归档，不能继续对话"
     : workspace.showcase
-      ? "当前为示例项目，请勿在此对话"
+      ? "虚构场景 · 真实跑测节选 · 只读"
       : workspace.closure?.final
         ? "本次讨论已结束"
         : workspace.closure?.automatic

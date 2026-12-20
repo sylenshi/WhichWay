@@ -26,14 +26,16 @@ test("the product opens on a new decision, with a read-only conversation and the
   assert.equal(state.workspaces.filter((workspace) => workspace.showcase).length, 2);
   assert.equal(state.workspaces[0].showcase, "conversation");
   assert.equal(state.workspaces[0].title, "升学规划");
-  assert.equal(state.workspaces[0].chat.length, 14);
+  const opening = state.workspaces[0].chat;
+  assert.equal(opening.filter(m => m.who === "you").length, 4);
+  assert.equal(opening.at(-1).insight.status, "待确认");
   assert.equal(state.workspaces[0].formed, false);
   assert.equal(state.workspaces[1].showcase, "decision");
   assert.equal(state.workspaces[1].title, "求职规划");
   assert.ok(state.workspaces[1].decisionNodes.length >= 4);
   const viewing = { ...state, activeWorkspaceId: state.workspaces[0].id };
   const blocked = send(viewing, "SEND_CHAT", "还想再改一句");
-  assert.equal(active(blocked).chat.length, 14);
+  assert.deepEqual(active(blocked).chat, opening);
 });
 
 test("the three long-horizon demos span cold start, 8-month grad application (question phase), and 9-month job hunt (final choice)", () => {

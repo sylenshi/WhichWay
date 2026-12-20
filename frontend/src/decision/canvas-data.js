@@ -129,7 +129,7 @@ export function publicCanvas(view) {
 }
 
 export function galleryEntry(history, view, nodeId) {
-  const { rawNodes, hasDraftNode } = graphNodes(history);
+  const { rawNodes, hasDraftNode } = graphNodes(history, { keepId: nodeId });
   const branch = nodeId || (hasDraftNode ? "__draft__" : history.draftBaseId || history.headDecisionId) || null;
   const tree = rawNodes.map((node) => ({
     id: node.id,
@@ -137,7 +137,7 @@ export function galleryEntry(history, view, nodeId) {
     title: node.title,
     date: node.date,
     confirmedAt: node.confirmedAt,
-    answer: distinguishingAnswer(node, history.decisionNodes || []),
+    answer: distinguishingAnswer(node, history.decisionNodes || []) || (node.facts?.length ? node.facts.length + " 组问答" : undefined),
     draft: node.isActiveDraft ? "进行中" : node.isStashedDraft ? "待继续" : undefined,
   }));
   return structuredClone({
@@ -152,8 +152,8 @@ export function galleryEntry(history, view, nodeId) {
 }
 
 // Include only information used by canvas planning. Chat-only revisions don't invalidate the analysis.
-export function canvasInputKey({goal,title,candidates,criteria,cells,sources,attachments,decisionStage,nodes,background},branch) {
-  const input=JSON.stringify([branch,goal,title,candidates,criteria,cells,sources,attachments,decisionStage?.answers,nodes,background?.findings]);
+export function canvasInputKey({goal,title,candidates,criteria,cells,sources,attachments,decisionStage,nodes,background,memoryContext,stageGuide},branch) {
+  const input=JSON.stringify([branch,goal,title,candidates,criteria,cells,sources,attachments,decisionStage?.answers,nodes,background?.findings,...(stageGuide ? [stageGuide] : []),...(memoryContext ? [memoryContext] : [])]);
   let hash=2166136261;
   for(let i=0;i<input.length;i++) hash=Math.imul(hash^input.charCodeAt(i),16777619);
   return "v2:"+input.length+":"+hash;

@@ -1,3 +1,4 @@
+import { DecisionMemory } from "../components/DecisionMemory.jsx";
 import { coldTurns, maxColdTurns } from "./cold-start.js";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "@heroui/react";
@@ -16,6 +17,8 @@ import { InsightCard } from "./InsightCard.jsx";
 
 export function Icebreaker({
   workspace,
+  memoryProfile,
+  onMemoryChange,
   send,
   onOpenExample,
   initialMessage = "",
@@ -23,7 +26,11 @@ export function Icebreaker({
   busy = false,
   pendingText = "正在整理…",
 }) {
+  const [settings, setSettings] = useState(workspace.memorySettings);
   const [message, setMessage] = useState(initialMessage);
+  const control = !readOnly && <DecisionMemory profile={memoryProfile} message={message}
+    workspace={onMemoryChange ? workspace : { ...workspace, memorySettings: settings }}
+    onChange={onMemoryChange || setSettings} busy={busy} />;
   const document = useDocumentAttachment();
   const canSend = document.ready && Boolean(message.trim() || document.attachment);
   const streamRef = useRef(null);
@@ -49,7 +56,7 @@ export function Icebreaker({
     !readOnly && !mustReview && lastInsight?.quiet && lastInsight.status === "待确认" ? lastInsight : null;
   const sendText = () => {
     if (!canSend || busy || mustReview || readOnly) return;
-    send("SEND_CHAT", { text: message.trim() || documentOnlyMessage, attachment: document.attachment });
+    send("SEND_CHAT", { ...(!onMemoryChange && settings && { memorySettings: settings }), text: message.trim() || documentOnlyMessage, attachment: document.attachment });
     setMessage("");
     document.clear();
   };
@@ -130,6 +137,7 @@ export function Icebreaker({
       </div>
 
       <footer className="cabin-dock">
+        {control}
         {mustReview && directEntry ? (
           <div className="cabin-dock-inner">{directEntry}</div>
         ) : readOnly || mustReview ? (
@@ -147,14 +155,14 @@ export function Icebreaker({
                     ? "开启决策台后继续梳理"
                     : workspace.archived
                       ? "已归档，不能继续对话"
-                      : "当前为示例项目，请勿在此对话"
+                      : "虚构场景 · 真实跑测节选 · 只读"
                 }
                 placeholder={
                   mustReview
                     ? "开启决策台后继续梳理"
                     : workspace.archived
                       ? "已归档，不能继续对话"
-                      : "当前为示例项目，请勿在此对话"
+                      : "虚构场景 · 真实跑测节选 · 只读"
                 }
                 value=""
               />

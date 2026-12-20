@@ -182,13 +182,13 @@ function RenameForm({ entry, send, close }) {
   );
 }
 
-function Gallery({ entries, send, openExport, writable }) {
+function Gallery({ entries, send, openExport, writable, initiallyOpen }) {
   const [editing, setEditing] = useState(false);
   const [id, setId] = useState(null);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(initiallyOpen);
   const entry = entries.find((e) => e.id === id);
   return (
-    <details className="cv-gallery" onToggle={(e) => setExpanded(e.currentTarget.open)}>
+    <details className="cv-gallery" open={expanded} onToggle={(e) => setExpanded(e.currentTarget.open)}>
       <summary>我的画廊 · {entries.length}</summary>
       {expanded && (
         <>
@@ -338,7 +338,7 @@ export function CanvasPanel({ workspace: w, history, send, busy, cardTurn, readO
       },
     };
     const sameRound = previous && previous.revision === revision && previous.branch === branch &&
-      previous.id === w.id && previous.goal === snapshot.goal && !previous.job.signal.aborted;
+      previous.id === w.id && previous.memory === JSON.stringify(snapshot.memoryContext) && previous.goal === snapshot.goal && !previous.job.signal.aborted;
     if (sameRound && preparing) {
       pending.current = previous;
       return;
@@ -346,7 +346,7 @@ export function CanvasPanel({ workspace: w, history, send, busy, cardTurn, readO
     const reuse = sameRound && !preparing;
     if (!reuse) previous?.job.abort();
     const task = reuse ? previous : {
-      id: w.id, revision, branch, goal: snapshot.goal, status: { stage: "analyzing" },
+      id: w.id, revision, branch, memory: JSON.stringify(snapshot.memoryContext), goal: snapshot.goal, status: { stage: "analyzing" },
       job: canvasJob((stage) => {
         task.status = advanceCanvas(task.status, stage);
         setProgress(task.status);
@@ -432,6 +432,7 @@ export function CanvasPanel({ workspace: w, history, send, busy, cardTurn, readO
       )}
       {(writable || !!history.canvasGallery?.length) && (
         <Gallery
+          initiallyOpen={!!history.showcase}
           entries={(history.canvasGallery || []).map(publicCanvas)}
           send={send}
           openExport={setExport}

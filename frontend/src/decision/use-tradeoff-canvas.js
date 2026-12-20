@@ -9,6 +9,7 @@ export function useTradeoffCanvas(workspace, enabled) {
   snapshotRef.current = snapshot;
   const key = JSON.stringify([
     workspace.id,
+    snapshot.memoryContext,
     snapshot.title,
     snapshot.goal,
     snapshot.nodeTitle,

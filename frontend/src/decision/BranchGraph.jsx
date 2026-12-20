@@ -20,8 +20,10 @@ function nodeTime(node) {
 export function BranchGraph({ workspace, selectedNodeId, onViewNode, send }) {
   const confirmedNodes = workspace.decisionNodes || [];
   const live = isLiveWorkspace(workspace);
-  const { rawNodes, hasDraftNode } = graphNodes(workspace);
-  const focusedNodeId = selectedNodeId || (hasDraftNode ? "__draft__" : workspace.headDecisionId);
+  const [expanded, setExpanded] = useState(false);
+  const { rawNodes, hasDraftNode, count } = graphNodes(workspace, { expanded });
+  const focused = rawNodes.find(n => n.facts?.includes(selectedNodeId));
+  const focusedNodeId = focused?.id || selectedNodeId || (hasDraftNode ? "__draft__" : workspace.headDecisionId);
   return (
     <section className="hgit-bar" aria-label="决策演进时间线">
       {rawNodes.length ? (
@@ -47,6 +49,12 @@ export function BranchGraph({ workspace, selectedNodeId, onViewNode, send }) {
         <p className="decision-tree-empty">
           {live ? "暂无决策记录，提交一批问题后开始记录。" : "暂无决策记录，确认一次选择后开始记录。"}
         </p>
+      )}
+      {count > 0 && (
+        <button type="button" className="stage-facts-toggle" aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}>
+          {expanded ? "收起阶段问答" : "展开阶段问答"} · {count}
+        </button>
       )}
       {selectedNodeId && !workspace.decision && (
         <div className="hgit-return">
@@ -198,7 +206,7 @@ export function DecisionTimeline({ rawNodes, focusedNodeId, currentId, onSelect,
             const isSelected = node.id === focusedNodeId;
             const inLineage = lineage.has(node.id);
             const isCurrentConfirmed = currentId === node.id;
-            const branchAnswer = node.answer;
+            const branchAnswer = node.answer || (node.facts?.length ? node.facts.length + " 组问答" : "");
             return (
               <NodeTag
                 type={onSelect ? "button" : undefined}

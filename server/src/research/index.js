@@ -1,3 +1,4 @@
+import { publicQuery } from "../model/privacy.js";
 import { createHash } from "node:crypto";
 import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
@@ -245,6 +246,8 @@ export function createResearch({ env, secret, keys = {}, signal, onProgress, onT
 
   function tool(id, description, inputSchema, run) {
     async function execute(input, planned) {
+      if (!publicQuery(input.query || input.topic) || !publicQuery(input.host))
+        return { status: "skipped", message: "请改用不含个人信息的公开关键词。", sources: [] };
       const started = Date.now();
       onProgress?.("researching");
       const { error, ...data } = await run(input);
@@ -348,6 +351,7 @@ export function createResearch({ env, secret, keys = {}, signal, onProgress, onT
 
   // 等全部查询完成，按计划顺序合并，避免接口响应先后影响精排和读取预算。
   async function executePlan(queries) {
+    queries = queries.filter(({ query, host }) => publicQuery(query) && publicQuery(host));
     let finished = 0;
     const results = await Promise.all(
       queries.map(async ({ tool, query, count, host }) => {

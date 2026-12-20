@@ -632,6 +632,9 @@
 .cv-view[data-template="tradeoff"] section:first-child h4 {
   color: #126449;
 }
+.cv-view[data-template="tradeoff"] .cv-points {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(235px, 40%)), 1fr));
+}
 .cv-view[data-template="tradeoff"] section:nth-child(3) {
   grid-column: 1 / -1;
 }
