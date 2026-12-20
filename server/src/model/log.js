@@ -6,10 +6,25 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const file = path.join(root, "logs", "orchestrate.log");
 
+// 日志只保留最新的若干行，避免文件无限增长。超过 keep + slack 时重写一次，而不是每行都重写。
+const keepLogEntries = 1000;
+const trimLogSlack = 500;
+let entries = null;
+
+export function countLogEntries(content) {
+  return content ? content.split("\n").length - 1 : 0;
+}
+
+export function trimLogLines(content, keep = keepLogEntries) {
+  const lines = content.split("\n");
+  return (lines.length > keep + 1 ? lines.slice(-keep - 1) : lines).join("\n");
+}
+
 export function resetLog() {
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, "");
+    entries = 0;
   } catch (error) {
     console.error(`log reset failed: ${error?.message || error}`);
   }
@@ -27,6 +42,11 @@ export function logEvent(entry) {
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.appendFileSync(file, `${line}\n`);
+    entries = (entries ?? countLogEntries(fs.readFileSync(file, "utf8"))) + 1;
+    if (entries > keepLogEntries + trimLogSlack) {
+      fs.writeFileSync(file, trimLogLines(fs.readFileSync(file, "utf8")));
+      entries = keepLogEntries;
+    }
   } catch (error) {
     console.error(`log write failed: ${error?.message || error}`);
   }
