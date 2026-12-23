@@ -1,36 +1,38 @@
 <div align="center">
-  <img src="./frontend/src/assets/whichway-symbol.png" width="88" height="88" alt="问径标志" />
+  <img src="./frontend/src/assets/whichway-symbol.png" width="88" height="88" alt="WhichWay logo" />
 
-# 问径 · WhichWay
+# WhichWay · 问径
 
-面向升学、求职和转行的个人决策工作空间
+**English** · [简体中文](README.zh-CN.md)
 
-[快速开始](#快速开始) · [产品指南](docs/产品指南.md) · [技术架构](#技术架构) · [文档导航](#文档导航)
+An AI workspace for decisions about education, job offers, and career changes.
+
+[Quick start](#quick-start) · [Product guide](docs/产品指南.md) · [Architecture](#architecture) · [Documentation](#documentation)
 
 </div>
 
-**两份工作都能独立负责项目，你愿意用每年 7 万元的收入差，换主管每周亲自复盘吗？**
+**Both jobs let you lead a project. Would you take ¥70,000 less a year for weekly mentoring from your manager?**
 
-在问径内置的「求职规划」示例里，最初的难题是收入和作息。争取到转组机会后，两边的作息都达到了要求，带教频率成了新的分歧。你可以沿演进树回看当时的判断，打开画板对照得失，再决定下一步要向谁核实什么。
+In WhichWay’s job offer example, the first trade-off is pay versus working hours. A chance to switch teams puts both options within the candidate’s preferred hours. Now the question is how much weekly feedback is worth. Follow the branches to see what changed, compare the offers side by side, and identify what to ask each manager before signing.
 
-![求职规划只读示例。演进树保留两条路径，当前决策卡对照收入与带教，下方画板列出得失和引用，右侧是与小径的讨论](frontend/whichway-preview.png)
+![The job offer example shows two branches in the decision tree, a card weighing pay against mentoring, a comparison of gains and losses, and a conversation with the AI assistant.](frontend/whichway-preview.png)
 
-## 问径如何帮你做决定
+## How WhichWay works
 
-| 你想做什么 | 在问径里怎么做 |
+| What you want to do | How WhichWay helps |
 | --- | --- |
-| 理清眼前的难题 | 和**小径 AI** 说说处境。可以附上资料，也可以按需参考个人记忆。小径把缺少的信息整理成一张张决策卡。 |
-| 比较手上的选择 | 在**方案对照**中区分必须满足的条件和一般偏好，点开格子核对公开来源。资料不足的地方保留「待核实」。 |
-| 看清取舍 | **智能辅助画板**按问题展示对比、得失、时间安排或风险。把关键时刻存入画廊，连同引用一起导出 PDF。 |
-| 重新考虑 | 由你确认阶段选择。**演进树**保留当时的回答和依据，改选会打开平行分支，原路径仍可回看。 |
+| Clarify the decision | Tell **Xiaojing**, the AI assistant, about your situation. Attach documents or choose which saved preferences to use. Each decision card focuses on one question at a time. |
+| Compare options | Separate **must-haves** from preferences. Open a cell in the comparison table to check its sources. If the evidence is incomplete, the cell stays marked for review. |
+| Weigh trade-offs | The **canvas** shows comparisons, gains and losses, timelines, or risks. Save a snapshot to the gallery and export it as a PDF with citations. |
+| Revisit a choice | You confirm each decision. The **decision tree** preserves your answers and evidence. Choose a different path to explore a new branch while keeping the original intact. |
 
-## 快速开始
+## Quick start
 
-需要 **Node.js 24** 和 npm。首次体验可以留空模型和检索密钥。两种使用方式都需要启动前后端并登录。
+You’ll need **Node.js 24** and npm. You can explore both built-in examples without API keys. Both examples and live decisions require a running frontend, backend, and a local account.
 
-### 1. 准备本地配置
+### 1. Prepare the local configuration
 
-在仓库根目录执行适合当前终端的命令。已有 `.env` 时请保留原文件。
+Run the command for your shell from the repository root. Both commands preserve an existing `.env` file.
 
 ```powershell
 # Windows PowerShell
@@ -42,11 +44,11 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 test -f .env || cp .env.example .env
 ```
 
-### 2. 启动两个服务
+### 2. Start both services
 
-两个终端都从仓库根目录开始。首次安装或锁文件更新后执行 `npm ci`。
+Open two terminals at the repository root. Run `npm ci` on first setup and whenever the corresponding lockfile changes.
 
-**终端一 · 后端**（默认端口 8787）
+**Terminal 1 · Backend** (default port 8787)
 
 ```sh
 cd server
@@ -54,7 +56,7 @@ npm ci
 npm run dev
 ```
 
-**终端二 · 前端**（默认端口 5173）
+**Terminal 2 · Frontend** (default port 5173)
 
 ```sh
 cd frontend
@@ -62,16 +64,18 @@ npm ci
 npm run dev -- --port 5173 --strictPort
 ```
 
-### 3. 先看只读示例
+### 3. Explore the read-only examples
 
-打开 [本地应用](http://127.0.0.1:5173/)，首次使用可点击「注册」→「注册并进入」。在左栏「决策示例」中任选一个场景，浏览时不会调用模型或检索服务。
+Open the [local app](http://127.0.0.1:5173/). The interface is in Chinese. To create an account, select **注册** (Register), fill in the form, then select **注册并进入** (Register and sign in).
 
-- **升学规划**：读完开场对话，点击「进入决策面板」，看看实习与作品准备如何变成第一道问题。
-- **求职规划**：切换演进树中的分支，再到「我的画廊」查看转组前后的方案对照。
+Under **决策示例** (Examples) in the sidebar, try either scenario. Browsing these examples makes no model or search requests.
 
-### 4. 开始自己的决策
+- **升学规划** (Education planning) — Read the opening conversation and select **进入决策面板** (Open decision panel) to see the first question about balancing an internship with portfolio work.
+- **求职规划** (Job offers) — Switch branches in the decision tree. Open **我的画廊** (My gallery) to compare the options before and after the team transfer came up.
 
-在根目录 `.env` 填写下面三项，再重启后端。服务需兼容 OpenAI Chat Completions，支持结构化 JSON 输出和工具调用。只配置一套时，其他模型档位默认沿用这套连接。
+### 4. Start your own decision
+
+Set these three variables in the root `.env` file and restart the backend. Use an OpenAI Chat Completions-compatible service that supports structured JSON output and tool calling. By default, all model tiers share this configuration.
 
 ```dotenv
 WHICHWAY_AI_BASE_URL=https://example.com/v1
@@ -79,35 +83,38 @@ WHICHWAY_AI_MODEL=your-model-id
 WHICHWAY_AI_API_KEY=your-api-key
 ```
 
-回到主页，试着输入「我还有三个月毕业，每周能实习三天，该先找实习还是准备校招？」。首轮后可直接进入决策面板，也可以继续聊到小径整理出草案。
+Try asking, “I graduate in three months and can intern three days a week. Should I look for an internship or focus on campus recruiting?” After the first exchange, open the decision panel or keep talking until Xiaojing drafts a plan.
 
-公开检索按需开启。通用全网检索可选任一[已接入渠道](docs/统一检索.md#配置)，开场检索需要豆包或元宝。上传决策资料 PDF 另需知乎凭证，详见[配置与文件解析](docs/开发与部署.md#文件解析)。
+Web search is optional. General searches work with any [supported provider](docs/统一检索.md#配置). Search during the opening conversation requires Doubao or Yuanbao. Uploading a PDF as a decision document requires Zhihu credentials. See [file processing](docs/开发与部署.md#文件解析) for details.
 
-> **数据与费用**　决策和记忆默认保存在服务端 SQLite。模型、检索和部分文件解析会使用外部服务，可能产生费用。站内积分与服务商账单分开计算。管理员可只读查看决策，包括用户删除后留存的副本。上传个人资料前请了解[数据流向](docs/产品指南.md#资料与个人记忆)和[账号数据留存](docs/账号系统.md#数据留存与访问范围)。
+> **Data and costs**
+> WhichWay stores decisions and saved preferences in SQLite on the server by default. Model calls, searches, and some file processing may send data to external services and incur charges. Provider billing is separate from in-app credits. Administrators have read-only access to decisions, including copies retained after deletion. Review [how personal data is used](docs/产品指南.md#资料与个人记忆) and [what the server retains](docs/账号系统.md#数据留存与访问范围) before uploading personal documents.
 
-## 技术架构
+## Architecture
 
-前端使用 React 19、Vite、Tailwind CSS 和 HeroUI。Node.js 后端负责账号、模型调用与公开检索，按任务选择直接生成结构化结果或由 Mastra Agent 调用工具。
+The frontend uses React 19, Vite, Tailwind CSS, and HeroUI. The Node.js backend manages accounts, model calls, and web search. Depending on the task, it requests structured output directly or uses a Mastra agent to call tools.
 
 ```text
-frontend/src/    对话、决策工作台、画板与分支状态
-server/src/      HTTP 接口、AI 编排、检索与 SQLite 存储
-docs/            产品与开发文档
-.env.example     服务端配置模板
-AGENTS.md        AI 编程助手的工作约定
+frontend/src/    Chat, decision cards, canvas, and branch state
+server/src/      HTTP routes, AI orchestration, search, and SQLite storage
+docs/            Product and developer documentation
+.env.example     Backend configuration template
+AGENTS.md        Guidelines for coding agents
 ```
 
-## 文档导航
+## Documentation
 
-| 文档 | 适合查阅的内容 |
+The following guides are in Simplified Chinese.
+
+| Guide | Topics |
 | --- | --- |
-| [产品指南](docs/产品指南.md) | 从第一张决策卡到分支回看、资料核实和画廊导出 |
-| [小径 AI](docs/小径AI.md) | 提问方式、记忆与时间、模型分工和建议边界 |
-| [系统架构](docs/系统架构.md) | 源码入口、工作区状态、编排协议和流式事件 |
-| [统一检索](docs/统一检索.md) | 渠道配置、检索调度、去重与引用校验 |
-| [账号系统](docs/账号系统.md) | 账号权限、数据留存、积分、操作日志与管理后台 |
-| [开发与部署](docs/开发与部署.md) | 环境变量、测试、真实跑测、排错与自托管 |
+| [Product guide](docs/产品指南.md) | Decision cards, branches, evidence, and gallery exports |
+| [Xiaojing AI](docs/小径AI.md) | Follow-up questions, memory, time context, model roles, and limitations |
+| [System architecture](docs/系统架构.md) | Code entry points, workspace state, orchestration protocol, and streaming events |
+| [Web search](docs/统一检索.md) | Provider setup, query routing, deduplication, and citation checks |
+| [Accounts](docs/账号系统.md) | Permissions, data retention, credits, audit logs, and administration |
+| [Development and deployment](docs/开发与部署.md) | Configuration, testing, live evaluations, troubleshooting, and self-hosting |
 
-## 许可证
+## License
 
-问径采用 [MIT 许可证](LICENSE)。
+WhichWay is available under the [MIT License](LICENSE).
