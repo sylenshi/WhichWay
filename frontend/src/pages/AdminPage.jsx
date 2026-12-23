@@ -4,7 +4,7 @@ import { LogsSection } from "./admin/LogsSection.jsx";
 import { RunSection } from "./admin/RunSection.jsx";
 import { OverviewSection } from "./admin/OverviewSection.jsx";
 import { SettingsSection } from "./admin/SettingsSection.jsx";
-import { UsageSection } from "./admin/UsageSection.jsx";
+import { DecisionsSection } from "./admin/DecisionsSection.jsx";
 import { UsersSection } from "./admin/UsersSection.jsx";
 import { adminFetch } from "./admin/shared.js";
 import "./admin.css";
@@ -12,7 +12,7 @@ import "./admin.css";
 const sections = [
   { id: "overview", label: "概览", icon: LayoutDashboard },
   { id: "users", label: "用户管理", icon: Users },
-  { id: "usage", label: "调用详情", icon: ListTree },
+  { id: "decisions", label: "决策记录", icon: ListTree },
   { id: "run", label: "批量跑测", icon: Timer },
   { id: "logs", label: "操作日志", icon: ScrollText },
   { id: "settings", label: "系统设置", icon: Settings },
@@ -93,7 +93,7 @@ export function AdminPage({ section = "overview", onSectionChange, runProps }) {
         {section === "users" && (
           <UsersSection busy={busy} run={run} say={say} loadOverview={loadOverview} />
         )}
-        {section === "usage" && <UsageSection />}
+        {section === "decisions" && <DecisionsSection />}
         {section === "run" && <RunSection {...runProps} />}
         {section === "logs" && <LogsSection say={say} />}
         {section === "settings" && (

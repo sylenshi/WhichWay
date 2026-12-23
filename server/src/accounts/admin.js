@@ -1,8 +1,8 @@
 import { statSync } from "node:fs";
 import { MICROS_PER_CREDIT, normalizePrices, normalizeRetentionDays } from "../billing/index.js";
-import { recordAudit } from "./audit.js";
+import { auditSummary, recordAudit } from "./audit.js";
 import { zipFiles } from "../http/zip.js";
-import { recentTraces } from "../model/diagnostics.js";
+import { decisionList, decisionDetail } from "./decisions.js";
 
 export const adminBasePath = "/orchestrate/admin";
 
@@ -69,7 +69,7 @@ export function createAdminApi({ db, billing, audit, readBody, adminUsername }) 
       limit,
       offset,
     });
-    jsonReply(res, 200, { logs: rows, remaining, total });
+    jsonReply(res, 200, { logs: rows.map(auditSummary), remaining, total });
   }
 
   function listUsers(res, params) {
@@ -308,7 +308,16 @@ export function createAdminApi({ db, billing, audit, readBody, adminUsername }) 
     const segments = path.slice(adminBasePath.length).split("/").filter(Boolean);
     const isGet = req.method === "GET";
     if (isGet && segments.length === 1 && segments[0] === "overview") return overview(res);
-    if (isGet && segments.length === 1 && segments[0] === "traces") return jsonReply(res, 200, { traces: await recentTraces() });
+    if (isGet && segments[0] === "decisions" && segments.length === 1) {
+      const params = url.searchParams;
+      if (!params.has("id")) return jsonReply(res, 200, decisionList(db, params));
+      const accountId = params.get("accountId");
+      const workspace = decisionDetail(db, accountId, params.get("id"));
+      if (!workspace) return err(res, 404, "该决策不存在或已删除。");
+      recordAudit({ req, accountId: account.id, kind: "admin", action: "decision-view",
+        detail: { accountId, workspaceId: workspace.id } });
+      return jsonReply(res, 200, { workspace });
+    }
     if (isGet && segments.length === 1 && segments[0] === "usage") return usage(res, url.searchParams);
     if (isGet && segments.length === 1 && segments[0] === "logs") return logs(res, url.searchParams);
     if (isGet && segments.length === 1 && segments[0] === "storage") return jsonReply(res, 200, storageStats());

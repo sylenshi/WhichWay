@@ -505,7 +505,7 @@ function HistoricalNodeCard({
 
   const hasActiveDraft = !historyWorkspace?.decision && !!selectedNodeId;
   const isHeadConfirmed = !!historyWorkspace?.decision && effectiveNodeId === historyWorkspace.headDecisionId;
-  const lockedShowcase = historyWorkspace?.showcase === "decision";
+  const lockedHistory = (historyWorkspace?.showcase === "decision" || historyWorkspace?.adminPreview);
 
   const isCandidateBlocked = (c) =>
     c.blocked ||
@@ -542,7 +542,7 @@ function HistoricalNodeCard({
   return (
     <section className="single-card readonly" aria-label="阶段决策记录">
       <div className="single-card-top single-card-actions">
-        {lockedShowcase ? null : (
+        {lockedHistory ? null : (
           <div className="single-readonly-actions">
             {!hasActiveDraft && node && !isHeadConfirmed && (
               <Button
@@ -619,7 +619,7 @@ function HistoricalNodeCard({
               <Check size={15} />
               <strong>{snap.filledAnswer}</strong>
             </div>
-            {node && !lockedShowcase && (
+            {node && !lockedHistory && (
               <button type="button" className="snapshot-inline-btn" onClick={() => setEditingCloze((v) => !v)}>
                 <GitBranch size={12} />
                 {editingCloze ? "取消修改" : "改条件开新分支"}
@@ -667,9 +667,9 @@ function HistoricalNodeCard({
                 <button
                   key={cand.id}
                   type="button"
-                  disabled={blocked || !node || lockedShowcase}
+                  disabled={blocked || !node || lockedHistory}
                   className={`single-option ${selected ? "selected" : ""} ${isOriginal ? "was-chosen" : ""} ${blocked ? "blocked" : ""}`}
-                  onClick={() => !lockedShowcase && !blocked && node && setPickedId(cand.id)}
+                  onClick={() => !lockedHistory && !blocked && node && setPickedId(cand.id)}
                 >
                   <span className={`single-radio ${selected ? "checked" : ""}`} aria-hidden="true" />
                   <div className="single-option-text">
@@ -681,7 +681,7 @@ function HistoricalNodeCard({
                         <span className="single-option-branch-tag">已有分支：{sibling.title}</span>
                       ) : blocked ? (
                         <span className="single-option-flag">超出硬底线</span>
-                      ) : node && !lockedShowcase ? (
+                      ) : node && !lockedHistory ? (
                         <span className="single-option-fork-hint">点此可改选开分支</span>
                       ) : null}
                     </div>
@@ -692,7 +692,7 @@ function HistoricalNodeCard({
             })}
           </div>
 
-          {!lockedShowcase &&
+          {!lockedHistory &&
             pickedId &&
             pickedId !== chosenId &&
             node &&
@@ -782,7 +782,7 @@ export function SingleDecisionCard({
             </Button>
           </div>
         )}
-        {!historyWorkspace.archived && !historyWorkspace.showcase && (
+        {!historyWorkspace.adminPreview && !historyWorkspace.archived && !historyWorkspace.showcase && (
           <div className="single-confirm-row">
             {isFactNode(node) && (
               <Button size="sm" variant="secondary" onPress={() => send("TOGGLE_KEY_FACT", { nodeId: node.id })}>
@@ -817,7 +817,7 @@ export function SingleDecisionCard({
   }
   if (workspace.closure) {
     const canResume =
-      !historyWorkspace?.showcase && !historyWorkspace?.archived && !workspace.closure.final && (!workspace.closure.automatic || !selectedNodeId);
+      !historyWorkspace?.adminPreview && !historyWorkspace?.showcase && !historyWorkspace?.archived && !workspace.closure.final && (!workspace.closure.automatic || !selectedNodeId);
     const onResume = canResume
       ? () => {
           send("RESUME_WRAP_UP", { nodeId: selectedNodeId || null });
@@ -835,7 +835,7 @@ export function SingleDecisionCard({
       />
     );
   }
-  if (readOnly && historyWorkspace?.showcase === "decision" && !selectedNodeId && !historyWorkspace.decision) {
+  if (readOnly && (historyWorkspace?.showcase === "decision" || historyWorkspace?.adminPreview) && !selectedNodeId && !historyWorkspace.decision) {
     if (workspace.pendingQuestions?.length)
       return <QuestionBatchCard questions={workspace.pendingQuestions} send={send} busy locked />;
     return <ChoiceStepCard workspace={workspace} send={send} locked busy={busy} />;

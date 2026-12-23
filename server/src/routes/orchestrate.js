@@ -58,7 +58,6 @@ export async function respondToOrchestrate(req, res, path) {
     send(res, 400, { error: "请求格式不受编排服务支持。", reason: "invalid-request" });
     return;
   }
-  recordAudit({ req, kind: "use", action: parsed.data.trigger.type });
   const id = crypto.randomUUID();
   const started = Date.now();
   const meta = {
@@ -86,6 +85,11 @@ export async function respondToOrchestrate(req, res, path) {
         })
     : undefined;
   const finish = (status, body) => {
+    recordAudit({ req, kind: "use", action: meta.trigger, detail: {
+      durationMs: Date.now() - started,
+      status: status === 200 ? "ok" : "failed",
+      ...(status !== 200 && { requestId: id, reason: body.error }),
+    } });
     if (res.destroyed) return;
     if (!streamed) {
       send(res, status, body);

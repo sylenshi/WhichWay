@@ -982,13 +982,16 @@ test("fifth-turn draft keeps the entry and removes further questions", () => {
 });
 
 test("admin page renders the tabbed sections and overview inside the app shell", () => {
-  const usage = render(AdminPage, { section: "usage" });
-  assert.match(usage, /异常或重试/);
-  assert.match(usage, /无检索记录/);
+  const decisions = render(AdminPage, { section: "decisions" });
+  assert.match(decisions, /用户名或决策名称/);
+  assert.match(decisions, /已归档/);
+  const logs = render(AdminPage, { section: "logs" });
+  assert.match(logs, /耗时/);
+  assert.doesNotMatch(logs, /调用详情|User-Agent|无检索记录/);
   const html = render(AdminPage, {});
   assert.match(html, /管理后台/);
   assert.match(html, /aria-current="page"/);
-  for (const label of ["概览", "用户管理", "调用详情", "批量跑测", "操作日志", "系统设置"]) {
+  for (const label of ["概览", "用户管理", "决策记录", "批量跑测", "操作日志", "系统设置"]) {
     assert.ok(html.includes(`>${label}</span>`), `missing admin tab: ${label}`);
   }
   assert.match(html, /站内情况概览/);
@@ -1091,4 +1094,17 @@ test("native print sends only a copy of the selected snapshot to the local print
   assert.deepEqual(doc.body.node, preview);
   assert.match(doc.head.style.textContent, /@page.*A4 landscape/);
   assert.match(doc.head.style.textContent, /break-inside: avoid/);
+});
+
+test("admin preview shows saved chat and decision cards without editing controls", async () => {
+  const { DecisionPreview } = await server.ssrLoadModule("/src/pages/admin/DecisionsSection.jsx");
+  const chat = [{ id: "m", text: "回看用户问题", who: "you" }];
+  const early = render(DecisionPreview, { username: "tester", workspace: { title: "前期", chat } });
+  assert.match(early, /回看用户问题/);
+  assert.doesNotMatch(early, /textarea|上传资料/);
+  const workspace = { ...studyPanel(), showcase: undefined, id: "saved", chat };
+  const html = render(DecisionPreview, { workspace, username: "tester" });
+  assert.match(html, /智能辅助画板/);
+  assert.match(html, /回看用户问题/);
+  assert.doesNotMatch(html, /提交回答|从这一步重新调整|生成决策纪要|保存画板|aria-label="保存"|重命名画板|继续讨论/);
 });

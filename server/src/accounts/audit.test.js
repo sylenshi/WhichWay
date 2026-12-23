@@ -136,20 +136,19 @@ test("audit logs cover auth and admin actions with the client ip", async () => {
     const byAction = new Map(all.logs.map((row) => [row.action, row]));
     const registerRow = byAction.get("register");
     assert.equal(registerRow.username, "person_one");
-    assert.equal(registerRow.user_agent, "whichway-audit-test");
+    assert.equal(registerRow.user_agent, undefined);
     const loginRow = all.logs.find((row) => row.action === "login" && row.username === "person_one");
     assert.equal(loginRow.ip, "203.0.113.7");
     const adminLoginRow = all.logs.find((row) => row.action === "login" && row.username === "admin");
     assert.equal(adminLoginRow.ip, "127.0.0.1");
     const failedRow = byAction.get("login-failed");
     assert.equal(failedRow.ip, "198.51.100.9");
-    assert.equal(failedRow.account_id, null);
-    assert.deepEqual(JSON.parse(failedRow.detail), { username: "ghost" });
+    assert.equal(failedRow.status, "failed");
+    assert.equal(failedRow.reason, "账号或密码不正确");
     assert.equal(byAction.get("logout").username, "person_one");
-    // 管理操作的账号是操作者，目标用户记在详情里。
     assert.equal(byAction.get("ban").username, "admin");
-    assert.deepEqual(JSON.parse(byAction.get("ban").detail), { target: "person_one" });
-    assert.deepEqual(JSON.parse(byAction.get("settings").detail), { changed: ["logRetentionDays"] });
+    assert.equal(byAction.get("ban").status, "ok");
+    assert.ok(all.logs.every(row => !("detail" in row)));
 
     // kind 过滤与用户名搜索、分页。
     const authOnly = await adminLogs("?kind=auth");
@@ -186,4 +185,16 @@ test("prune deletes only rows beyond the retention window", () => {
   assert.equal(audit.prune(2), 1);
   assert.equal(audit.list({}).logs.length, 1);
   db.close();
+});
+
+test("AI audit summaries distinguish legacy, successful and failed calls", async () => {
+  const { auditSummary } = await import("./audit.js");
+  const row = { kind: "use", action: "chat" };
+  assert.equal(auditSummary(row).status, undefined);
+  const ok = auditSummary({ ...row, detail: JSON.stringify({ status: "ok", durationMs: 0, requestId: "hidden" }) });
+  assert.equal(ok.durationMs, 0);
+  assert.equal(ok.requestId, undefined);
+  const failed = auditSummary({ ...row, detail: JSON.stringify({ status: "failed", reason: "超时", requestId: "test" }) });
+  assert.equal(failed.requestId, "test");
+  assert.equal(failed.reason, "超时");
 });

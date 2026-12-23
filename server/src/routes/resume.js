@@ -11,7 +11,12 @@ import {
 } from "../resume/resume-config.js";
 
 export async function respondToResume(req, res) {
+  const started = Date.now();
   const sendResume = (status, body, error) => {
+    if (req.method === "POST") recordAudit({ req, kind: "use", action: "resume-import",
+      detail: { durationMs: Date.now() - started, status: status === 200 ? "ok" : "failed",
+        ...(status !== 200 && { reason: status === 413 ? "文件过大" : status === 415 ? "不支持的格式" :
+          [408, 504].includes(status) ? "解析超时" : "解析失败" }) } });
     if (typeof error?.close === "function") {
       res.once("finish", () => error.close());
       res.once("close", () => error.close());
@@ -43,7 +48,6 @@ export async function respondToResume(req, res) {
     const body = await readBody(req, limit);
     signal.throwIfAborted();
     const entries = await parseResume(body, type, signal);
-    recordAudit({ req, kind: "use", action: "resume-import", detail: { bytes: body.length } });
     sendResume(200, { entries });
   } catch (error) {
     if (controller.signal.aborted) return;

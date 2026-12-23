@@ -2,8 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   adminFetch,
   auditActionLabels,
-  auditKindLabels,
-  formatAuditDetail,
   formatTime,
 } from "./shared.js";
 
@@ -74,7 +72,7 @@ export function LogsSection({ say }) {
       <div className="admin-card-heading">
         <div>
           <h2 id="admin-logs">操作日志</h2>
-          <p>记录账号、AI 使用与管理操作；IP 取代理头或直连地址，本期不解析属地。</p>
+          <p>点击失败状态查看原因。未记录的状态或耗时显示为「—」。</p>
         </div>
       </div>
       <div className="admin-log-toolbar">
@@ -120,10 +118,10 @@ export function LogsSection({ say }) {
             <tr>
               <th scope="col">时间</th>
               <th scope="col">用户</th>
-              <th scope="col">类别</th>
               <th scope="col">操作</th>
+              <th scope="col">状态</th>
+              <th scope="col">耗时</th>
               <th scope="col">IP</th>
-              <th scope="col">详情</th>
             </tr>
           </thead>
           <tbody>
@@ -131,18 +129,18 @@ export function LogsSection({ say }) {
               <tr key={row.id}>
                 <td className="admin-log-time">{formatTime(row.created_at)}</td>
                 <td>{row.username || "—"}</td>
-                <td>
-                  <span className={`admin-log-kind kind-${row.kind}`}>
-                    {auditKindLabels[row.kind] || row.kind}
-                  </span>
-                </td>
                 <td>{auditActionLabels[row.action] || row.action}</td>
-                <td className="admin-log-ip" title={row.user_agent || "无 User-Agent 记录"}>
-                  {row.ip || "—"}
+                <td>
+                  {row.status === "failed" ? (
+                    <details className="audit-failure">
+                      <summary>失败</summary>
+                      <p>{row.reason}</p>
+                      {row.requestId && <small>请求 ID {row.requestId}</small>}
+                    </details>
+                  ) : row.status === "ok" ? <span className="audit-success">成功</span> : "—"}
                 </td>
-                <td className="admin-log-detail" title={row.detail || ""}>
-                  {formatAuditDetail(row.detail)}
-                </td>
+                <td>{row.durationMs == null ? "—" : row.durationMs < 1000 ? row.durationMs + " ms" : (row.durationMs / 1000).toFixed(1) + " s"}</td>
+                <td className="admin-log-ip">{row.ip || "—"}</td>
               </tr>
             ))}
             {!logs.length && (

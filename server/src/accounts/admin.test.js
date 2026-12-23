@@ -74,10 +74,34 @@ test("admin api manages users, credits and system settings", async () => {
     assert.equal((await call("/orchestrate/admin/users")).status, 401);
 
     // 概览与用户列表。
-    assert.equal((await call("/orchestrate/admin/traces", { cookie: personCookie })).status, 403);
-    assert.equal((await call("/orchestrate/admin/traces")).status, 401);
-    const traces = await (await call("/orchestrate/admin/traces", { cookie: adminCookie })).json();
-    assert.ok(Array.isArray(traces.traces));
+    const decisions = "/orchestrate/admin/decisions";
+    assert.equal((await call(decisions, { cookie: personCookie })).status, 403);
+    assert.equal((await call(decisions)).status, 401);
+    assert.equal((await call("/orchestrate/admin/traces", { cookie: adminCookie })).status, 404);
+    const snapshot = { workspace: { version: 12, memoryProfile: { secret: true }, workspaces: [
+      { id: "a", title: "去杭州", formed: true, chat: [{ text: "问题", attachment: { name: "材料", text: "secret" } }], memorySettings: { secret: true } },
+      { id: "ws-live", title: "新决策", chat: [] }, { id: "b", title: "其他", archived: true }, { id: "c", showcase: "decision" },
+    ] } };
+    const saved = await fetch(origin + "/orchestrate/account/data", {
+      method: "PUT", headers: { ...headers, Cookie: personCookie, "X-Whichway-Account": personId },
+      body: JSON.stringify({ version: 0, snapshot }),
+    });
+    assert.equal(saved.status, 200);
+    assert.equal((await (await call(decisions, { cookie: adminCookie })).json()).total, 2);
+    const list = await (await call(decisions + "?query=杭州&status=进行中", { cookie: adminCookie })).json();
+    assert.equal(list.total, 1);
+    assert.equal(list.decisions[0].chat, undefined);
+    const archived = await (await call(decisions + "?query=PERSON&status=已归档", { cookie: adminCookie })).json();
+    assert.deepEqual(archived.decisions.map(w => w.id), ["b"]);
+    const detailPath = decisions + "?accountId=" + personId + "&id=";
+    assert.equal((await call(detailPath + "a", { cookie: personCookie })).status, 403);
+    assert.equal((await call(detailPath + "c", { cookie: adminCookie })).status, 404);
+    const detail = await (await call(detailPath + "a", { cookie: adminCookie })).json();
+    assert.equal(detail.workspace.chat[0].text, "问题");
+    assert.ok(!JSON.stringify(detail).includes("secret"));
+    const audit = await (await call("/orchestrate/admin/logs?kind=admin", { cookie: adminCookie })).json();
+    assert.equal(audit.logs[0].action, "decision-view");
+    assert.equal(audit.logs[0].username, "admin");
     const overview = await (await call("/orchestrate/admin/overview", { cookie: adminCookie })).json();
     assert.equal(overview.users, 2);
     assert.equal(overview.settings.initialCredits, 2000);
@@ -319,10 +343,6 @@ test("usage reset exports a full ledger zip and clears only model usage rows", a
     assert.equal(usage.days[0].calls, 2);
     assert.equal(usage.models[0].model, "light模型");
     assert.equal(usage.models[0].calls, 2);
-    assert.equal((await call("/orchestrate/admin/traces", { cookie: personCookie })).status, 403);
-    assert.equal((await call("/orchestrate/admin/traces")).status, 401);
-    const traces = await (await call("/orchestrate/admin/traces", { cookie: adminCookie })).json();
-    assert.ok(Array.isArray(traces.traces));
     const overview = await (await call("/orchestrate/admin/overview", { cookie: adminCookie })).json();
     assert.equal(overview.todayCalls, 2);
     const balanceBeforeReset = overview.credits;

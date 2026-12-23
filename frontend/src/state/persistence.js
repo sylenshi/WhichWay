@@ -79,19 +79,21 @@ export function productState() {
   };
 }
 
+export function restoreDecision(workspace) {
+  // 旧版把检索来源挂在单条消息上；现在统一收进参考源，升级后不丢。
+  const normalized = mergeSources(
+    ensureDecisionHistory(normalizeWorkspace(workspace)),
+    (workspace.chat || []).flatMap(({ sources }) => sources || []),
+  );
+  return normalized.title === "新的长程决策" ? { ...normalized, title: "新决策" } : normalized;
+}
+
 export function assembleProduct(saved) {
   const product = productState();
   const showcases = product.workspaces.filter((workspace) => workspace.showcase);
   const own = (saved?.workspaces || [])
     .filter((workspace) => !workspace.showcase && !builtinIds.has(workspace.id) && !workspace.demoScenario)
-    .map((workspace) => {
-      // 旧版把检索来源挂在单条消息上；现在统一收进参考源，升级后不丢。
-      const normalized = mergeSources(
-        ensureDecisionHistory(normalizeWorkspace(workspace)),
-        (workspace.chat || []).flatMap(({ sources }) => sources || []),
-      );
-      return normalized.title === "新的长程决策" ? { ...normalized, title: "新决策" } : normalized;
-    });
+    .map(restoreDecision);
   const workspaces = [
     ...showcases,
     ...(own.length ? own : product.workspaces.filter((workspace) => !workspace.showcase)),

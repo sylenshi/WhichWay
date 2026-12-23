@@ -96,3 +96,27 @@ export function recordAudit({ req, kind, action, detail, ...rest }) {
     /* 审计写入失败不影响主流程 */
   }
 }
+
+// 旧编排记录只证明请求发出，不推断结果。原始详情保留在审计库。
+export function auditSummary(row) {
+  const { id, username, kind, action, ip, created_at } = row;
+  let data;
+  try {
+    data = JSON.parse(row.detail);
+  } catch {
+    data = null;
+  }
+  const summary = { id, username, kind, action, ip, created_at };
+  if (Number.isFinite(data?.durationMs)) summary.durationMs = data.durationMs;
+  if (action === "blocked" || action === "login-failed" || data?.status === "failed") {
+    summary.status = "failed";
+    if (data?.reason === "banned") summary.reason = "账号已封禁";
+    else if (action === "login-failed") summary.reason = "账号或密码不正确";
+    else if (action === "blocked") summary.reason = data?.reason === "insufficient-credits" ? "积分不足" : "请求被拦截";
+    else summary.reason = data.reason || "请求失败";
+    if (data?.requestId) summary.requestId = data.requestId;
+  } else if (kind !== "use" || action.endsWith("-import") || data?.status === "ok") {
+    summary.status = "ok";
+  }
+  return summary;
+}

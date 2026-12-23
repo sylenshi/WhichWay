@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { formatAuditDetail, formatBytes, formatTokens, settingsToForm } from "./shared.js";
+import { formatBytes, formatTokens, settingsToForm } from "./shared.js";
 
 test("admin formatters keep large values readable", () => {
   assert.equal(formatTokens(999), "999");
@@ -22,15 +22,4 @@ test("settings form includes retention and every price field", () => {
   assert.equal(form.initialCredits, "12.5");
   assert.deepEqual(form.prices.standard, { input: "0", cached: "0", output: "0" });
   assert.equal(settingsToForm(null).logRetentionDays, "180");
-});
-
-test("audit details are translated and tolerate legacy plain text", () => {
-  assert.equal(
-    formatAuditDetail(JSON.stringify({ target: "person_one", deltaCredits: -2 })),
-    "目标用户：person_one；调整积分：-2",
-  );
-  assert.equal(formatAuditDetail(JSON.stringify({ changed: ["prices", "logRetentionDays"] })), "变更项：价格、日志保留期");
-  assert.equal(formatAuditDetail(JSON.stringify({ bytes: 1536 })), "大小：1.5 KB");
-  assert.equal(formatAuditDetail("legacy text"), "legacy text");
-  assert.equal(formatAuditDetail(null), "—");
 });

@@ -6,7 +6,7 @@ const paths = {
 };
 
 // 管理后台的分区即二级子路由：/admin/<section>，未知分区回落到概览。
-export const adminSections = ["overview", "users", "usage", "run", "logs", "settings"];
+export const adminSections = ["overview", "users", "decisions", "run", "logs", "settings"];
 
 export function pagePath({ type, workspaceId, preview, section }) {
   if (type === "workspace") {
@@ -23,7 +23,8 @@ export function pageRoute(path, workspaces) {
 
   const adminMatch = /^\/admin(?:\/([^/]+))?$/.exec(pathname);
   if (adminMatch) {
-    const section = adminSections.find((item) => item === adminMatch[1]) || "overview";
+    const key = adminMatch[1] === "usage" ? "decisions" : adminMatch[1];
+    const section = adminSections.find((item) => item === key) || "overview";
     return { type: "admin", section };
   }
 

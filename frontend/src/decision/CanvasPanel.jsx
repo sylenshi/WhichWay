@@ -296,7 +296,7 @@ export function CanvasPanel({ workspace: w, history, send, busy, cardTurn, readO
   }, [saved]);
   const [exportView, setExport] = useState(null);
   const live = isLiveWorkspace(w);
-  const writable = live && !history.archived;
+  const writable = live && !history.archived && !history.adminPreview;
   const editable = writable && !readOnly && w.formed;
   const revision = String(w.revision || 0);
   const branch = w.draftBaseId || w.headDecisionId || "";

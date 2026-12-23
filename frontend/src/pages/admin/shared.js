@@ -11,11 +11,11 @@ export const priceKinds = [
   ["output", "输出"],
 ];
 export const eventKindLabels = { usage: "模型消耗", register: "注册赠送", "admin-adjust": "管理员调整" };
-export const auditKindLabels = { auth: "账号", use: "使用", admin: "管理" };
 export const auditActionLabels = {
   register: "注册",
   login: "登录",
-  "login-failed": "登录失败",
+  "login-failed": "登录",
+  "decision-view": "查看决策",
   logout: "退出登录",
   chat: "对话",
   "memory-edit": "编辑记忆",
@@ -123,40 +123,4 @@ export function settingsToForm(settings) {
     logRetentionDays: String(settings?.logRetentionDays ?? 180),
     prices,
   };
-}
-
-const detailKeyLabels = {
-  username: "账号",
-  target: "目标用户",
-  deltaCredits: "调整积分",
-  changed: "变更项",
-  reason: "原因",
-  path: "入口",
-  bytes: "大小",
-  cleared: "清空条数",
-};
-const settingLabels = {
-  prices: "价格",
-  initialCredits: "初始积分",
-  signupAllowed: "注册开关",
-  logRetentionDays: "日志保留期",
-};
-
-export function formatAuditDetail(detail) {
-  if (!detail) return "—";
-  let parsed;
-  try {
-    parsed = JSON.parse(detail);
-  } catch {
-    return String(detail);
-  }
-  if (!parsed || typeof parsed !== "object") return String(parsed);
-  return Object.entries(parsed)
-    .map(([key, value]) => {
-      const label = detailKeyLabels[key] || key;
-      if (key === "bytes") return `${label}：${formatBytes(value)}`;
-      if (Array.isArray(value)) return `${label}：${value.map((item) => settingLabels[item] || item).join("、")}`;
-      return `${label}：${value && typeof value === "object" ? JSON.stringify(value) : value}`;
-    })
-    .join("；");
 }
