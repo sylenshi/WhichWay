@@ -2,7 +2,8 @@ import { DecisionMemory } from "../components/DecisionMemory.jsx";
 import { coldTurns, maxColdTurns } from "./cold-start.js";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "@heroui/react";
-import { Plus, Sparkles } from "lucide-react";
+import { Compass, Sparkles } from "lucide-react";
+import { Xiaojing } from "../components/Xiaojing.jsx";
 import brandIcon from "../assets/whichway-symbol.png";
 import {
   DocumentDraft,
@@ -12,8 +13,10 @@ import {
   useDocumentAttachment,
 } from "../documents/DocumentAttachment.jsx";
 import { InlineCitations, ResearchSources } from "../documents/SourceLibrary.jsx";
-import { ComposerSendButton } from "./Composer.jsx";
+import { ComposerSendButton, LockedComposer } from "./Composer.jsx";
 import { InsightCard } from "./InsightCard.jsx";
+
+const greeting = "你好，我是小径。";
 
 export function Icebreaker({
   workspace,
@@ -35,9 +38,10 @@ export function Icebreaker({
   const canSend = document.ready && Boolean(message.trim() || document.attachment);
   const streamRef = useRef(null);
   const fieldRef = useRef(null);
-  const grown = message.length > 0;
   const lastInsight = workspace.chat?.at(-1)?.insight;
   const turns = coldTurns(workspace);
+  const welcome = !busy && !readOnly && turns === 0 && workspace.chat?.length === 1 &&
+    workspace.chat[0].who === "ai" && !lastInsight;
   const mustReview = !readOnly && turns >= maxColdTurns;
   const draft = lastInsight?.foundation && lastInsight.status === "待确认" ? lastInsight : null;
   const directEntry = !readOnly && turns > 0 && (!draft || draft.quiet) && (
@@ -77,9 +81,10 @@ export function Icebreaker({
     el.style.height = `${Math.min(Math.max(el.scrollHeight, 22), 168)}px`;
   }, [message]);
   return (
-    <div className="chat-cabin">
+    <div className={`chat-cabin${welcome ? " is-welcome" : ""}`}>
       <header className="cabin-head">
         <div className="cabin-title">
+          <Compass size={23} aria-hidden="true" />
           <div>
             <strong>{workspace.title}</strong>
             <small>
@@ -87,20 +92,28 @@ export function Icebreaker({
             </small>
           </div>
         </div>
+        {control}
       </header>
 
       <div className="cabin-stream" ref={streamRef}>
         <div className="cabin-stream-inner">
           {(workspace.chat || []).map((m) => (
             <div className={`cabin-msg ${m.who === "you" ? "you" : "ai"}`} key={m.id}>
-              {m.who === "ai" && (
+              {welcome ? (
+                <Xiaojing />
+              ) : m.who === "ai" && (
                 <div className="cabin-agent-row">
                   <img src={brandIcon} width="22" height="22" alt="" />
                   <span>小径AI</span>
                 </div>
               )}
               <div className="cabin-bubble">
-                <p>{m.text}</p>
+                {welcome && m.text.startsWith(greeting) ? (
+                  <>
+                    <h1>你好，我是<em>小径</em>。</h1>
+                    <p>{m.text.slice(greeting.length)}</p>
+                  </>
+                ) : <p>{m.text}</p>}
                 <SentDocument attachment={m.attachment} />
                 <InlineCitations workspace={workspace} ids={m.citedIds} />
                 <ResearchSources sources={m.sources} />
@@ -137,37 +150,17 @@ export function Icebreaker({
       </div>
 
       <footer className="cabin-dock">
-        {control}
         {mustReview && directEntry ? (
           <div className="cabin-dock-inner">{directEntry}</div>
         ) : readOnly || mustReview ? (
           <div className="cabin-dock-inner">
-            <div className="cabin-composer is-locked">
-              <button type="button" className="cabin-plus" disabled aria-label="上传资料">
-                <Plus size={16} />
-              </button>
-              <textarea
-                rows={1}
-                readOnly
-                disabled
-                aria-label={
-                  mustReview
-                    ? "开启决策台后继续梳理"
-                    : workspace.archived
-                      ? "已归档，不能继续对话"
-                      : "虚构场景 · 真实跑测节选 · 只读"
-                }
-                placeholder={
-                  mustReview
-                    ? "开启决策台后继续梳理"
-                    : workspace.archived
-                      ? "已归档，不能继续对话"
-                      : "虚构场景 · 真实跑测节选 · 只读"
-                }
-                value=""
-              />
-              <ComposerSendButton disabled />
-            </div>
+            <LockedComposer>
+              {mustReview
+                ? "开启决策台后继续梳理"
+                : workspace.archived
+                  ? "已归档，不能继续对话"
+                  : "虚构场景 · 真实跑测节选 · 只读"}
+            </LockedComposer>
           </div>
         ) : (
           <div className="cabin-dock-inner">
@@ -184,7 +177,7 @@ export function Icebreaker({
             )}
             {directEntry}
             <DocumentDraft document={document} />
-            <div className={`cabin-composer ${grown ? "is-grown" : ""}`}>
+            <div className="cabin-composer">
               <DocumentUploadButton document={document} disabled={busy} />
               <textarea
                 ref={fieldRef}
@@ -202,6 +195,7 @@ export function Icebreaker({
                   }
                 }}
               />
+              <span className="cabin-key-hint">Enter 发送 · Shift + Enter 换行</span>
               <ComposerSendButton disabled={busy || !canSend} onClick={sendText} />
             </div>
           </div>

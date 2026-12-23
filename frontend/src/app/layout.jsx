@@ -1,5 +1,8 @@
 import { Button, Tooltip } from "@heroui/react";
-import { BookOpen, Brain, ClipboardList, House, PanelLeftClose, PanelLeftOpen, ShieldCheck } from "lucide-react";
+import {
+  BookOpen, Brain, BriefcaseBusiness, ChevronsLeft, ChevronsRight, ClipboardList,
+  GraduationCap, House, ShieldCheck,
+} from "lucide-react";
 import { RecentWorkspaces } from "../pages/RecentWorkspaces.jsx";
 import { AccountAvatar } from "./dialogs.jsx";
 import brandIcon from "../assets/whichway-symbol.png";
@@ -74,7 +77,7 @@ export function Sidebar({
 }) {
   const currentDecisionId = view.type === "workspace" && view.entry !== "create" ? w.id : null;
   const sidebarToggleLabel = sidebarExpanded ? "收起左侧栏" : "展开左侧栏";
-  const SidebarToggleIcon = sidebarExpanded ? PanelLeftClose : PanelLeftOpen;
+  const SidebarToggleIcon = sidebarExpanded ? ChevronsLeft : ChevronsRight;
   const destinations = account?.role === "admin"
     ? [...sidebarDestinations, { type: "admin", label: "管理后台", Icon: ShieldCheck }]
     : sidebarDestinations;
@@ -120,21 +123,6 @@ export function Sidebar({
               )}
             </Button>
           </SidebarTooltip>
-          <SidebarTooltip label={sidebarToggleLabel} enabled={!sidebarOverlayOpen}>
-            <Button
-              isIconOnly
-              variant="ghost"
-              size="sm"
-              className="sidebar-collapse"
-              aria-label={sidebarToggleLabel}
-              aria-controls="workspace-sidebar"
-              aria-expanded={sidebarExpanded}
-              ref={sidebarToggleRef}
-              onPress={sidebarExpanded ? closeSidebar : openSidebar}
-            >
-              <SidebarToggleIcon size={17} aria-hidden="true" />
-            </Button>
-          </SidebarTooltip>
         </div>
         <div className="sidebar-navigation">
           <nav className="sidebar-actions" aria-label="主要功能">
@@ -178,7 +166,7 @@ export function Sidebar({
               <BookOpen size={18} strokeWidth={1.75} aria-hidden="true" />
               <span>决策示例</span>
             </h2>
-            <div className="sidebar-section-list">
+            <div className="sidebar-section-list sidebar-examples">
               {state.workspaces
                 .filter((item) => item.showcase)
                 .map((item) => (
@@ -190,6 +178,7 @@ export function Sidebar({
                     title={item.title}
                     onClick={() => openWorkspace(item.id)}
                   >
+                    {item.showcase === "decision" ? <BriefcaseBusiness size={15} aria-hidden="true" /> : <GraduationCap size={16} aria-hidden="true" />}
                     <span>{item.title}</span>
                   </button>
                 ))}
@@ -220,6 +209,20 @@ export function Sidebar({
                 <span className="account-meta" hidden={!sidebarExpanded}>
                   <strong>{account?.username || (guest ? "游客" : "周予安")}</strong>
                 </span>
+              </Button>
+            </SidebarTooltip>
+            <SidebarTooltip label={sidebarToggleLabel}>
+              <Button
+                isIconOnly
+                variant="ghost"
+                className="sidebar-collapse"
+                aria-label={sidebarToggleLabel}
+                aria-controls="workspace-sidebar"
+                aria-expanded={sidebarExpanded}
+                ref={sidebarToggleRef}
+                onPress={sidebarExpanded ? closeSidebar : openSidebar}
+              >
+                <SidebarToggleIcon size={18} aria-hidden="true" />
               </Button>
             </SidebarTooltip>
           </div>

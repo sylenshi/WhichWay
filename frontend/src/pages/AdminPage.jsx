@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { LayoutDashboard, ListTree, ScrollText, Settings, Timer, Users } from "lucide-react";
+import { LayoutDashboard, ListTree, ScrollText, Settings, ShieldCheck, Timer, Users } from "lucide-react";
 import { LogsSection } from "./admin/LogsSection.jsx";
 import { RunSection } from "./admin/RunSection.jsx";
 import { OverviewSection } from "./admin/OverviewSection.jsx";
@@ -58,6 +58,18 @@ export function AdminPage({ section = "overview", onSectionChange, runProps }) {
 
   return (
     <div className="admin-page">
+      <header className="admin-header">
+        <h1>
+          <ShieldCheck size={27} aria-hidden="true" />
+          管理后台
+          <span>{active.label}</span>
+        </h1>
+        {notice && (
+          <p className="admin-notice" role="status">
+            {notice}
+          </p>
+        )}
+      </header>
       <nav className="admin-tabs" aria-label="管理后台分区">
         {sections.map((item) => {
           const Icon = item.icon;
@@ -77,18 +89,6 @@ export function AdminPage({ section = "overview", onSectionChange, runProps }) {
       </nav>
 
       <div className="admin-workspace">
-        <header className="admin-header">
-          <div>
-            <p className="admin-eyebrow">管理后台</p>
-            <h1>{active.label}</h1>
-          </div>
-          {notice && (
-            <p className="admin-notice" role="status">
-              {notice}
-            </p>
-          )}
-        </header>
-
         {section === "overview" && <OverviewSection overview={overview} onRefresh={loadOverview} say={say} />}
         {section === "users" && (
           <UsersSection busy={busy} run={run} say={say} loadOverview={loadOverview} />

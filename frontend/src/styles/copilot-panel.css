@@ -11,7 +11,42 @@
 .project-chat-compose {
   flex: none;
   padding: 8px 12px 12px;
-  background: var(--paper);
+  background: transparent;
+}
+.decision-view .agent .pure-chat-scroll {
+  padding: 16px 12px 12px;
+  background: transparent;
+}
+.decision-view .agent .chat-message.assistant {
+  padding: 12px 12px 6px;
+  border-radius: 5px 16px 16px;
+  background: white;
+  border: 1px solid #e7e9f5;
+  box-shadow: 0 3px 12px #33347209;
+}
+.decision-view .agent .chat-message.user {
+  background: linear-gradient(110deg, #e4ecff, #eee9ff);
+  border: 1px solid #dee2fa;
+}
+.decision-view .agent .chat-who {
+  color: #584ab7;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+.agent .copilot-context-bar, .agent .chat-progress {
+  background: #f1efff;
+  border-color: #dcd8fc;
+  border-radius: 12px;
+  color: #5747b1;
+  overflow-wrap: anywhere;
+}
+.agent .copilot-context-bar button {
+  flex: none;
+  background: white;
+  border: 0;
+  padding: 6px;
+  color: inherit;
+  border-radius: 50%;
 }
 .copilot-status {
   margin: 0;
@@ -100,7 +135,7 @@
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--secondary);
+  color: #78809a;
 }
 .chat-reply-actions button:enabled:hover,
 .chat-reply-actions button[aria-pressed="true"] {

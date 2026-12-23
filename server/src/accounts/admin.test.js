@@ -102,6 +102,58 @@ test("admin api manages users, credits and system settings", async () => {
     const audit = await (await call("/orchestrate/admin/logs?kind=admin", { cookie: adminCookie })).json();
     assert.equal(audit.logs[0].action, "decision-view");
     assert.equal(audit.logs[0].username, "admin");
+
+    const save = (version, workspaces) => fetch(origin + "/orchestrate/account/data", {
+      method: "PUT", headers: { ...headers, Cookie: personCookie, "X-Whichway-Account": personId },
+      body: JSON.stringify({ version, snapshot: { workspace: { version: 12, workspaces } } }),
+    });
+    const deletedList = async () => (await call(decisions + "?status=用户已删除", { cookie: adminCookie })).json();
+    assert.equal((await save(0, [])).status, 409);
+    assert.equal((await deletedList()).total, 0);
+    const archivedDecision = { ...snapshot.workspace.workspaces[0], archived: true };
+    assert.equal((await save(1, [archivedDecision, { id: "b", title: "其他", archived: true }])).status, 200);
+    assert.equal((await deletedList()).total, 0);
+    assert.equal((await save(2, [])).status, 200);
+    const afterDelete = await (await call("/orchestrate/account/data", { cookie: personCookie })).json();
+    assert.deepEqual(afterDelete.snapshot.workspace.workspaces, []);
+    const deleted = await deletedList();
+    assert.equal(deleted.total, 2);
+    const retained = deleted.decisions.find(row => row.id === "a");
+    assert.equal(retained.title, "去杭州");
+    assert.equal(retained.chat, undefined);
+    const retainedPath = detailPath + "a&retainedId=" + retained.retainedId;
+    assert.equal((await call(retainedPath, { cookie: personCookie })).status, 403);
+    assert.equal((await call(detailPath + "b&retainedId=" + retained.retainedId, { cookie: adminCookie })).status, 404);
+    const retainedDetail = await (await call(retainedPath, { cookie: adminCookie })).json();
+    assert.deepEqual(retainedDetail.workspace.chat, detail.workspace.chat);
+    assert.ok(!JSON.stringify(retainedDetail).includes("secret"));
+    assert.equal((await save(3, [{ id: "a", title: "另一条决策" }])).status, 200);
+    assert.equal((await (await call(retainedPath, { cookie: adminCookie })).json()).workspace.title, "去杭州");
+    assert.equal((await (await call(detailPath + "a", { cookie: adminCookie })).json()).workspace.title, "另一条决策");
+
+    const feedback = "/orchestrate/admin/feedback";
+    const submit = (body, accountId = personId) => fetch(origin + "/orchestrate/account/feedback", {
+      method: "POST", headers: { ...headers, Cookie: personCookie, "X-Whichway-Account": accountId },
+      body: JSON.stringify(body),
+    });
+    assert.equal((await call(feedback)).status, 401);
+    assert.equal((await call(feedback, { cookie: personCookie })).status, 403);
+    assert.equal((await submit({ message: "跨账号" }, "other")).status, 409);
+    for (const body of [{ message: "  " }, { message: 1 }, { message: "字".repeat(10001) },
+      { message: "建议", diagnostics: {} }, { message: "建议", images: [] }]) {
+      assert.equal((await submit(body)).status, 400);
+    }
+    assert.equal((await submit({ message: "  建议\n保留换行  " })).status, 201);
+    const reports = await (await call(feedback + "?query=建议", { cookie: adminCookie })).json();
+    assert.equal(reports.total, 1);
+    assert.equal(reports.feedback[0].username, personData.account.username);
+    assert.equal(reports.feedback[0].message, "建议\n保留换行");
+    assert.ok(reports.feedback[0].createdAt > 0);
+    for (let i = 0; i < 20; i++) assert.equal((await submit({ message: String(i) })).status, 201);
+    const page2 = await (await call(feedback + "?query=PERSON&page=2", { cookie: adminCookie })).json();
+    assert.equal(page2.total, 21);
+    assert.deepEqual(page2.feedback, reports.feedback);
+
     const overview = await (await call("/orchestrate/admin/overview", { cookie: adminCookie })).json();
     assert.equal(overview.users, 2);
     assert.equal(overview.settings.initialCredits, 2000);

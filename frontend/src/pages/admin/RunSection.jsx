@@ -14,7 +14,7 @@ export function RunSection({ run, saved, workspaces, open }) {
         <div>
           <h2>多轮决策跑测</h2>
         </div>
-        <button type="button" disabled={run.running} onClick={run.start}>
+        <button className="admin-primary" type="button" disabled={run.running} onClick={run.start}>
           {run.running ? "正在跑测…" : "开始跑测"}
         </button>
       </div>
@@ -97,7 +97,15 @@ export function RunSection({ run, saved, workspaces, open }) {
           </div>
         </>
       ) : (
-        <p className="run-summary">{scenarios.map((s) => s.name).join(" · ")}</p>
+        <ol className="run-scenarios">
+          {scenarios.map(({ name, turns }, index) => (
+            <li key={name}>
+              <span>{String(index + 1).padStart(2, "0")}</span>
+              {name}
+              <small>{turns.length} 轮</small>
+            </li>
+          ))}
+        </ol>
       )}
     </section>
   );

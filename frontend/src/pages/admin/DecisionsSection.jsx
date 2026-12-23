@@ -7,7 +7,7 @@ import { workspaceAtDecision } from "../../lib/decision-history.js";
 import { reducer } from "../../state/index.js";
 import { adminFetch, formatTime } from "./shared.js";
 
-const statuses = ["前期梳理", "进行中", "已生成纪要", "已完成", "已归档"];
+const statuses = ["前期梳理", "进行中", "已生成纪要", "已完成", "已归档", "用户已删除"];
 
 class PreviewBoundary extends Component {
   state = { failed: false };
@@ -62,6 +62,7 @@ function Detail({ item, back }) {
   useEffect(() => {
     const controller = new AbortController();
     const params = new URLSearchParams({ accountId: item.accountId, id: item.id });
+    if (item.retainedId) params.set("retainedId", item.retainedId);
     adminFetch("/decisions?" + params, { signal: controller.signal })
       .then(data => { if (!controller.signal.aborted) setWorkspace(data.workspace); })
       .catch(err => { if (!controller.signal.aborted) setError(err.message); });
@@ -122,7 +123,7 @@ export function DecisionsSection() {
           <thead><tr><th>用户</th><th>决策名称</th><th>状态</th><th>更新时间</th></tr></thead>
           <tbody>
             {data?.decisions.map(row => (
-              <tr key={row.accountId + ":" + row.id}>
+              <tr key={row.retainedId ? "deleted:" + row.retainedId : row.accountId + ":" + row.id}>
                 <td>{row.username}</td>
                 <td><button className="decision-link" onClick={() => setItem(row)}>{row.title}</button></td>
                 <td>{row.status}</td>

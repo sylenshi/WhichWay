@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Compass } from "lucide-react";
 import scenarioIllustrations from "../assets/decision-scenario-illustrations.jpg";
 import "./scenario-carousel.css";
 
@@ -89,12 +89,29 @@ export function DecisionScenarioCarousel({ onStart }) {
   };
 
   return (
-    <section className="scenario-carousel" aria-label="决策场景">
+    <section className="home-section scenario-carousel" aria-labelledby="home-scenes-title">
+      <div className="home-section-head">
+        <h2 id="home-scenes-title">
+          <Compass size={21} aria-hidden="true" />
+          从这些场景开始
+        </h2>
+        <span className="home-muted">选个问题，试着聊聊</span>
+        {!(edges.start && edges.end) && (
+          <div className="scenario-controls">
+            <button type="button" disabled={edges.start} aria-label="向左查看更多决策场景" onClick={() => scroll(-1)}>
+              <ChevronLeft size={16} aria-hidden="true" />
+            </button>
+            <button type="button" disabled={edges.end} aria-label="向右查看更多决策场景" onClick={() => scroll(1)}>
+              <ChevronRight size={16} aria-hidden="true" />
+            </button>
+          </div>
+        )}
+      </div>
       <div className="scenario-carousel-track" ref={trackRef}>
         {decisionScenarios.map((theme) => (
-          <article key={theme.name} className="scenario-card">
-            <div className={`scenario-card-cover scenario-card-${theme.tint}`}>
-              <h2>{theme.name}</h2>
+          <article key={theme.name} className={`scenario-card scenario-card-${theme.tint}`}>
+            <div className="scenario-card-cover">
+              <h3>{theme.name}</h3>
               <span
                 className="scenario-card-art"
                 aria-hidden="true"
@@ -109,7 +126,7 @@ export function DecisionScenarioCarousel({ onStart }) {
                 <li key={label}>
                   <button type="button" onClick={() => onStart(prompt)}>
                     {label}
-                    <ChevronRight size={12} aria-hidden="true" />
+                    <ChevronRight size={14} aria-hidden="true" />
                   </button>
                 </li>
               ))}
@@ -117,26 +134,6 @@ export function DecisionScenarioCarousel({ onStart }) {
           </article>
         ))}
       </div>
-      {!edges.start && (
-        <button
-          type="button"
-          className="scenario-carousel-arrow is-prev"
-          aria-label="向左查看更多决策场景"
-          onClick={() => scroll(-1)}
-        >
-          <ChevronLeft size={16} />
-        </button>
-      )}
-      {!edges.end && (
-        <button
-          type="button"
-          className="scenario-carousel-arrow is-next"
-          aria-label="向右查看更多决策场景"
-          onClick={() => scroll(1)}
-        >
-          <ChevronRight size={16} />
-        </button>
-      )}
     </section>
   );
 }

@@ -1,9 +1,9 @@
 .memory-evolution,
 .memory-dialog {
-  --memory-ink: #171717;
-  --memory-muted: #5e5e60;
-  --memory-line: #e4e4e4;
-  --memory-subtle: #f4f4f4;
+  --memory-ink: #20273f;
+  --memory-muted: #636e89;
+  --memory-line: #e4e6f1;
+  --memory-subtle: #f5f6fd;
 }
 .memory-evolution {
   max-width: 1116px;
@@ -13,13 +13,12 @@
   container-type: inline-size;
 }
 .memory-page-header {
-  padding: 22px 0 16px;
+  padding: 26px 0 20px;
 }
-.body:has(> .sidebar.is-collapsed) .memory-page-header {
-  padding-inline-start: 38px;
-}
-.left-collapsed .memory-page-header {
-  padding-inline-start: 36px;
+.memory-page-header h1 svg {
+  color: #6153cb;
+  width: 26px;
+  height: 26px;
 }
 .memory-page-header h1,
 .memory-section-header h2 {
@@ -31,23 +30,24 @@
   font-weight: 650;
 }
 .memory-page-header h1 {
-  font-size: 19px;
+  font-size: 25px;
 }
 .memory-evolution button:focus-visible {
   outline-color: var(--memory-muted);
 }
 .memory-section {
-  --memory-banner: #ebe4f6;
+  --memory-banner: linear-gradient(110deg, #f3eeff, #e8e0fc);
   --memory-icon: #58417c;
   --memory-icon-bg: #f6f1fc;
   overflow: hidden;
   margin: 0 0 20px;
   border: 1px solid var(--border-soft);
-  border-radius: 16px;
+  border-radius: 20px;
   background: var(--paper);
+  box-shadow: 0 4px 16px #32386e0d;
 }
 .memory-section.resume-import {
-  --memory-banner: #deebf6;
+  --memory-banner: linear-gradient(110deg, #eaf5ff, #d9e8ff);
   --memory-icon: #315672;
   --memory-icon-bg: #f0f7fd;
 }
@@ -114,7 +114,7 @@
   gap: 6px;
   padding: 6px 12px;
   border: 1px solid var(--memory-line);
-  border-radius: 7px;
+  border-radius: 12px;
   background: var(--paper);
   color: var(--memory-ink);
   font-size: 13px;
@@ -135,13 +135,13 @@
 .memory-dialog .memory-primary,
 .memory-dialog .memory-actions .memory-primary:not(.confirmation-danger) {
   border-color: transparent;
-  background: var(--memory-ink);
+  background: var(--brand-gradient);
   color: #fff;
 }
 .memory-evolution .memory-actions .memory-primary:hover:enabled,
 .memory-dialog .memory-primary:hover:enabled,
 .memory-dialog .memory-actions .memory-primary:not(.confirmation-danger):hover:enabled {
-  background: #363636;
+  background: #5648c8;
 }
 .memory-evolution .memory-actions .memory-primary:disabled,
 .memory-dialog .memory-actions .memory-primary:disabled {
@@ -200,9 +200,9 @@
   justify-items: center;
   gap: 7px;
   padding: 18px 12px;
-  border: 1px dashed var(--border-soft);
+  border: 1px dashed #d8dcf4;
   border-radius: 12px;
-  background: var(--canvas-bg);
+  background: #f9faff;
   color: var(--memory-muted);
   font-size: 13px;
   line-height: 1.6;
@@ -474,10 +474,6 @@
 }
 .decision-memory-trigger:disabled {
   opacity: 0.65;
-}
-.cabin-dock > .decision-memory-trigger {
-  display: flex;
-  margin: 0 auto 8px;
 }
 .page-heading.compact > .decision-memory-trigger {
   margin-inline-start: auto;

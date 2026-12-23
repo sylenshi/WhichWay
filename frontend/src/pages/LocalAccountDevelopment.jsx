@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import App from "../app/App.jsx";
 import { LoginPreview } from "./LoginPreview.jsx";
 import { sessionExpiredEvent } from "../lib/authenticated-fetch.js";
+import { createSaveQueue, enqueueSnapshot, requeueFailedSnapshot } from "../account/snapshot-queue.js";
 import "./local-account-development.css";
 
 async function api(basePath, action, { method = "GET", body, accountId } = {}) {
@@ -27,11 +28,11 @@ export function LocalAccountDevelopment() {
   const [error, setError] = useState("");
   const [saveError, setSaveError] = useState(null);
   const [authPending, setAuthPending] = useState(false);
-  const saveState = useRef({ version: 0, pending: null, request: null, failed: false });
+  const saveState = useRef(createSaveQueue());
 
   async function load() {
     const result = await api(basePath, "data");
-    saveState.current = { version: result?.version || 0, pending: null, request: null, failed: false };
+    saveState.current = createSaveQueue(result?.version);
     setData(result);
   }
 
@@ -45,7 +46,7 @@ export function LocalAccountDevelopment() {
   useEffect(() => {
     const checkPending = (event) => {
       const { pending, request } = saveState.current;
-      if (pending || request) event.preventDefault();
+      if (pending.length || request) event.preventDefault();
     };
     window.addEventListener("beforeunload", checkPending);
     return () => window.removeEventListener("beforeunload", checkPending);
@@ -53,7 +54,7 @@ export function LocalAccountDevelopment() {
 
   const accountId = data?.account.id;
   const endSession = useCallback(() => {
-    saveState.current = { version: 0, pending: null, request: null, failed: false };
+    saveState.current = createSaveQueue();
     setSaveError(null);
     setError("当前登录已失效，请重新登录。");
     setData(null);
@@ -99,14 +100,13 @@ export function LocalAccountDevelopment() {
   const save = useCallback(
     (snapshot) => {
       const queue = saveState.current;
-      queue.pending = snapshot;
+      if (snapshot) enqueueSnapshot(queue.pending, snapshot);
       if (queue.failed) return false;
       if (queue.request) return queue.request;
       queue.request = (async () => {
         try {
-          while (queue.pending) {
-            const latest = queue.pending;
-            queue.pending = null;
+          while (queue.pending.length) {
+            const latest = queue.pending.shift();
             try {
               const { version } = await api(basePath, "data", {
                 method: "PUT",
@@ -119,7 +119,7 @@ export function LocalAccountDevelopment() {
                 endSession();
                 break;
               }
-              queue.pending ??= latest;
+              requeueFailedSnapshot(queue.pending, latest);
               queue.failed = true;
               const message = failure.message === "Failed to fetch" ? "连接失败，请重试保存。" : failure.message;
               setSaveError({ message, canRetry: ![401, 409].includes(failure.status) });
@@ -151,6 +151,15 @@ export function LocalAccountDevelopment() {
       workspace: latest.snapshot?.workspace,
       accept: () => { queue.version = latest.version; },
     };
+  }
+
+  async function submitFeedback(message) {
+    try {
+      await api(basePath, "feedback", { method: "POST", body: { message }, accountId });
+    } catch (failure) {
+      if (failure.status === 401) endSession();
+      throw failure;
+    }
   }
 
   async function logout() {
@@ -236,6 +245,7 @@ export function LocalAccountDevelopment() {
           onAccountLogout={logout}
           onAccountRefresh={refreshAccount}
           onAccountAvatarChange={changeAvatar}
+          onFeedback={submitFeedback}
         />
         {(saveError || error) && (
           <div className="local-account-error" role="alert">
@@ -247,7 +257,7 @@ export function LocalAccountDevelopment() {
                   const queue = saveState.current;
                   queue.failed = false;
                   setSaveError(null);
-                  save(queue.pending);
+                  save();
                 }}
               >
                 重试保存

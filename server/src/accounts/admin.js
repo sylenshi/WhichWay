@@ -84,6 +84,18 @@ export function createAdminApi({ db, billing, audit, readBody, adminUsername }) 
     jsonReply(res, 200, { users });
   }
 
+  function listFeedback(res, params) {
+    const query = (params.get("query") || "").trim().toLowerCase();
+    const from = `FROM user_feedback f JOIN accounts a ON a.id = f.account_id
+      WHERE instr(a.username, ?) > 0 OR instr(lower(f.message), ?) > 0`;
+    const { total } = db.prepare("SELECT COUNT(*) AS total " + from).get(query, query);
+    const pages = Math.max(1, Math.ceil(total / 20));
+    const page = Math.min(pages, Math.max(1, Math.trunc(Number(params.get("page"))) || 1));
+    const feedback = db.prepare(`SELECT f.id, a.username, f.message, f.created_at AS createdAt
+      ${from} ORDER BY f.id DESC LIMIT 20 OFFSET ?`).all(query, query, (page - 1) * 20);
+    jsonReply(res, 200, { feedback, total, page, pages });
+  }
+
   function userEvents(res, id) {
     const user = userRow(id);
     if (!user) return err(res, 404, "用户不存在。");
@@ -312,10 +324,11 @@ export function createAdminApi({ db, billing, audit, readBody, adminUsername }) 
       const params = url.searchParams;
       if (!params.has("id")) return jsonReply(res, 200, decisionList(db, params));
       const accountId = params.get("accountId");
-      const workspace = decisionDetail(db, accountId, params.get("id"));
-      if (!workspace) return err(res, 404, "该决策不存在或已删除。");
+      const retainedId = params.get("retainedId");
+      const workspace = decisionDetail(db, accountId, params.get("id"), retainedId);
+      if (!workspace) return err(res, 404, "该决策不存在。");
       recordAudit({ req, accountId: account.id, kind: "admin", action: "decision-view",
-        detail: { accountId, workspaceId: workspace.id } });
+        detail: { accountId, workspaceId: workspace.id, retainedId } });
       return jsonReply(res, 200, { workspace });
     }
     if (isGet && segments.length === 1 && segments[0] === "usage") return usage(res, url.searchParams);
@@ -329,6 +342,7 @@ export function createAdminApi({ db, billing, audit, readBody, adminUsername }) 
       if (req.method === "POST") return updateSettings(req, res);
     }
     if (isGet && segments[0] === "users" && segments.length === 1) return listUsers(res, url.searchParams);
+    if (isGet && segments[0] === "feedback" && segments.length === 1) return listFeedback(res, url.searchParams);
     if (isGet && segments[0] === "users" && segments[2] === "events") return userEvents(res, segments[1]);
     if (req.method === "POST" && segments[0] === "users" && segments.length === 3) {
       const [, id, action] = segments;

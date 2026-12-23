@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
 import { initialState, freshDemoState, productState, reducer } from "./state/index.js";
 import { workspaceAtDecision } from "./lib/decision-history.js";
+import { createConversationDraft } from "./state/workspace.js";
 
 let server,
   App,
@@ -313,6 +314,35 @@ test("the preset comparison keeps saved supplementary boards behind a disclosure
   assert.ok(fresh.includes("重复的摘要"));
 });
 
+test("the welcome screen keeps the prefilled question editable until the first turn", () => {
+  const workspace = createConversationDraft();
+  const initialMessage = "读研还是直接就业？";
+  const draft = render(Icebreaker, { workspace, initialMessage });
+  assert.match(draft, /class="chat-cabin is-welcome"/);
+  assert.match(draft, /<textarea[^>]*>读研还是直接就业？<\/textarea>/);
+  assert.match(draft, /aria-label="上传文档"/);
+  assert.match(draft, /aria-label="发送"/);
+  workspace.chat.push({ id: "first", who: "you", text: initialMessage });
+  const conversation = render(Icebreaker, { workspace, busy: true });
+  assert.doesNotMatch(conversation, /is-welcome/);
+  assert.match(conversation, /正在整理…/);
+  assert.match(conversation, /读研还是直接就业？/);
+});
+
+test("both read-only conversations show the reason without offering a message field", () => {
+  for (const Component of [Icebreaker, Companion]) {
+    const workspace = createConversationDraft();
+    workspace.showcase = Component === Icebreaker ? "conversation" : "decision";
+    const example = render(Component, { workspace, readOnly: true });
+    const archived = render(Component, { workspace: { ...workspace, archived: true }, readOnly: true });
+    assert.match(example, /真实跑测节选 · 只读/);
+    assert.match(archived, /已归档，不能继续对话/);
+    for (const html of [example, archived]) {
+      assert.doesNotMatch(html, /<textarea|aria-label="上传文档"|aria-label="发送"/);
+    }
+  }
+});
+
 test("demo inputs expose no scripted answers or one-click user replies", () => {
   for (const workspace of freshDemoState().workspaces) {
     const html = workspace.formed
@@ -418,9 +448,19 @@ test("the expanded desktop sidebar shows the main destinations and both decision
   assert.match(html, /aria-label="归档「[^」]+」"/);
   assert.doesNotMatch(html, /aria-label="(?:最近|分组|置顶|更多操作：[^"\n]*)"|>资料库<\/span>/);
   assert.match(html, /aria-label="收起左侧栏" aria-expanded="true" aria-controls="workspace-sidebar"/);
+  assert.match(html, /class="account-footer"[\s\S]*aria-label="账户菜单"[\s\S]*aria-label="收起左侧栏"/);
   assert.match(html, /class="account-meta"><strong>周予安<\/strong><\/span>/);
   assert.ok(!html.includes("个人账户"));
   assert.doesNotMatch(html, /aria-label="通知"|消息中心|积分/);
+});
+
+test("feedback only accepts text and administrators can open the feedback list from users", async () => {
+  const { FeedbackDialog } = await server.ssrLoadModule("/src/account/FeedbackDialog.jsx");
+  const dialog = render(FeedbackDialog, {});
+  assert.match(dialog, /<textarea[^>]+aria-label="反馈内容"/);
+  assert.doesNotMatch(dialog, /<input|上传日志|添加图片/);
+  assert.match(render(AdminPage, { section: "users" }), /用户反馈/);
+  assert.match(render(AdminPage, { section: "decisions" }), /用户已删除/);
 });
 
 test("historical and hover details expose complete evidence with no editing controls", () => {

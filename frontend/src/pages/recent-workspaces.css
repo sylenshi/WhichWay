@@ -152,8 +152,8 @@
   padding: 24px;
   background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: 12px;
-  box-shadow: 0 12px 48px #0002;
+  border-radius: 18px;
+  box-shadow: 0 12px 48px #35326d24;
 }
 .recent-dialog::backdrop {
   background: #0f172a45;
@@ -192,8 +192,8 @@
 }
 .recent-dialog-actions .primary-button {
   color: var(--accent-foreground);
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--brand-gradient);
+  border-color: transparent;
 }
 .recent-dialog-actions .primary-button:disabled {
   opacity: 0.45;

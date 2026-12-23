@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, ScrollShadow } from "@heroui/react";
 import { PanelRight, X } from "lucide-react";
+import { Xiaojing } from "../components/Xiaojing.jsx";
 import brandIcon from "../assets/whichway-symbol.png";
 import { SentDocument, documentOnlyMessage } from "../documents/DocumentAttachment.jsx";
 import { InlineCitations } from "../documents/SourceLibrary.jsx";
@@ -53,7 +54,7 @@ export function Companion({
     <>
       <div className="agent-head">
         <div className="agent-heading">
-          <span className="agent-accent" aria-hidden="true" />
+          <Xiaojing />
           <strong>小径</strong>
           <span>决策 Copilot</span>
         </div>

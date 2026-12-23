@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
+import { MessageSquareText } from "lucide-react";
 import { AccountDetailsDialog } from "../../account/AccountDetailsDialog.jsx";
+import { FeedbackList } from "./FeedbackList.jsx";
 import {
   adminFetch,
   eventKindLabels,
@@ -12,6 +14,7 @@ export function UsersSection({ busy, run, say, loadOverview }) {
   const [users, setUsers] = useState(null);
   const [query, setQuery] = useState("");
   const [dialog, setDialog] = useState(null);
+  const [showFeedback, setShowFeedback] = useState(false);
 
   const loadUsers = useCallback(async (search) => {
     const suffix = search ? `?query=${encodeURIComponent(search)}` : "";
@@ -57,6 +60,8 @@ export function UsersSection({ busy, run, say, loadOverview }) {
       setDialog({ type: "events", user, events: data.events });
     });
 
+  if (showFeedback) return <FeedbackList onBack={() => setShowFeedback(false)} />;
+
   return (
     <section className="admin-card" aria-labelledby="admin-users">
       <div className="admin-card-heading">
@@ -64,6 +69,9 @@ export function UsersSection({ busy, run, say, loadOverview }) {
           <h2 id="admin-users">用户管理</h2>
           <p>搜索账号，调整积分、角色或封禁状态。</p>
         </div>
+        <button type="button" className="admin-feedback-link" onClick={() => setShowFeedback(true)}>
+          <MessageSquareText size={16} aria-hidden="true" />用户反馈
+        </button>
       </div>
       <form
         className="admin-search"

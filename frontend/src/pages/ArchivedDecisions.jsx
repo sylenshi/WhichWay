@@ -32,7 +32,7 @@ function DeleteTaskDialog({ task, onCancel, onConfirm }) {
       }}
     >
       <h2 id="delete-task-title">删除决策</h2>
-      <p id="delete-task-description">「{task.title}」及其项目资料将被永久删除。确认删除吗？</p>
+      <p id="delete-task-description">「{task.title}」及其项目资料将从你的账号中删除，无法恢复。管理员仍可只读查看决策记录。确认删除吗？</p>
       <footer className="confirmation-actions">
         <button type="button" autoFocus onClick={onCancel}>
           取消
@@ -66,7 +66,7 @@ function ClearAllDialog({ count, onCancel, onConfirm }) {
       }}
     >
       <h2 id="clear-all-title">清理归档</h2>
-      <p id="clear-all-description">全部 {count} 项已归档决策及其项目资料将被永久删除。确认清理吗？</p>
+      <p id="clear-all-description">全部 {count} 项已归档决策及其项目资料将从你的账号中删除，无法恢复。管理员仍可只读查看决策记录。确认清理吗？</p>
       <footer className="confirmation-actions">
         <button type="button" autoFocus onClick={onCancel}>
           取消

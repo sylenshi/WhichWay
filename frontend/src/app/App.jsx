@@ -92,6 +92,7 @@ function App({
   onAccountLogout,
   onAccountRefresh,
   onAccountAvatarChange,
+  onFeedback,
   latestForRun,
 } = {}) {
   const sessionRoute = useRef(null);
@@ -128,7 +129,8 @@ function App({
       /* 存储不可用时仍允许展开和收起侧栏。 */
     }
   }, [desktopSidebarOpen]);
-  const [right, setRight] = useState(true);
+  const [desktopRight, setDesktopRight] = useState(true);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const showcasesHeadingId = useId();
   const recentHeadingId = useId();
   const [view, setView] = useState(() =>
@@ -161,10 +163,15 @@ function App({
     return () => window.removeEventListener("resize", updateWidth);
   }, []);
   const compactSidebar = windowWidth <= SIDEBAR_OVERLAY_MAX_WIDTH;
+  const right = compactSidebar ? drawerOpen : desktopRight;
+  const setRight = compactSidebar ? setDrawerOpen : setDesktopRight;
   const sidebarExpanded = compactSidebar ? compactSidebarOpen : desktopSidebarOpen;
   const sidebarOverlayOpen = compactSidebar && compactSidebarOpen;
   useEffect(() => {
-    if (!compactSidebar) setCompactSidebarOpen(false);
+    if (!compactSidebar) {
+      setCompactSidebarOpen(false);
+      setDrawerOpen(false);
+    }
   }, [compactSidebar]);
   const leftPaneBounds = {
     ...LEFT_PANE,
@@ -211,7 +218,8 @@ function App({
     setSelection(null);
     setSelectedNodeId(null);
     setView(nextView);
-    setRight(true);
+    setDesktopRight(true);
+    setDrawerOpen(false);
   };
 
   const navigate = (nextView, { replace = false } = {}) => {
@@ -441,7 +449,7 @@ function App({
       workspace?.formed &&
       (type === "REQUEST_RESEARCH" || (type === "SEND_CHAT" && payload?.advice))
     ) {
-      setRight(true);
+      if (!compactSidebar) setDesktopRight(true);
     }
     if (type === "OPEN_PANEL") {
       const last = workspace?.chat?.findLast(({ who }) => who === "you");
@@ -915,7 +923,7 @@ function App({
                   selection={selection}
                   onSelect={(s) => {
                     setSelection(s);
-                    if (s) setRight(true);
+                    if (s && !compactSidebar) setDesktopRight(true);
                   }}
                   send={send}
                 />
@@ -1029,13 +1037,7 @@ function App({
         />
       )}
       {accountDialog === "feedback" && (
-        <FeedbackDialog
-          onClose={closeAccountDialog}
-          onSaved={() => {
-            closeAccountDialog();
-            toast.success("反馈已保存在当前浏览器");
-          }}
-        />
+        <FeedbackDialog onClose={closeAccountDialog} onSubmitFeedback={onFeedback} />
       )}
       <div className="archive-complete" role="status">
         {archiveNotice && (

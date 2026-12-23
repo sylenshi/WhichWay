@@ -5,6 +5,7 @@
 :root {
   --font-sans: "Microsoft YaHei", "PingFang SC", sans-serif;
   --font-reading: "SimSun", "Songti SC", serif;
+  --brand-gradient: linear-gradient(110deg, #426aea, #7953dc);
   /* 自定义样式沿用旧变量名，统一改指 HeroUI 语义 token。
      与 HeroUI 同名的 --surface/--foreground/--accent/--muted 不再自定义，
      避免覆盖组件库或形成循环引用。 */
@@ -138,16 +139,15 @@ button:disabled {
 }
 
 .sidebar {
-  --sidebar-background: #fff;
-  --sidebar-divider: #ebedf2;
-  --sidebar-icon: #555a68;
-  --sidebar-hover: #f5f6fa;
-  --sidebar-pressed: #eae9f6;
-  --sidebar-selection: #f0eefb;
-  --sidebar-accent: #483d86;
+  --sidebar-background: linear-gradient(170deg, #fff, #f7f8ff 65%, #eef1ff);
+  --sidebar-divider: #e3e7f5;
+  --sidebar-icon: #646f8e;
+  --sidebar-hover: #eaeefd;
+  --sidebar-pressed: #e2e5fc;
+  --sidebar-selection: #e6e6fc;
+  --sidebar-accent: #5041ad;
   --sidebar-focus: #6557a4;
-}
-.sidebar {
+  isolation: isolate;
   width: var(--sidebar-width);
   flex: none;
   position: relative;
@@ -157,6 +157,17 @@ button:disabled {
   flex-direction: column;
   padding: 8px 12px 14px;
   overflow: hidden;
+}
+.sidebar:not(.is-collapsed)::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: auto 0 50px;
+  height: min(28%, 230px);
+  background: url("../assets/home-landscape.jpg") 8% bottom / cover no-repeat;
+  mask-image: linear-gradient(transparent, black 76%);
+  opacity: .42;
+  pointer-events: none;
 }
 .sidebar-navigation {
   flex: none;
@@ -174,20 +185,23 @@ button:disabled {
 }
 .sidebar-brand {
   display: flex;
+  justify-content: center;
   align-items: center;
-  gap: 8px;
-  margin: 0 2px 10px;
-  border-bottom: 1px solid var(--sidebar-divider);
+  margin: 3px 0 10px;
   flex: none;
 }
 .sidebar-collapse {
+  display: flex;
   flex: none;
-  width: 32px;
-  height: 32px;
-  border: 1px solid var(--sidebar-divider);
-  border-radius: 8px;
-  background: var(--sidebar-background);
-  color: var(--sidebar-icon);
+  justify-content: center;
+  width: 34px;
+  min-width: 0;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 11px;
+  background: #f1f1ff;
+  color: #574cc4;
 }
 .sidebar :is(button, [role="separator"], .sidebar-section-heading):focus-visible,
 .sidebar-collapse:focus-visible {
@@ -210,25 +224,34 @@ button:disabled {
 }
 .sidebar-actions .nav-item {
   justify-content: flex-start;
-  min-height: 38px;
+  min-height: 40px;
   font-size: 14px;
+  border-radius: 12px;
+  color: #3c465e;
 }
 .sidebar-actions .nav-item > svg {
   flex: none;
   color: var(--sidebar-icon);
 }
-.sidebar .nav-item.active,
-.sidebar-actions .nav-item.active > svg {
+.sidebar .nav-item.active {
   color: var(--sidebar-accent);
+}
+.sidebar .sidebar-actions .nav-item.active {
+  background: linear-gradient(110deg, #486eee, #7854da);
+  color: #fff;
+  box-shadow: 0 3px 9px #5149c422;
+}
+.sidebar-actions .nav-item.active > svg {
+  color: inherit;
+}
+.sidebar .sidebar-actions .nav-item.active:active {
+  background: #5648c0;
 }
 .sidebar.is-collapsed {
   padding-inline: 5px;
 }
 .sidebar.is-collapsed .sidebar-brand {
-  flex-direction: column;
-  gap: 4px;
-  margin-inline: 0;
-  padding-bottom: 8px;
+  min-height: 55px;
 }
 .sidebar.is-collapsed .brand {
   flex: none;
@@ -331,7 +354,7 @@ button:disabled {
   font-weight: 600;
 }
 .sidebar-section-heading > svg {
-  color: var(--sidebar-icon);
+  color: #715dcc;
 }
 .sidebar-section-list {
   display: flex;
@@ -346,6 +369,21 @@ button:disabled {
   padding-inline-start: 7px;
   color: #48484d;
   font-size: 13px;
+}
+.sidebar-examples {
+  margin-left: 5px;
+  border: 0;
+}
+.sidebar-examples .workspace-item {
+  gap: 8px;
+  border-radius: 10px;
+  padding-left: 10px;
+}
+.sidebar-examples svg {
+  flex: none;
+}
+.sidebar-examples .workspace-item:not(.active) svg {
+  color: #868eb0;
 }
 .folder-row {
   display: flex;
@@ -523,6 +561,7 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 4px;
+  background: rgb(255 255 255 / 84%);
   margin: 0 -12px -14px;
   padding: 7px 12px;
   border-top: 1px solid var(--sidebar-divider);
@@ -553,7 +592,7 @@ button:disabled {
   color: var(--sidebar-icon, var(--ink));
 }
 .sidebar.is-collapsed .account-footer {
-  flex-direction: column;
+  flex-direction: column-reverse;
   margin-inline: -5px;
   padding-inline: 5px;
 }
@@ -563,6 +602,10 @@ button:disabled {
   width: 44px;
   min-height: 44px;
   padding: 0;
+}
+.main:has(> .admin-page, > .memory-evolution) {
+  background: linear-gradient(#f8f9fe52, #f8f9fe 310px),
+    url("../assets/home-landscape.jpg") center top / max(100%, 960px) auto no-repeat, #f8f9fe;
 }
 .account-popover {
   position: fixed;
@@ -574,9 +617,9 @@ button:disabled {
   overflow: auto;
   padding: 6px;
   border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--paper);
-  box-shadow: 0 8px 28px #17263a20;
+  border-radius: 17px;
+  background: white;
+  box-shadow: 0 10px 34px #37326524;
 }
 .account-popover.from-sidebar-rail {
   inset-inline-start: calc(var(--sidebar-rail-width) + 8px);
@@ -589,8 +632,9 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 8px 12px;
-  border-bottom: 1px solid var(--line);
+  padding: 12px;
+  border-radius: 12px;
+  background: linear-gradient(115deg, #ebf0ff, #f3efff);
 }
 .account-popover-profile .account-avatar {
   width: 34px;
@@ -618,8 +662,12 @@ button:disabled {
   text-align: left;
   font-size: 13px;
 }
+.account-popover-actions svg {
+  color: #786ccd;
+}
 .account-popover-actions button:hover {
-  background: var(--surface-tertiary);
+  background: #f3f4fe;
+  color: #5546bd;
 }
 .account-popover-actions .account-popover-last {
   margin-top: 4px;
@@ -637,10 +685,10 @@ button:disabled {
   padding: clamp(14px, 4vw, 24px);
   overflow: auto;
   border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow: 0 16px 44px #17263a22;
+  border-radius: 20px;
+  background: linear-gradient(#f4f5ff, white 82px);
+  color: #20273f;
+  box-shadow: 0 18px 62px #211d4a2b;
 }
 .feedback-dialog::backdrop,
 .confirmation-dialog::backdrop {
@@ -858,7 +906,8 @@ button:disabled {
   background: var(--surface-tertiary);
 }
 .archived-task-empty {
-  padding: 32px 16px;
+  padding: 46px 16px;
+  background: linear-gradient(#ffffffad, #f6f6ffd9), url("../assets/home-landscape.jpg") center / cover;
   text-align: center;
   color: var(--secondary);
   font-size: 13px;
@@ -907,7 +956,12 @@ button:disabled {
   min-height: 100dvh;
   place-items: center;
   padding: 64px 20px 36px;
-  background: var(--canvas-bg);
+  background: linear-gradient(#f8f9fe22, #f8f9fe44), url("../assets/home-landscape.jpg") center / cover;
+  --ink: #20273f;
+  --secondary: #636e89;
+  --line: #e1e5f2;
+  --focus-blue: #6653d6;
+  --focus-blue-ink: #5443be;
 }
 .login-preview-back {
   position: absolute;
@@ -919,8 +973,8 @@ button:disabled {
   min-height: 36px;
   padding: 6px 10px;
   border: 0;
-  border-radius: 7px;
-  background: transparent;
+  border-radius: 22px;
+  background: #ffffffde;
   color: var(--secondary);
   font-size: 13px;
 }
@@ -929,12 +983,12 @@ button:disabled {
   color: var(--ink);
 }
 .login-preview-card {
-  width: min(100%, 382px);
+  width: min(100%, 414px);
   padding: clamp(26px, 7vw, 44px) clamp(22px, 8vw, 46px) 38px;
-  border: 1px solid var(--hairline);
-  border-radius: 16px;
-  background: var(--paper);
-  box-shadow: 0 14px 42px #17263a0c;
+  border: 1px solid white;
+  border-radius: 26px;
+  background: #ffffffed;
+  box-shadow: 0 16px 55px #4336871a;
   text-align: center;
 }
 .login-preview-brand {
@@ -963,21 +1017,24 @@ button:disabled {
 .login-auth-switch {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin: 18px 0 14px;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 13px;
+  background: #f1f3fc;
+  margin: 22px 0 18px;
 }
 .login-auth-switch button {
   min-height: 36px;
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: 8px;
   background: transparent;
   color: var(--secondary);
   font-size: 13px;
 }
 .login-auth-switch button[aria-selected="true"] {
-  border-color: var(--focus-blue);
-  background: var(--focus-blue);
-  color: #fff;
+  box-shadow: 0 2px 8px #493e8214;
+  background: white;
+  color: var(--focus-blue-ink);
   font-weight: 600;
 }
 .login-auth-form {
@@ -1006,10 +1063,10 @@ button:disabled {
 }
 .login-auth-submit {
   min-height: 40px;
-  margin-top: 6px;
+  margin-top: 12px;
   border: 0;
-  border-radius: 8px;
-  background: var(--focus-blue);
+  border-radius: 22px;
+  background: var(--brand-gradient);
   color: #fff;
   font-size: 13px;
   font-weight: 600;
@@ -1041,7 +1098,6 @@ button:disabled {
   background: var(--focus-blue-soft);
 }
 .feedback-header,
-.feedback-editor-tools,
 .feedback-footer {
   display: flex;
   align-items: center;
@@ -1077,53 +1133,9 @@ button:disabled {
 .feedback-editor textarea:focus-visible {
   outline: none;
 }
-.feedback-editor-tools {
-  padding: 8px;
-}
-.feedback-editor-tools > span {
+.feedback-footer > span {
   font-size: 12px;
   color: var(--muted);
-}
-.feedback-images {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 0 8px 6px;
-}
-.feedback-image {
-  position: relative;
-  width: 52px;
-  height: 52px;
-}
-.feedback-image img {
-  width: 100%;
-  height: 100%;
-  border-radius: 5px;
-  object-fit: cover;
-}
-.feedback-image button {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  display: grid;
-  place-items: center;
-  padding: 2px;
-  border: 0;
-  border-radius: 4px;
-  background: var(--paper);
-}
-.feedback-diagnostics {
-  display: flex;
-  align-items: flex-start;
-  gap: 7px;
-  margin: 16px 0;
-  color: var(--secondary);
-  font-size: 12px;
-}
-.feedback-diagnostics input {
-  margin-top: 2px;
-  flex: none;
-  accent-color: var(--accent);
 }
 .feedback-error {
   margin: 8px 0;
@@ -1134,18 +1146,12 @@ button:disabled {
   flex-wrap: wrap;
   margin-top: 16px;
 }
-.feedback-footer > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-inline-start: auto;
-}
 .feedback-button {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 32px;
-  padding: 5px 9px;
+  min-height: 36px;
+  padding: 6px 16px;
   border: 1px solid var(--line);
   border-radius: 7px;
   background: transparent;
@@ -1154,10 +1160,13 @@ button:disabled {
 .feedback-button:enabled:hover {
   background: var(--surface-tertiary);
 }
-.feedback-submit,
+.feedback-submit:enabled {
+  background: var(--brand-gradient);
+  border-color: transparent;
+  color: white;
+}
 .feedback-submit:enabled:hover {
-  background: var(--accent-soft);
-  color: var(--accent-soft-foreground);
+  background: #5946bf;
 }
 .account-avatar {
   flex: none;

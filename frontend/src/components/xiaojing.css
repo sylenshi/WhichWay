@@ -1,0 +1,69 @@
+.xiaojing {
+  display: block;
+  position: relative;
+  pointer-events: none;
+  user-select: none;
+  transform-origin: center bottom;
+}
+.xiaojing > img:first-child {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.xiaojing-symbol {
+  position: absolute;
+  inset: 34% auto auto 50%;
+  width: 19%;
+  height: auto;
+  transform: translate(-50%, -50%);
+}
+.xiaojing-eyelid {
+  position: absolute;
+  top: 67.5%;
+  left: 36.3%;
+  display: grid;
+  place-items: center;
+  width: 12%;
+  height: 23%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #e4d8f2 59%, rgba(228, 216, 242, 0) 73%);
+  opacity: 0;
+}
+.xiaojing-eyelid:last-child {
+  left: 64.9%;
+}
+.xiaojing-eyelid::after {
+  content: "";
+  width: 66%;
+  height: 19%;
+  border-bottom: 1.5px solid #3e3877;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .xiaojing {
+    animation: xiaojing-breathe 4s ease-in-out infinite;
+  }
+  .xiaojing-eyelid {
+    animation: xiaojing-blink 6s steps(1, end) infinite;
+  }
+}
+@keyframes xiaojing-breathe {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(1.035);
+  }
+}
+@keyframes xiaojing-blink {
+  0%,
+  72.5%,
+  100% {
+    opacity: 0;
+  }
+  70% {
+    opacity: 1;
+  }
+}

@@ -14,6 +14,7 @@ import { promisify } from "node:util";
 import { createBilling } from "../billing/index.js";
 import { createAudit, recordAudit } from "./audit.js";
 import { adminBasePath, createAdminApi } from "./admin.js";
+import { retainRemovedDecisions } from "./decisions.js";
 
 const scrypt = promisify(scryptCallback);
 const sessionSeconds = 7 * 24 * 60 * 60;
@@ -89,6 +90,15 @@ export async function createLocalAccounts({
     ) STRICT;
     CREATE TABLE IF NOT EXISTS account_data (
       account_id TEXT PRIMARY KEY REFERENCES accounts(id), version INTEGER NOT NULL, snapshot TEXT
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS deleted_decisions (
+      id INTEGER PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      workspace_id TEXT NOT NULL, title TEXT NOT NULL, deleted_at INTEGER NOT NULL, workspace TEXT NOT NULL
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS deleted_decisions_workspace ON deleted_decisions(account_id, workspace_id);
+    CREATE TABLE IF NOT EXISTS user_feedback (
+      id INTEGER PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      message TEXT NOT NULL, created_at INTEGER NOT NULL
     ) STRICT;
   `);
 
@@ -366,6 +376,28 @@ export async function createLocalAccounts({
     return reply(res, 200, { ok: true }, issueSession(req, row.id), req);
   }
 
+  function saveSnapshot(accountId, version, snapshot) {
+    const stored = storedSnapshot(snapshot);
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      db.prepare("INSERT OR IGNORE INTO account_data VALUES (?, 0, NULL)").run(accountId);
+      const previous = db.prepare("SELECT snapshot FROM account_data WHERE account_id = ? AND version = ?")
+        .get(accountId, version);
+      if (!previous) {
+        db.exec("ROLLBACK");
+        return false;
+      }
+      retainRemovedDecisions(db, accountId, previous.snapshot, snapshot.workspace.workspaces);
+      db.prepare("UPDATE account_data SET version = version + 1, snapshot = ? WHERE account_id = ?")
+        .run(stored, accountId);
+      db.exec("COMMIT");
+      return true;
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
   async function handle(req, res, path, resolvedAccount) {
     if (path.startsWith(adminBasePath + "/")) {
       return adminApi.handle(req, res, path, resolvedAccount || session(req));
@@ -376,6 +408,7 @@ export async function createLocalAccounts({
     const credentials = method === "POST" && (action === "register" || action === "login");
     if (
       !["data", "logout", "summary", "avatar"].includes(action) &&
+      !(action === "feedback" && method === "POST") &&
       !(action === "session" && method === "GET") &&
       !credentials
     ) {
@@ -387,7 +420,8 @@ export async function createLocalAccounts({
     let body;
     if (method === "POST" || method === "PUT") {
       try {
-        body = JSON.parse((await readBody(req, method === "PUT" ? 8 * 1024 * 1024 : 4096)).toString());
+        const limit = method === "PUT" ? 8 * 1024 * 1024 : action === "feedback" ? 64 * 1024 : 4096;
+        body = JSON.parse((await readBody(req, limit)).toString());
       } catch (error) {
         if (typeof error?.close === "function") {
           res.once("finish", () => error.close());
@@ -418,6 +452,15 @@ export async function createLocalAccounts({
     if (req.headers["x-whichway-account"] !== account.id) {
       return err(res, 409, "当前浏览器会话已切换，请重新加载。");
     }
+    if (action === "feedback") {
+      if (typeof body?.message !== "string" || Object.keys(body).length !== 1 ||
+          !body.message.trim() || body.message.length > 10000) {
+        return err(res, 400, "请提交 1 至 10000 字的文字反馈。");
+      }
+      db.prepare("INSERT INTO user_feedback (account_id, message, created_at) VALUES (?, ?, ?)")
+        .run(account.id, body.message.trim(), Date.now());
+      return reply(res, 201, { ok: true });
+    }
     if (method === "POST" && action === "logout") {
       recordAudit({ req, kind: "auth", action: "logout", accountId: account.id });
       revokePresentedSessions(req);
@@ -441,12 +484,9 @@ export async function createLocalAccounts({
       ) {
         return err(res, 400, "保存的数据格式无效。");
       }
-      const stored = storedSnapshot(snapshot);
-      db.prepare("INSERT OR IGNORE INTO account_data VALUES (?, 0, NULL)").run(account.id);
-      const result = db
-        .prepare("UPDATE account_data SET version = version + 1, snapshot = ? WHERE account_id = ? AND version = ?")
-        .run(stored, account.id, version);
-      if (result.changes !== 1) return err(res, 409, "另一个窗口已保存更新。请重新加载后继续编辑。");
+      if (!saveSnapshot(account.id, version, snapshot)) {
+        return err(res, 409, "另一个窗口已保存更新。请重新加载后继续编辑。");
+      }
       return reply(res, 200, { version: version + 1 });
     }
     return err(res, 404, "接口不存在。");

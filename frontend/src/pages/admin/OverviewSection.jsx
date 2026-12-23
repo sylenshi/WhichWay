@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Activity, ChartColumn, Coins, Users, Wallet } from "lucide-react";
 import { adminFetch, formatCredits, formatTokens, tierLabels } from "./shared.js";
 import { buildDailySeries, localDayLabel, tokenChart } from "./charts.js";
 
@@ -59,29 +60,23 @@ export function OverviewSection({ overview, onRefresh, say }) {
 
   return (
     <div className="admin-section-stack">
-      <section className="admin-card" aria-labelledby="admin-site-overview">
-        <div className="admin-card-heading">
+      <section aria-label="站内情况概览">
+        <dl className="admin-stats admin-site-stats">
           <div>
-            <h2 id="admin-site-overview">站内情况概览</h2>
-            <p>账号、余额与当日模型调用。</p>
-          </div>
-        </div>
-        <dl className="admin-stats">
-          <div>
-            <dt>用户数</dt>
+            <dt><Users aria-hidden="true" />用户数</dt>
             <dd>{overview?.users ?? "…"}</dd>
           </div>
           <div>
-            <dt>用户总余额</dt>
-            <dd>{overview ? `${formatCredits(overview.credits)} 积分` : "…"}</dd>
+            <dt><Wallet aria-hidden="true" />用户总余额</dt>
+            <dd>{overview ? formatCredits(overview.credits) : "…"} <small>积分</small></dd>
           </div>
           <div>
-            <dt>今日消耗</dt>
-            <dd>{overview ? `${formatCredits(overview.todayCost)} 积分` : "…"}</dd>
+            <dt><Coins aria-hidden="true" />今日消耗</dt>
+            <dd>{overview ? formatCredits(overview.todayCost) : "…"} <small>积分</small></dd>
           </div>
           <div>
-            <dt>今日调用</dt>
-            <dd>{overview ? `${overview.todayCalls} 次` : "…"}</dd>
+            <dt><Activity aria-hidden="true" />今日调用</dt>
+            <dd>{overview?.todayCalls ?? "…"} <small>次</small></dd>
           </div>
         </dl>
       </section>
@@ -89,8 +84,8 @@ export function OverviewSection({ overview, onRefresh, say }) {
       <section className="admin-card" aria-labelledby="admin-token-overview">
         <div className="admin-card-heading admin-token-heading">
           <div>
-            <h2 id="admin-token-overview">Token 概览</h2>
-            <p>按本地日期聚合；输入、缓存、输出分别统计。</p>
+            <h2 id="admin-token-overview"><ChartColumn size={21} aria-hidden="true" />Token 概览</h2>
+            <p>按本地日期统计每日用量</p>
           </div>
           <div className="admin-range" aria-label="统计时间范围">
             {ranges.map(([value, label]) => (
@@ -109,7 +104,7 @@ export function OverviewSection({ overview, onRefresh, say }) {
         <dl className="admin-stats admin-token-stats">
           {tokenKinds.map(([key, label]) => (
             <div key={key}>
-              <dt>{label}</dt>
+              <dt><i className={`admin-token-${key}`} aria-hidden="true" />{label}</dt>
               <dd>{loading ? "…" : formatTokens(totals[key])}</dd>
             </div>
           ))}

@@ -1,5 +1,15 @@
+import { LockKeyhole } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { DocumentDraft, DocumentUploadButton, useDocumentAttachment } from "../documents/DocumentAttachment.jsx";
+
+export function LockedComposer({ children }) {
+  return (
+    <div className="cabin-composer is-locked" role="note">
+      <LockKeyhole size={15} aria-hidden="true" />
+      {children}
+    </div>
+  );
+}
 
 export function ComposerSendButton({ disabled, onClick }) {
   return (
@@ -30,19 +40,19 @@ export function SideComposer({ locked = false, placeholder, label, value = "", o
     el.style.height = "auto";
     el.style.height = `${Math.min(Math.max(el.scrollHeight, 44), 120)}px`;
   }, [value, locked]);
+  if (locked) return <LockedComposer>{label}</LockedComposer>;
   return (
     <>
-      {!locked && <DocumentDraft document={document} />}
-      <div className={`cabin-composer is-grown${locked ? " is-locked" : ""}`}>
-        <DocumentUploadButton document={document} disabled={locked || disabled} />
+      <DocumentDraft document={document} />
+      <div className="cabin-composer">
+        <DocumentUploadButton document={document} disabled={disabled} />
         <textarea
           ref={fieldRef}
           rows={2}
-          readOnly={locked}
-          disabled={locked || disabled}
+          disabled={disabled}
           aria-label={label}
           placeholder={placeholder}
-          value={locked ? "" : value}
+          value={value}
           onChange={(event) => onChange?.(event.target.value)}
           onKeyDown={(event) => {
             if (!canSend) return;

@@ -3,7 +3,7 @@
   width: 320px;
   flex: none;
   position: relative;
-  background: var(--panel-bg);
+  background: #f8f9fe;
   border-left: 1px solid var(--border-soft);
   display: flex;
   flex-direction: column;
@@ -47,39 +47,39 @@ body.is-resizing-pane * {
   user-select: none !important;
 }
 .agent-head {
-  height: 54px;
-  border-bottom: 1px solid var(--hairline);
-  padding: 0 18px;
+  height: 68px;
+  padding: 0 12px 0 15px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: var(--panel-bg);
+  background: linear-gradient(100deg, #eef2ff77, #ffffffad, #f0edff66),
+    url("../assets/home-landscape.jpg") center 46% / cover no-repeat;
+  border-bottom: 1px solid #e4e7f5;
   flex: none;
 }
 .agent-close {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
+  background: #ffffffc9;
+  border-radius: 11px;
+  color: #565c85;
 }
 .agent-heading {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 7px;
+}
+.agent-heading .xiaojing {
+  width: 46px;
 }
 .agent-heading strong {
-  font-size: 15px;
-  color: var(--ink);
+  font-size: 16px;
+  color: #20273f;
 }
 .agent-heading > span:last-child {
-  font-size: 11px;
-  color: var(--muted);
-  margin-left: 2px;
-}
-.agent-accent {
-  width: 8px;
-  height: 8px;
-  background: var(--amber);
-  display: inline-block;
-  border-radius: 1px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #6251c6;
 }
 .context-box {
   padding-bottom: 17px;
