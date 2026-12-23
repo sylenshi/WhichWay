@@ -2,16 +2,16 @@ const protocol = "2024-11-05";
 
 function failure(code) {
   if (/unauthor|invalid_api_key|authfail|^40[13]$|^-401$/i.test(code)) return { error: "unauthorized" };
-  if (/limit|quota|429|too_many/i.test(code)) return { error: "limited" };
+  if (/limit|quota|429|too_many|^402$/i.test(code)) return { error: "limited" };
   return { error: "unavailable" };
 }
 
-async function doubao(post, { query, count, host }) {
+async function doubao(post, { query, count }) {
   const res = await post("https://open.feedcoopapi.com/search_api/web_search", {
     Query: query,
     SearchType: "web",
     Count: count,
-    Filter: { NeedUrl: true, ...(host && { Sites: host }) },
+    Filter: { NeedUrl: true },
   });
   const data = await res.json();
   if (data.ResponseMetadata?.Error) return failure(data.ResponseMetadata.Error.Code);
@@ -25,11 +25,10 @@ async function doubao(post, { query, count, host }) {
   };
 }
 
-async function yuanbao(post, { query, count, host }) {
+async function yuanbao(post, { query, count }) {
   const res = await post("https://api.wsa.cloud.tencent.com/SearchPro", {
     Query: query,
     Cnt: Math.ceil(count / 10) * 10,
-    ...(host && { Site: host }),
   });
   const { Response: data } = await res.json();
   if (data.Error) return failure(data.Error.Code);
@@ -46,7 +45,7 @@ async function yuanbao(post, { query, count, host }) {
 }
 
 // MCP 的事件流可以在结果返回后继续保持连接。
-async function readRpc(res) {
+async function readRpc(res, id = 2) {
   if (res.headers.get("content-type")?.includes("application/json")) return res.json();
   let buffer = "";
   for await (const chunk of res.body.pipeThrough(new TextDecoderStream())) {
@@ -56,7 +55,7 @@ async function readRpc(res) {
     for (const line of lines) {
       if (!line.startsWith("data:")) continue;
       const event = JSON.parse(line.slice(5));
-      if (event.id === 2 || event.error) return event;
+      if (event.id === id || event.error) return event;
     }
   }
   return JSON.parse(buffer.replace(/^data:/, ""));
@@ -64,8 +63,7 @@ async function readRpc(res) {
 
 async function callMcp(post, endpoint, name, args) {
   const headers = { Accept: "application/json, text/event-stream", "MCP-Protocol-Version": protocol };
-  const rpc = (method, params, id) =>
-    post("https://open.bigmodel.cn/api/mcp/" + endpoint + "/mcp", { jsonrpc: "2.0", method, params, id }, headers);
+  const rpc = (method, params, id) => post(endpoint, { jsonrpc: "2.0", method, params, id }, headers);
   const init = await rpc(
     "initialize",
     {
@@ -75,10 +73,10 @@ async function callMcp(post, endpoint, name, args) {
     },
     1,
   );
+  const initialized = await readRpc(init, 1);
+  if (initialized?.error) return failure(`${initialized.error.code ?? ""} ${initialized.error.message ?? ""}`);
   const session = init.headers.get("Mcp-Session-Id");
-  await init.body?.cancel();
-  if (!session) return failure();
-  headers["Mcp-Session-Id"] = session;
+  if (session) headers["Mcp-Session-Id"] = session;
   const ready = await rpc("notifications/initialized");
   await ready.body?.cancel();
   const res = await rpc(
@@ -90,8 +88,14 @@ async function callMcp(post, endpoint, name, args) {
     2,
   );
   const data = await readRpc(res);
-  if (data.error || data.result?.isError) return failure(data.error?.code);
-  return { text: data.result.content[0].text };
+  if (data.error) return failure(`${data.error.code ?? ""} ${data.error.message ?? ""}`);
+  if (data.result?.isError)
+    return failure(data.result.content?.map((item) => item.text || "").join(" ") || "tool_error");
+  if (!data.result) return failure();
+  return {
+    structuredContent: data.result.structuredContent,
+    text: data.result.content?.find((item) => item.type === "text")?.text,
+  };
 }
 
 function decodeMcp(text) {
@@ -99,25 +103,29 @@ function decodeMcp(text) {
   return text;
 }
 
-async function zhipu(post, { query, host }) {
-  const result = await callMcp(post, "web_search_prime", "web_search_prime", {
-    search_query: query,
-    content_size: "medium",
-    ...(host && { search_domain_filter: host }),
+async function stepfun(post, { query, count }) {
+  const result = await callMcp(post, "https://api.stepfun.com/step_plan/v1/mcp/web_search/mcp", "web_search", {
+    query,
+    n: count,
   });
   if (result.error) return result;
-  const rows = decodeMcp(result.text);
+  let rows = result.structuredContent?.results;
+  if (!Array.isArray(rows)) {
+    const decoded = decodeMcp(result.text);
+    rows = Array.isArray(decoded) ? decoded : decoded?.results;
+  }
+  if (!Array.isArray(rows)) return failure();
   return {
     items: rows.map((item) => ({
-      Url: item?.link,
+      Url: item?.url,
       Title: item?.title,
-      ContentText: item?.content,
-      date: item?.publish_date,
+      ContentText: item?.content || item?.snippet,
+      date: item?.time,
     })),
   };
 }
 
-export const providers = { doubao, yuanbao, zhipu };
+export const providers = { doubao, yuanbao, stepfun };
 
 function makePost(key, fetcher, signal) {
   return async function post(url, body, headers) {

@@ -23,11 +23,6 @@ const baseUrl = "https://developer.zhihu.com";
 const zhihuHost = /(^|\.)zhihu\.com$/i;
 const segmenter = new Intl.Segmenter("zh-CN", { granularity: "word" });
 const querySchema = z.string().trim().min(2).max(100);
-const hostSchema = z
-  .string()
-  .trim()
-  .max(253)
-  .regex(/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i);
 // 条数按公开检索上限：站内搜索最多 10，全网搜索最多 20，同一问题的回答取一页 20。
 const searchCount = { zhihu: 10, global: 20, answers: 20, recommendations: 10 };
 const lookupBudget = 8;
@@ -172,26 +167,24 @@ export function createResearch({ env, secret, keys = {}, signal, onProgress, onT
   }
 
   function lookup(name, input) {
-    const { query, count, host } = input;
+    const { query, count } = input;
     if (name === "zhihu")
       return request("/api/v1/content/global_search", {
         Query: query,
         Count: count,
-        ...(host && { Filter: 'host=="' + host + '"' }),
       });
-    const id = JSON.stringify([name, query, count, host]);
+    const id = JSON.stringify([name, query, count]);
     return once(name, id, () => {
       const timeout = AbortSignal.timeout(8000);
       return searchWeb(name, keys[name], input, fetcher, signal ? AbortSignal.any([signal, timeout]) : timeout);
     });
   }
 
-  async function web({ query, host, count }) {
+  async function web({ query, count }) {
     const limit = clampCount(count, searchCount.global, searchCount.global);
-    host = host?.toLowerCase();
     const order = /政策|政府|法规|论文|学术|新闻/.test(query)
-      ? ["yuanbao", "zhipu", "doubao", "zhihu"]
-      : ["doubao", "zhipu", "yuanbao", "zhihu"];
+      ? ["yuanbao", "stepfun", "doubao", "zhihu"]
+      : ["doubao", "stepfun", "yuanbao", "zhihu"];
     const available = order.filter((name) => (name === "zhihu" ? secret : keys[name]));
     if (!available.length) return { error: "unconfigured" };
     const ranked = new Map();
@@ -200,7 +193,7 @@ export function createResearch({ env, secret, keys = {}, signal, onProgress, onT
     // 每次先查两个渠道。按各自的排名融合，避免慢接口改变引用顺序。
     while (available.length && !ranked.size && !signal?.aborted) {
       const batch = available.splice(0, 2);
-      const results = await Promise.all(batch.map((name) => lookup(name, { query, count: limit, host })));
+      const results = await Promise.all(batch.map((name) => lookup(name, { query, count: limit })));
       for (const result of results) {
         if (result.error) {
           if (!error || result.error === "budget") error = result.error;
@@ -211,8 +204,6 @@ export function createResearch({ env, secret, keys = {}, signal, onProgress, onT
         for (const [i, item] of result.items.slice(0, limit).entries()) {
           const source = sourceFrom(item, retrievedAt);
           if (!source || seen.has(source.id)) continue;
-          const domain = new URL(source.url).hostname;
-          if (host && domain !== host && !domain.endsWith("." + host)) continue;
           seen.add(source.id);
           const entry = ranked.get(source.id) || { source, score: 0 };
           entry.score += 1 / (61 + i);
@@ -246,7 +237,7 @@ export function createResearch({ env, secret, keys = {}, signal, onProgress, onT
 
   function tool(id, description, inputSchema, run) {
     async function execute(input, planned) {
-      if (!publicQuery(input.query || input.topic) || !publicQuery(input.host))
+      if (!publicQuery(input.query || input.topic))
         return { status: "skipped", message: "请改用不含个人信息的公开关键词。", sources: [] };
       const started = Date.now();
       onProgress?.("researching");
@@ -283,16 +274,14 @@ export function createResearch({ env, secret, keys = {}, signal, onProgress, onT
       async ({ query, count }) => {
         const limit = clampCount(count, searchCount.zhihu, searchCount.zhihu);
         const result = await request("/api/v1/content/zhihu_search", { Query: query, Count: limit });
-        if (result.error && hasSearch({ searchKeys: keys })) return web({ query, count: limit, host: "zhihu.com" });
         return result.error ? result : { sources: readSources(result.items.slice(0, limit)) };
       },
     ),
     global_search: tool(
       "global_search",
-      "跨网站检索原始公告、招聘要求、公开数据或社区经验。可传官方域名 host 限定结果，引用时核对实际发布方。query 只传公开关键词。count 为返回条数，最大 20；不传则用 20。",
+      "跨网站检索原始公告、招聘要求、公开数据或社区经验，引用时核对实际发布方。query 只传公开关键词。count 为返回条数，最大 20；不传则用 20。",
       z.object({
         query: querySchema,
-        host: hostSchema.optional(),
         count: z.number().int().min(1).max(searchCount.global).optional(),
       }),
       web,
@@ -316,10 +305,6 @@ export function createResearch({ env, secret, keys = {}, signal, onProgress, onT
             Query: topic,
             Count: searchCount.recommendations,
           });
-          if (result.error && hasSearch({ searchKeys: keys })) {
-            const fallback = await web({ query: topic, host: "zhihu.com", count: answerLimit });
-            return { ...fallback, message: "已改用站内搜索，未展开同一问题的回答。" };
-          }
           if (result.error) return result;
           const recommended = result.items.slice(0, searchCount.recommendations).flatMap((item) => {
             const url = questionUrl(item?.Url);
@@ -351,11 +336,11 @@ export function createResearch({ env, secret, keys = {}, signal, onProgress, onT
 
   // 等全部查询完成，按计划顺序合并，避免接口响应先后影响精排和读取预算。
   async function executePlan(queries) {
-    queries = queries.filter(({ query, host }) => publicQuery(query) && publicQuery(host));
+    queries = queries.filter(({ query }) => publicQuery(query));
     let finished = 0;
     const results = await Promise.all(
-      queries.map(async ({ tool, query, count, host }) => {
-        const input = { ...(host && tool === "global_search" && { host }), ...(count && { count }) };
+      queries.map(async ({ tool, query, count }) => {
+        const input = { ...(count && { count }) };
         const result = await (tool === "explore_zhihu_question"
           ? plannedTools.explore_zhihu_question({ topic: query, ...input })
           : plannedTools[tool]({ query, ...input }));

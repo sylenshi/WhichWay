@@ -15,19 +15,18 @@ test("合并不同引擎的同一贴吧原文，按原网站归因且复用查�
     keys,
     fetcher: async (endpoint, options) => {
       calls.push([endpoint.hostname, options.headers.Authorization, JSON.parse(options.body)]);
-      if (endpoint.hostname === "open.feedcoopapi.com")
-        return doubao({ ...article, Url: "https://other.example/" }, article);
+      if (endpoint.hostname === "open.feedcoopapi.com") return doubao(article, article);
       return yuanbao({ title: "面经", url: url + "?utm_medium=test", passage: "面试" });
     },
   });
-  const entry = { tool: "global_search", query: "面试经历", host: "tieba.baidu.com", count: 5 };
+  const entry = { tool: "global_search", query: "面试经历", count: 5 };
   const [result] = await executeResearchPlan(research, [entry, entry]);
   assert.equal(calls.length, 2);
   assert.equal(calls[0][1], "Bearer key-a");
-  assert.equal(calls[0][2].Filter.Sites, entry.host);
+  assert.equal(calls[0][2].Filter.Sites, undefined);
   assert.equal(calls[1][1], "Bearer key-b");
   assert.equal(calls[1][2].Cnt, 10);
-  assert.equal(calls[1][2].Site, entry.host);
+  assert.equal(calls[1][2].Site, undefined);
   assert.equal(research.sources.size, 1);
   assert.equal(result.sources.length, 1);
   assert.equal(result.sources[0].kind, "百度贴吧");
@@ -36,30 +35,50 @@ test("合并不同引擎的同一贴吧原文，按原网站归因且复用查�
   assert.doesNotMatch(JSON.stringify(result), /key-|doubao|yuanbao|豆包|元宝|provider/i);
 });
 
-test("智谱独立配置可用，握手、会话头、SSE 和嵌套 JSON 均可处理", async () => {
+test("阶跃独立配置可用，无会话握手、SSE 和结构化结果均可处理", async () => {
   const calls = [];
   const research = createResearch({
-    keys: { zhipu: "key" },
+    keys: { stepfun: "key" },
     fetcher: async (endpoint, options) => {
       const body = JSON.parse(options.body);
       calls.push({ endpoint, body, headers: options.headers });
-      if (body.id === 1) return Response.json({}, { headers: { "Mcp-Session-Id": "session" } });
+      assert.equal(endpoint.hostname, "api.stepfun.com");
+      if (body.id === 1) return Response.json({ jsonrpc: "2.0", id: 1, result: {} });
       if (!body.id) return new Response(null, { status: 202 });
-      const text = JSON.stringify(JSON.stringify([{ title: "面经", link: url, content: "经验" }]));
-      return new Response(
-        "event: message\ndata: " + JSON.stringify({ id: 2, result: { content: [{ text }] } }) + "\n\n",
-      );
+      const result = {
+        structuredContent: {
+          results: [{ title: "面经", url, content: "结构化经验", time: "2026-01-02T03:04:05" }],
+        },
+        content: [{ type: "text", text: "结构化字段优先，不解析这段文本" }],
+      };
+      return new Response("event: message\ndata: " + JSON.stringify({ id: 2, result }) + "\n\n");
     },
   });
-  const result = await research.tools.global_search.execute({ query: "面试经历" });
+  const result = await research.tools.global_search.execute({ query: "面试经历", count: 5 });
   assert.equal(result.sources[0].kind, "百度贴吧");
-  assert.deepEqual(
-    calls.map((c) => c.body.method),
-    ["initialize", "notifications/initialized", "tools/call"],
-  );
-  assert.equal(calls[1].headers["Mcp-Session-Id"], "session");
+  assert.equal(result.sources[0].text, "结构化经验");
+  assert.equal(result.sources[0].date, "2026-01-02");
+  assert.deepEqual(calls.map((c) => c.body.method), ["initialize", "notifications/initialized", "tools/call"]);
+  assert.equal(calls[1].headers["Mcp-Session-Id"], undefined);
   assert.equal(calls[2].headers["MCP-Protocol-Version"], "2024-11-05");
-  assert.equal(calls[2].body.params.name, "web_search_prime");
+  assert.equal(calls[2].body.params.name, "web_search");
+  assert.deepEqual(calls[2].body.params.arguments, { query: "面试经历", n: 5 });
+});
+
+test("阶跃兼容 JSON 文本结果，并将额度不足映射为限流", async () => {
+  const round = (fetcher) => createResearch({ keys: { stepfun: "key" }, fetcher }).tools.global_search;
+  const textSearch = round(async (endpoint, options) => {
+    const body = JSON.parse(options.body);
+    if (body.id === 1) return Response.json({ id: 1, result: {} });
+    if (!body.id) return new Response(null, { status: 202 });
+    const text = JSON.stringify({ results: [{ title: "面经", url, snippet: "文本摘要" }] });
+    return Response.json({ id: 2, result: { content: [{ type: "text", text }] } });
+  });
+  const found = await textSearch.execute({ query: "面试经历" });
+  assert.equal(found.sources[0].text, "文本摘要");
+
+  const insufficient = round(async () => Response.json({ error: { message: "quota" } }, { status: 402 }));
+  assert.equal((await insufficient.execute({ query: "面试经历" })).status, "limited");
 });
 
 test("主渠道业务错误时切换到备用渠道，不透出接口错误详情", async () => {

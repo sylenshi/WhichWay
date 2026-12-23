@@ -79,11 +79,6 @@ const researchPlanSchema = z.object({
       z.object({
         tool: z.enum(["global_search", "zhihu_search", "explore_zhihu_question"]),
         query: z.string().trim().min(2).max(100),
-        host: z
-          .string()
-          .regex(/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i)
-          .max(253)
-          .optional(),
         count: z.number().int().min(1).max(20).optional(),
       }),
     )

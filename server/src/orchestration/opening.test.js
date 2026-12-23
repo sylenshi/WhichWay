@@ -8,7 +8,7 @@ const url = "https://jobs.example.org/intern";
 const env = {
   reasoningEffort: "high",
   chatURL: "https://model.example.org",
-  searchKeys: { doubao: "a", yuanbao: "b", zhipu: "c" },
+  searchKeys: { doubao: "a", yuanbao: "b", stepfun: "c" },
   zhihuAccessSecret: "d",
 };
 

@@ -107,13 +107,13 @@ test("返回虚构或重复编号时整批回退，取消信号继续抛出", as
   });
 });
 
-test("配置智谱时仍只精排搜索摘要，重复查询复用结果", async (t) => {
+test("配置阶跃时仍只精排搜索摘要，重复查询复用结果", async (t) => {
   const calls = mockModel(t, [row(1), row(2), row(3), row(4)]);
   const requests = [];
   const research = createResearch({
     env,
     secret: "test",
-    keys: { zhipu: "test" },
+    keys: { stepfun: "test" },
     fetcher: async (url) => {
       requests.push(url.hostname);
       if (url.hostname === "developer.zhihu.com")

@@ -43,7 +43,7 @@ export function resolveEnv(file, runtime = {}) {
     searchKeys: {
       doubao: key("ARK_DOUBAO_SEARCH_API_KEY"),
       yuanbao: key("TENCENTCLOUD_WSA_APIKEY"),
-      zhipu: key("ZHIPU_API_KEY"),
+      stepfun: key("STEPFUN_API_KEY"),
     },
   };
 }

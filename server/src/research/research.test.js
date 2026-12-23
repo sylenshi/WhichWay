@@ -50,33 +50,41 @@ test("search distinguishes empty results, authentication failure and quota limit
     fetcher: async (url) => {
       if (url.searchParams.get("Query") === "无结果") return ok([]);
       if (url.pathname.endsWith("zhihu_search")) return Response.json({ Code: 20001 });
-      assert.equal(url.searchParams.get("Filter"), 'host=="example.com"');
       return Response.json({ Code: 30001 });
     },
   });
   const research = round();
   assert.equal((await research.tools.zhihu_search.execute({ query: "无结果" })).status, "empty");
   assert.equal((await research.tools.zhihu_search.execute({ query: "面试经验" })).status, "unauthorized");
-  assert.equal(
-    (await research.tools.global_search.execute({ query: "招聘公告", host: "example.com" })).status,
-    "unauthorized",
-  );
-  assert.equal(
-    (await round().tools.global_search.execute({ query: "招聘公告", host: "example.com" })).status,
-    "limited",
-  );
+  assert.equal((await research.tools.global_search.execute({ query: "招聘公告" })).status, "unauthorized");
+  assert.equal((await round().tools.global_search.execute({ query: "招聘公告" })).status, "limited");
   const missing = createResearch({ fetcher: () => assert.fail("unconfigured lookup must stay local") });
   assert.equal((await missing.tools.zhihu_search.execute({ query: "面试经验" })).status, "unconfigured");
+});
+
+test("知乎站内搜索失败后直接返回错误，不再自动回退全网搜索", async () => {
+  const calls = [];
+  const research = createResearch({
+    secret: "test-secret",
+    keys: { doubao: "test-a" },
+    fetcher: async (url) => {
+      calls.push(url.hostname);
+      return Response.json({ Code: 20001 });
+    },
+  });
+  const result = await research.tools.zhihu_search.execute({ query: "面试经验" });
+  assert.equal(result.status, "unauthorized");
+  assert.deepEqual(calls, ["developer.zhihu.com"]);
 });
 
 test("同轮不重试限流渠道，其他渠道仍能返回，下一轮恢复尝试", async () => {
   const events = [];
   let attempts = 0;
   const round = () => createResearch({
-    keys: { doubao: "test", zhipu: "test" },
+    keys: { doubao: "test", stepfun: "test" },
     onTool: (event) => events.push(event),
     fetcher: async (url) => {
-      if (url.hostname === "open.bigmodel.cn") {
+      if (url.hostname === "api.stepfun.com") {
         attempts++;
         return new Response(null, { status: 429 });
       }
@@ -86,7 +94,7 @@ test("同轮不重试限流渠道，其他渠道仍能返回，下一轮恢复�
   const search = round();
   for (const query of ["实习", "校招", "实习"]) assert.equal((await search.execute({ query })).status, "ok");
   assert.equal(attempts, 1);
-  assert.deepEqual(events.filter(e => e.provider === "zhipu").map(e => e.outcome), ["limited"]);
+  assert.deepEqual(events.filter(e => e.provider === "stepfun").map(e => e.outcome), ["limited"]);
   assert.equal(events.filter(e => e.provider === "doubao").length, 2);
   await round().execute({ query: "实习" });
   assert.equal(attempts, 2);
@@ -95,11 +103,11 @@ test("同轮不重试限流渠道，其他渠道仍能返回，下一轮恢复�
 test("一个渠道失败且其他渠道无匹配时，标记部分检索为空", async () => {
   const events = [];
   const search = createResearch({
-    keys: { doubao: "test", zhipu: "test", yuanbao: "test" },
+    keys: { doubao: "test", stepfun: "test", yuanbao: "test" },
     secret: "test",
     onTool: (event) => events.push(event),
     fetcher: async (url) => {
-      if (url.hostname === "open.bigmodel.cn") return new Response(null, { status: 503 });
+      if (url.hostname === "api.stepfun.com") return new Response(null, { status: 503 });
       if (url.hostname === "developer.zhihu.com") return ok([]);
       if (url.hostname === "api.wsa.cloud.tencent.com") return Response.json({ Response: { Pages: [] } });
       return Response.json({ Result: { WebResults: [] } });
