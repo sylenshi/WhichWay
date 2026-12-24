@@ -96,7 +96,7 @@ The frontend uses React 19, Vite, Tailwind CSS, and HeroUI. The Node.js backend 
 
 ```text
 frontend/src/    Chat, decision cards, canvas, and branch state
-server/src/      HTTP routes, AI orchestration, search, and SQLite storage
+server/src/      HTTP routes, AI orchestration, search, and database storage
 docs/            Product and developer documentation
 .env.example     Backend configuration template
 AGENTS.md        Guidelines for coding agents

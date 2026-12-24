@@ -93,7 +93,7 @@ WHICHWAY_AI_API_KEY=your-api-key
 
 ```text
 frontend/src/    对话、决策工作台、画板与分支状态
-server/src/      HTTP 接口、AI 编排、检索与 SQLite 存储
+server/src/      HTTP 接口、AI 编排、检索与数据库存储
 docs/            产品与开发文档
 .env.example     服务端配置模板
 AGENTS.md        AI 编程助手的工作约定
