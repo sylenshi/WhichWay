@@ -1,4 +1,5 @@
 import { currentAccount, runWithAccount } from "./context.js";
+import { ensureDb } from "../db/index.js";
 import { logEvent } from "../model/log.js";
 
 // 积分换算：1 元 = 10 积分；内部按「微积分」整数存储，1 积分 = 1_000_000 微积分。
@@ -45,38 +46,73 @@ export function normalizePrices(value) {
 
 let active = null;
 
-export function createBilling(db) {
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS billing_settings (
-      name TEXT PRIMARY KEY, value TEXT NOT NULL
-    ) STRICT;
-    CREATE TABLE IF NOT EXISTS credit_events (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
-      kind TEXT NOT NULL,
-      tier TEXT,
-      model TEXT,
-      input_tokens INTEGER NOT NULL DEFAULT 0,
-      cached_tokens INTEGER NOT NULL DEFAULT 0,
-      output_tokens INTEGER NOT NULL DEFAULT 0,
-      delta_micro INTEGER NOT NULL,
-      balance_after_micro INTEGER NOT NULL,
-      note TEXT,
-      created_at INTEGER NOT NULL
-    ) STRICT;
-    CREATE INDEX IF NOT EXISTS credit_events_time ON credit_events(created_at);
-    CREATE INDEX IF NOT EXISTS credit_events_account ON credit_events(account_id, created_at);
-  `);
+export async function createBilling(rawDb) {
+  const db = ensureDb(rawDb);
+  const isMysql = db.dialect === "mysql";
+
+  if (isMysql) {
+    await db.exec([
+      `CREATE TABLE IF NOT EXISTS billing_settings (
+        name VARCHAR(64) PRIMARY KEY,
+        value TEXT NOT NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      `CREATE TABLE IF NOT EXISTS credit_events (
+        id BIGINT PRIMARY KEY AUTO_INCREMENT,
+        account_id VARCHAR(64) NOT NULL,
+        kind VARCHAR(32) NOT NULL,
+        tier VARCHAR(32) NULL,
+        model VARCHAR(128) NULL,
+        input_tokens BIGINT NOT NULL DEFAULT 0,
+        cached_tokens BIGINT NOT NULL DEFAULT 0,
+        output_tokens BIGINT NOT NULL DEFAULT 0,
+        delta_micro BIGINT NOT NULL,
+        balance_after_micro BIGINT NOT NULL,
+        note VARCHAR(512) NULL,
+        created_at BIGINT NOT NULL,
+        INDEX credit_events_time (created_at),
+        INDEX credit_events_account (account_id, created_at),
+        CONSTRAINT fk_credit_events_account FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ]);
+  } else {
+    await db.exec(`
+      CREATE TABLE IF NOT EXISTS billing_settings (
+        name TEXT PRIMARY KEY, value TEXT NOT NULL
+      ) STRICT;
+      CREATE TABLE IF NOT EXISTS credit_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL,
+        tier TEXT,
+        model TEXT,
+        input_tokens INTEGER NOT NULL DEFAULT 0,
+        cached_tokens INTEGER NOT NULL DEFAULT 0,
+        output_tokens INTEGER NOT NULL DEFAULT 0,
+        delta_micro INTEGER NOT NULL,
+        balance_after_micro INTEGER NOT NULL,
+        note TEXT,
+        created_at INTEGER NOT NULL
+      ) STRICT;
+      CREATE INDEX IF NOT EXISTS credit_events_time ON credit_events(created_at);
+      CREATE INDEX IF NOT EXISTS credit_events_account ON credit_events(account_id, created_at);
+    `);
+  }
 
   // 旧库迁移：credit_events 补模型列，供按模型聚合；建表已含此列的新库直接跳过。
-  if (!db.prepare("PRAGMA table_info(credit_events)").all().some(({ name }) => name === "model")) {
-    db.exec("ALTER TABLE credit_events ADD COLUMN model TEXT");
+  const eventColumns = await db.getColumns("credit_events");
+  if (!eventColumns.has("model")) {
+    await db.exec(
+      isMysql
+        ? "ALTER TABLE credit_events ADD COLUMN model VARCHAR(128) NULL"
+        : "ALTER TABLE credit_events ADD COLUMN model TEXT",
+    );
   }
 
   // 旧库迁移：历史上记过的具体模型名改写为档位标签；幂等，改写一遍后不再命中。
-  db.prepare(
-    "UPDATE credit_events SET model = tier || '模型' WHERE kind = 'usage' AND tier IS NOT NULL AND model IS NOT NULL AND model != tier || '模型'",
-  ).run();
+  const concatModel = isMysql ? "CONCAT(tier, '模型')" : "tier || '模型'";
+  await db.run(
+    `UPDATE credit_events SET model = ${concatModel} WHERE kind = 'usage' AND tier IS NOT NULL AND model IS NOT NULL AND model != ${concatModel}`,
+  );
 
   const defaults = {
     signupAllowed: true,
@@ -84,16 +120,13 @@ export function createBilling(db) {
     prices: defaultPrices,
     logRetentionDays: defaultLogRetentionDays,
   };
-  const seedSetting = db.prepare("INSERT OR IGNORE INTO billing_settings VALUES (?, ?)");
-  for (const [name, value] of Object.entries(defaults)) seedSetting.run(name, JSON.stringify(value));
+  const insertIgnore = isMysql ? "INSERT IGNORE" : "INSERT OR IGNORE";
+  for (const [name, value] of Object.entries(defaults)) {
+    await db.run(`${insertIgnore} INTO billing_settings (name, value) VALUES (?, ?)`, [name, JSON.stringify(value)]);
+  }
 
-  const readSetting = db.prepare("SELECT value FROM billing_settings WHERE name = ?");
-  const writeSetting = db.prepare(
-    "INSERT INTO billing_settings VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET value = excluded.value",
-  );
-
-  function getSetting(name) {
-    const row = readSetting.get(name);
+  async function getSetting(name) {
+    const row = await db.get("SELECT value FROM billing_settings WHERE name = ?", [name]);
     if (row) {
       try {
         const parsed = JSON.parse(row.value);
@@ -107,55 +140,68 @@ export function createBilling(db) {
     return defaults[name];
   }
 
-  function setSetting(name, value) {
-    writeSetting.run(name, JSON.stringify(value));
-  }
-
-  function publicSettings() {
-    return {
-      signupAllowed: Boolean(getSetting("signupAllowed")),
-      initialCredits: getSetting("initialCredits") / MICROS_PER_CREDIT,
-      prices: getSetting("prices"),
-      logRetentionDays: getSetting("logRetentionDays"),
-    };
-  }
-
-  function insertEvent(accountId, kind, { tier = null, model = null, tokens = null, deltaMicro, note = null }) {
-    db.exec("BEGIN IMMEDIATE");
-    try {
-      db.prepare("UPDATE accounts SET credits = credits + ? WHERE id = ?").run(deltaMicro, accountId);
-      const row = db.prepare("SELECT credits FROM accounts WHERE id = ?").get(accountId);
-      if (row) {
-        db.prepare(
-          `INSERT INTO credit_events
-          (account_id, kind, tier, model, input_tokens, cached_tokens, output_tokens, delta_micro, balance_after_micro, note, created_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        ).run(
-          accountId,
-          kind,
-          tier,
-          model,
-          tokens?.input ?? 0,
-          tokens?.cached ?? 0,
-          tokens?.output ?? 0,
-          deltaMicro,
-          row.credits,
-          note,
-          Date.now(),
-        );
-      }
-      db.exec("COMMIT");
-      return row?.credits ?? null;
-    } catch (error) {
-      db.exec("ROLLBACK");
-      throw error;
+  async function setSetting(name, value) {
+    const serialized = JSON.stringify(value);
+    if (isMysql) {
+      await db.run(
+        "INSERT INTO billing_settings (name, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)",
+        [name, serialized],
+      );
+    } else {
+      await db.run(
+        "INSERT INTO billing_settings (name, value) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET value = excluded.value",
+        [name, serialized],
+      );
     }
   }
 
-  function chargeCall(tier, usage = {}) {
+  async function publicSettings() {
+    const [signupAllowed, initialCredits, prices, logRetentionDays] = await Promise.all([
+      getSetting("signupAllowed"),
+      getSetting("initialCredits"),
+      getSetting("prices"),
+      getSetting("logRetentionDays"),
+    ]);
+    return {
+      signupAllowed: Boolean(signupAllowed),
+      initialCredits: initialCredits / MICROS_PER_CREDIT,
+      prices,
+      logRetentionDays,
+    };
+  }
+
+  async function insertEvent(accountId, kind, { tier = null, model = null, tokens = null, deltaMicro, note = null }) {
+    return db.transaction(async (tx) => {
+      await tx.run("UPDATE accounts SET credits = credits + ? WHERE id = ?", [deltaMicro, accountId]);
+      const row = await tx.get("SELECT credits FROM accounts WHERE id = ?", [accountId]);
+      if (row) {
+        await tx.run(
+          `INSERT INTO credit_events
+          (account_id, kind, tier, model, input_tokens, cached_tokens, output_tokens, delta_micro, balance_after_micro, note, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            accountId,
+            kind,
+            tier,
+            model,
+            tokens?.input ?? 0,
+            tokens?.cached ?? 0,
+            tokens?.output ?? 0,
+            deltaMicro,
+            row.credits,
+            note,
+            Date.now(),
+          ],
+        );
+      }
+      return row?.credits ?? null;
+    });
+  }
+
+  async function chargeCall(tier, usage = {}) {
     const account = currentAccount();
     if (!account) return;
-    const prices = getSetting("prices");
+    const prices = await getSetting("prices");
     const table = prices[tier] || prices.standard;
     const input = Math.max(0, Math.trunc(usage.input) || 0);
     const cached = Math.min(input, Math.max(0, Math.trunc(usage.cached) || 0));
@@ -164,7 +210,7 @@ export function createBilling(db) {
     const costMicro = Math.round(
       (input - cached) * table.input + cached * table.cached + output * table.output,
     );
-    insertEvent(account.id, "usage", {
+    await insertEvent(account.id, "usage", {
       tier,
       model: tierModelLabel(tier),
       tokens: { input, cached, output },
@@ -189,38 +235,60 @@ export function createBilling(db) {
     return { tz, firstIndex: Math.floor((Date.now() + tz) / 86_400_000) - count + 1 };
   }
 
-  function usageByDay(days, tzOffsetMs = 0) {
+  async function usageByDay(days, tzOffsetMs = 0) {
     const { tz, firstIndex } = dayWindow(days, tzOffsetMs);
-    const rows = db
-      .prepare(
-        `SELECT CAST((created_at + ?) / 86400000 AS INTEGER) AS day_index, tier, COUNT(*) AS calls,
-        SUM(input_tokens) AS input, SUM(cached_tokens) AS cached, SUM(output_tokens) AS output,
-        SUM(-delta_micro) AS cost
-        FROM credit_events WHERE kind = 'usage' AND created_at + ? >= ?
-        GROUP BY day_index, tier ORDER BY day_index, tier`,
-      )
-      .all(tz, tz, firstIndex * 86_400_000);
-    return { tzOffsetMs: tz, firstIndex, days: rows };
+    const dayExpr = isMysql
+      ? "FLOOR((created_at + ?) / 86400000)"
+      : "CAST((created_at + ?) / 86400000 AS INTEGER)";
+    const rows = await db.all(
+      `SELECT ${dayExpr} AS day_index, tier, COUNT(*) AS calls,
+      SUM(input_tokens) AS input, SUM(cached_tokens) AS cached, SUM(output_tokens) AS output,
+      SUM(-delta_micro) AS cost
+      FROM credit_events WHERE kind = 'usage' AND created_at + ? >= ?
+      GROUP BY day_index, tier ORDER BY day_index, tier`,
+      [tz, tz, firstIndex * 86_400_000],
+    );
+    return {
+      tzOffsetMs: tz,
+      firstIndex,
+      days: rows.map((row) => ({
+        ...row,
+        day_index: Number(row.day_index),
+        calls: Number(row.calls),
+        input: Number(row.input),
+        cached: Number(row.cached),
+        output: Number(row.output),
+        cost: Number(row.cost),
+      })),
+    };
   }
 
-  function usageByModel(days, tzOffsetMs = 0) {
+  async function usageByModel(days, tzOffsetMs = 0) {
     const { tz, firstIndex } = dayWindow(days, tzOffsetMs);
-    return db
-      .prepare(
-        `SELECT model, tier, COUNT(*) AS calls, SUM(input_tokens) AS input,
-        SUM(cached_tokens) AS cached, SUM(output_tokens) AS output, SUM(-delta_micro) AS cost
-        FROM credit_events WHERE kind = 'usage' AND created_at + ? >= ?
-        GROUP BY model, tier ORDER BY cost DESC`,
-      )
-      .all(tz, firstIndex * 86_400_000);
+    const rows = await db.all(
+      `SELECT model, tier, COUNT(*) AS calls, SUM(input_tokens) AS input,
+      SUM(cached_tokens) AS cached, SUM(output_tokens) AS output, SUM(-delta_micro) AS cost
+      FROM credit_events WHERE kind = 'usage' AND created_at + ? >= ?
+      GROUP BY model, tier ORDER BY cost DESC`,
+      [tz, firstIndex * 86_400_000],
+    );
+    return rows.map((row) => ({
+      ...row,
+      calls: Number(row.calls),
+      input: Number(row.input),
+      cached: Number(row.cached),
+      output: Number(row.output),
+      cost: Number(row.cost),
+    }));
   }
 
-  function todayCalls() {
+  async function todayCalls() {
     const start = new Date();
     start.setHours(0, 0, 0, 0);
-    return db
-      .prepare("SELECT COUNT(*) AS calls FROM credit_events WHERE kind = 'usage' AND created_at >= ?")
-      .get(start.getTime()).calls;
+    const row = await db.get("SELECT COUNT(*) AS calls FROM credit_events WHERE kind = 'usage' AND created_at >= ?", [
+      start.getTime(),
+    ]);
+    return Number(row?.calls ?? 0);
   }
 
   const billing = {
@@ -230,10 +298,10 @@ export function createBilling(db) {
     usageByDay,
     usageByModel,
     todayCalls,
-    signupAllowed: () => Boolean(getSetting("signupAllowed")),
-    grantInitial: (accountId) =>
+    signupAllowed: async () => Boolean(await getSetting("signupAllowed")),
+    grantInitial: async (accountId) =>
       insertEvent(accountId, "register", {
-        deltaMicro: getSetting("initialCredits"),
+        deltaMicro: await getSetting("initialCredits"),
         note: "注册赠送初始积分",
       }),
     // 管理员引导创建时发放 4000 积分初始额度，与普通用户一样参与积分体系。
@@ -247,10 +315,13 @@ export function createBilling(db) {
     publicSettings,
     getSetting,
     setSetting,
-    usageSince: (sinceMs) =>
-      db
-        .prepare("SELECT COALESCE(SUM(-delta_micro), 0) AS micro FROM credit_events WHERE kind = 'usage' AND created_at >= ?")
-        .get(sinceMs).micro,
+    usageSince: async (sinceMs) => {
+      const row = await db.get(
+        "SELECT COALESCE(SUM(-delta_micro), 0) AS micro FROM credit_events WHERE kind = 'usage' AND created_at >= ?",
+        [sinceMs],
+      );
+      return Number(row?.micro ?? 0);
+    },
   };
   active = billing;
   return billing;
@@ -258,10 +329,10 @@ export function createBilling(db) {
 
 // 模型调用层统一入口：没有计费上下文（脚本、测试）时静默跳过，计费失败不影响主流程。
 // model 只用于失败日志定位问题，具体型号不写入积分流水。
-export function chargeModelCall(tier, usage, { model } = {}) {
+export async function chargeModelCall(tier, usage, { model } = {}) {
   if (!active) return;
   try {
-    active.chargeCall(tier, usage);
+    await active.chargeCall(tier, usage);
   } catch (error) {
     logEvent({ event: "billing-failed", tier, model, detail: String(error?.message || error).slice(0, 300) });
   }

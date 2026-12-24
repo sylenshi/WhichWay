@@ -1,4 +1,3 @@
-import { statSync } from "node:fs";
 import { MICROS_PER_CREDIT, normalizePrices, normalizeRetentionDays } from "../billing/index.js";
 import { auditSummary, recordAudit } from "./audit.js";
 import { zipFiles } from "../http/zip.js";
@@ -12,16 +11,14 @@ const jsonReply = (res, status, data) => {
 };
 const err = (res, status, error) => jsonReply(res, status, { error });
 
-const quoteName = (name) => `"${name.replace(/"/g, '""')}"`;
-
 export function createAdminApi({ db, billing, audit, readBody, adminUsername }) {
   // 查询单个账号；adminUsername 标记内置管理员，防止把唯一的入口账号封掉。
-  function userRow(id) {
+  async function userRow(id) {
     if (typeof id !== "string" || !/^[0-9a-f][0-9a-f-]{7,63}$/i.test(id)) return null;
-    const row = db
-      .prepare("SELECT id, username, role, banned, credits, created_at FROM accounts WHERE id = ?")
-      .get(id);
-    return row ? { ...row, banned: Boolean(row.banned), protected: row.username === adminUsername } : null;
+    const row = await db.get("SELECT id, username, role, banned, credits, created_at FROM accounts WHERE id = ?", [id]);
+    return row
+      ? { ...row, credits: Number(row.credits), banned: Boolean(row.banned), protected: row.username === adminUsername }
+      : null;
   }
 
   async function readJson(req, res) {
@@ -36,34 +33,39 @@ export function createAdminApi({ db, billing, audit, readBody, adminUsername }) 
     }
   }
 
-  function overview(res) {
-    const totals = db.prepare("SELECT COUNT(*) AS users, COALESCE(SUM(credits), 0) AS credits FROM accounts").get();
+  async function overview(res) {
+    const [totals, todayCost, todayCalls, settings] = await Promise.all([
+      db.get("SELECT COUNT(*) AS users, COALESCE(SUM(credits), 0) AS credits FROM accounts"),
+      billing.usageSince(new Date().setHours(0, 0, 0, 0)),
+      billing.todayCalls(),
+      billing.publicSettings(),
+    ]);
     jsonReply(res, 200, {
-      users: totals.users,
-      credits: totals.credits,
-      todayCost: billing.usageSince(new Date().setHours(0, 0, 0, 0)),
-      todayCalls: billing.todayCalls(),
-      settings: billing.publicSettings(),
+      users: Number(totals?.users ?? 0),
+      credits: Number(totals?.credits ?? 0),
+      todayCost,
+      todayCalls,
+      settings,
     });
   }
 
   // token 用量：days 为统计天数，tz 为浏览器时区偏移（毫秒），两者一起决定本地日界。
-  function usage(res, params) {
+  async function usage(res, params) {
     const days = Math.trunc(Number(params.get("days")) || 7);
     const tz = Number(params.get("tz")) || 0;
-    const byDay = billing.usageByDay(days, tz);
+    const [byDay, models] = await Promise.all([billing.usageByDay(days, tz), billing.usageByModel(days, tz)]);
     jsonReply(res, 200, {
       tzOffsetMs: byDay.tzOffsetMs,
       firstIndex: byDay.firstIndex,
       days: byDay.days,
-      models: billing.usageByModel(days, tz),
+      models,
     });
   }
 
-  function logs(res, params) {
+  async function logs(res, params) {
     const limit = Math.min(200, Math.max(1, Math.trunc(Number(params.get("limit")) || 50)));
     const offset = Math.max(0, Math.trunc(Number(params.get("offset")) || 0));
-    const { logs: rows, remaining, total } = audit.list({
+    const { logs: rows, remaining, total } = await audit.list({
       kind: params.get("kind") || "",
       query: params.get("query") || "",
       limit,
@@ -72,102 +74,46 @@ export function createAdminApi({ db, billing, audit, readBody, adminUsername }) 
     jsonReply(res, 200, { logs: rows.map(auditSummary), remaining, total });
   }
 
-  function listUsers(res, params) {
+  async function listUsers(res, params) {
     const query = (params.get("query") || "").trim().toLowerCase();
     const statement = query
-      ? "SELECT id, username, role, banned, credits, created_at FROM accounts WHERE instr(username, ?) > 0 ORDER BY created_at DESC LIMIT 500"
+      ? "SELECT id, username, role, banned, credits, created_at FROM accounts WHERE INSTR(username, ?) > 0 ORDER BY created_at DESC LIMIT 500"
       : "SELECT id, username, role, banned, credits, created_at FROM accounts ORDER BY created_at DESC LIMIT 500";
-    const users = db
-      .prepare(statement)
-      .all(...(query ? [query] : []))
-      .map((row) => ({ ...row, banned: Boolean(row.banned), protected: row.username === adminUsername }));
+    const rows = await db.all(statement, query ? [query] : []);
+    const users = rows.map((row) => ({
+      ...row,
+      credits: Number(row.credits),
+      banned: Boolean(row.banned),
+      protected: row.username === adminUsername,
+    }));
     jsonReply(res, 200, { users });
   }
 
-  function listFeedback(res, params) {
+  async function listFeedback(res, params) {
     const query = (params.get("query") || "").trim().toLowerCase();
     const from = `FROM user_feedback f JOIN accounts a ON a.id = f.account_id
-      WHERE instr(a.username, ?) > 0 OR instr(lower(f.message), ?) > 0`;
-    const { total } = db.prepare("SELECT COUNT(*) AS total " + from).get(query, query);
+      WHERE INSTR(a.username, ?) > 0 OR INSTR(LOWER(f.message), ?) > 0`;
+    const totalRow = await db.get("SELECT COUNT(*) AS total " + from, [query, query]);
+    const total = Number(totalRow?.total ?? 0);
     const pages = Math.max(1, Math.ceil(total / 20));
     const page = Math.min(pages, Math.max(1, Math.trunc(Number(params.get("page"))) || 1));
-    const feedback = db.prepare(`SELECT f.id, a.username, f.message, f.created_at AS createdAt
-      ${from} ORDER BY f.id DESC LIMIT 20 OFFSET ?`).all(query, query, (page - 1) * 20);
+    const feedback = await db.all(
+      `SELECT f.id, a.username, f.message, f.created_at AS createdAt
+      ${from} ORDER BY f.id DESC LIMIT 20 OFFSET ?`,
+      [query, query, (page - 1) * 20],
+    );
     jsonReply(res, 200, { feedback, total, page, pages });
   }
 
-  function userEvents(res, id) {
-    const user = userRow(id);
+  async function userEvents(res, id) {
+    const user = await userRow(id);
     if (!user) return err(res, 404, "用户不存在。");
-    const events = db
-      .prepare(
-        `SELECT id, kind, tier, model, input_tokens, cached_tokens, output_tokens, delta_micro, balance_after_micro, note, created_at
-        FROM credit_events WHERE account_id = ? ORDER BY id DESC LIMIT 100`,
-      )
-      .all(id);
+    const events = await db.all(
+      `SELECT id, kind, tier, model, input_tokens, cached_tokens, output_tokens, delta_micro, balance_after_micro, note, created_at
+      FROM credit_events WHERE account_id = ? ORDER BY id DESC LIMIT 100`,
+      [id],
+    );
     jsonReply(res, 200, { user, events });
-  }
-
-  // dbstat 不可用时按文本字节数 + 行数粗估表体积，并标记 approximate。
-  function estimateTableBytes(name) {
-    const columns = db.prepare(`PRAGMA table_info(${quoteName(name)})`).all();
-    const textColumns = columns
-      .filter((column) => (column.type || "").toUpperCase().includes("TEXT"))
-      .map((column) => column.name);
-    const others = columns.length - textColumns.length;
-    const textSum = textColumns.length
-      ? textColumns.map((column) => `COALESCE(SUM(LENGTH(CAST(${quoteName(column)} AS BLOB))), 0)`).join(" + ")
-      : "0";
-    const { count, bytes } = db
-      .prepare(`SELECT COUNT(*) AS count, ${textSum} AS bytes FROM ${quoteName(name)}`)
-      .get();
-    return bytes + count * (others * 8 + 12);
-  }
-
-  // 库占用统计：dbstat 按页聚合每张表（含其索引）的体积；主文件与 WAL 另计总大小。
-  function storageStats() {
-    let approximate = false;
-    let totalBytes = 0;
-    let walBytes = 0;
-    let pageBytes = null;
-    try {
-      const main = db.prepare("PRAGMA database_list").all().find((row) => row.name === "main" && row.file);
-      if (main) {
-        totalBytes = statSync(main.file).size;
-        try {
-          walBytes = statSync(`${main.file}-wal`).size;
-        } catch {
-          walBytes = 0;
-        }
-      }
-      pageBytes = new Map(
-        db
-          .prepare("SELECT name, SUM(pgsize) AS bytes FROM dbstat GROUP BY name")
-          .all()
-          .map((row) => [row.name, row.bytes]),
-      );
-    } catch {
-      approximate = true;
-    }
-    const objects = db
-      .prepare(
-        "SELECT name, tbl_name, type FROM sqlite_schema WHERE type IN ('table', 'index') AND name NOT LIKE 'sqlite_%'",
-      )
-      .all();
-    const tables = objects
-      .filter((row) => row.type === "table")
-      .map((table) => {
-        const count = db.prepare(`SELECT COUNT(*) AS count FROM ${quoteName(table.name)}`).get().count;
-        const bytes = pageBytes
-          ? (pageBytes.get(table.name) || 0) +
-            objects
-              .filter((row) => row.type === "index" && row.tbl_name === table.name)
-              .reduce((sum, row) => sum + (pageBytes.get(row.name) || 0), 0)
-          : estimateTableBytes(table.name);
-        return { name: table.name, rows: count, bytes };
-      })
-      .sort((a, b) => b.bytes - a.bytes);
-    return { approximate, totalBytes, walBytes, tables };
   }
 
   function eventsCsv(events) {
@@ -209,25 +155,21 @@ export function createAdminApi({ db, billing, audit, readBody, adminUsername }) 
   async function usageReset(req, res) {
     const body = await readJson(req, res);
     if (body === null) return err(res, 400, "请求格式无效。");
-    let zip;
-    let cleared;
-    db.exec("BEGIN IMMEDIATE");
-    try {
-      const { maxId } = db
-        .prepare("SELECT COALESCE(MAX(id), 0) AS maxId FROM credit_events WHERE kind = 'usage'")
-        .get();
-      const events = db.prepare("SELECT * FROM credit_events ORDER BY id").all();
-      zip = zipFiles([
+    const { zip, cleared } = await db.transaction(async (tx) => {
+      const { maxId } = await tx.get(
+        "SELECT COALESCE(MAX(id), 0) AS maxId FROM credit_events WHERE kind = 'usage'",
+      );
+      const events = await tx.all("SELECT * FROM credit_events ORDER BY id");
+      const archive = zipFiles([
         { name: "积分流水.csv", data: eventsCsv(events) },
         { name: "积分流水.json", data: JSON.stringify({ exportedAt: Date.now(), events }, null, 2) },
       ]);
-      cleared = db.prepare("DELETE FROM credit_events WHERE kind = 'usage' AND id <= ?").run(maxId).changes;
-      db.exec("COMMIT");
-    } catch (error) {
-      db.exec("ROLLBACK");
-      throw error;
-    }
-    recordAudit({ req, kind: "admin", action: "usage-reset", detail: { cleared } });
+      const { changes } = await tx.run("DELETE FROM credit_events WHERE kind = 'usage' AND id <= ?", [
+        Number(maxId) || 0,
+      ]);
+      return { zip: archive, cleared: changes };
+    });
+    await recordAudit({ req, kind: "admin", action: "usage-reset", detail: { cleared } });
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
     res.writeHead(200, {
       "Content-Type": "application/zip",
@@ -239,46 +181,41 @@ export function createAdminApi({ db, billing, audit, readBody, adminUsername }) 
   }
 
   async function setBanned(req, res, id, banned) {
-    const user = userRow(id);
+    const user = await userRow(id);
     if (!user) return err(res, 404, "用户不存在。");
     if (user.protected) return err(res, 403, "不能封禁内置管理员账号。");
-    db.exec("BEGIN IMMEDIATE");
-    try {
-      db.prepare("UPDATE accounts SET banned = ? WHERE id = ?").run(banned ? 1 : 0, id);
-      if (banned) db.prepare("DELETE FROM sessions WHERE account_id = ?").run(id);
-      db.exec("COMMIT");
-    } catch (error) {
-      db.exec("ROLLBACK");
-      throw error;
-    }
-    recordAudit({ req, kind: "admin", action: banned ? "ban" : "unban", detail: { target: user.username } });
+    await db.transaction(async (tx) => {
+      await tx.run("UPDATE accounts SET banned = ? WHERE id = ?", [banned ? 1 : 0, id]);
+      if (banned) await tx.run("DELETE FROM sessions WHERE account_id = ?", [id]);
+    });
+    await recordAudit({ req, kind: "admin", action: banned ? "ban" : "unban", detail: { target: user.username } });
     jsonReply(res, 200, { ok: true });
   }
 
   async function setUserRole(req, res, id) {
     const body = await readJson(req, res);
     if (body === null) return err(res, 400, "请求格式无效。");
-    const user = userRow(id);
+    const user = await userRow(id);
     if (!user) return err(res, 404, "用户不存在。");
     if (user.protected) return err(res, 403, "不能修改内置管理员账号的角色。");
     if (body?.role !== "user" && body?.role !== "admin") return err(res, 400, "角色只能是 user 或 admin。");
-    db.prepare("UPDATE accounts SET role = ? WHERE id = ?").run(body.role, id);
-    recordAudit({ req, kind: "admin", action: "role", detail: { target: user.username, role: body.role } });
+    await db.run("UPDATE accounts SET role = ? WHERE id = ?", [body.role, id]);
+    await recordAudit({ req, kind: "admin", action: "role", detail: { target: user.username, role: body.role } });
     jsonReply(res, 200, { ok: true });
   }
 
   async function adjustUserCredits(req, res, id) {
     const body = await readJson(req, res);
     if (body === null) return err(res, 400, "请求格式无效。");
-    const user = userRow(id);
+    const user = await userRow(id);
     if (!user) return err(res, 404, "用户不存在。");
     const deltaCredits = Number(body?.deltaCredits);
     if (!Number.isFinite(deltaCredits) || Math.abs(deltaCredits) > 1e9) {
       return err(res, 400, "积分调整数值无效。");
     }
     const note = typeof body?.note === "string" ? body.note.slice(0, 200) : "";
-    const balance = billing.adjustCredits(id, Math.round(deltaCredits * MICROS_PER_CREDIT), note);
-    recordAudit({ req, kind: "admin", action: "credits", detail: { target: user.username, deltaCredits } });
+    const balance = await billing.adjustCredits(id, Math.round(deltaCredits * MICROS_PER_CREDIT), note);
+    await recordAudit({ req, kind: "admin", action: "credits", detail: { target: user.username, deltaCredits } });
     jsonReply(res, 200, { balance });
   }
 
@@ -306,11 +243,11 @@ export function createAdminApi({ db, billing, audit, readBody, adminUsername }) 
       next.logRetentionDays = normalizeRetentionDays(days);
     }
     const changed = Object.keys(next);
-    for (const [name, value] of Object.entries(next)) billing.setSetting(name, value);
+    for (const [name, value] of Object.entries(next)) await billing.setSetting(name, value);
     if (changed.length) {
-      recordAudit({ req, kind: "admin", action: "settings", detail: { changed } });
+      await recordAudit({ req, kind: "admin", action: "settings", detail: { changed } });
     }
-    jsonReply(res, 200, { settings: billing.publicSettings() });
+    jsonReply(res, 200, { settings: await billing.publicSettings() });
   }
 
   async function handle(req, res, path, account) {
@@ -322,23 +259,30 @@ export function createAdminApi({ db, billing, audit, readBody, adminUsername }) 
     if (isGet && segments.length === 1 && segments[0] === "overview") return overview(res);
     if (isGet && segments[0] === "decisions" && segments.length === 1) {
       const params = url.searchParams;
-      if (!params.has("id")) return jsonReply(res, 200, decisionList(db, params));
+      if (!params.has("id")) return jsonReply(res, 200, await decisionList(db, params));
       const accountId = params.get("accountId");
       const retainedId = params.get("retainedId");
-      const workspace = decisionDetail(db, accountId, params.get("id"), retainedId);
+      const workspace = await decisionDetail(db, accountId, params.get("id"), retainedId);
       if (!workspace) return err(res, 404, "该决策不存在。");
-      recordAudit({ req, accountId: account.id, kind: "admin", action: "decision-view",
-        detail: { accountId, workspaceId: workspace.id, retainedId } });
+      await recordAudit({
+        req,
+        accountId: account.id,
+        kind: "admin",
+        action: "decision-view",
+        detail: { accountId, workspaceId: workspace.id, retainedId },
+      });
       return jsonReply(res, 200, { workspace });
     }
     if (isGet && segments.length === 1 && segments[0] === "usage") return usage(res, url.searchParams);
     if (isGet && segments.length === 1 && segments[0] === "logs") return logs(res, url.searchParams);
-    if (isGet && segments.length === 1 && segments[0] === "storage") return jsonReply(res, 200, storageStats());
+    if (isGet && segments.length === 1 && segments[0] === "storage") {
+      return jsonReply(res, 200, await db.storageStats());
+    }
     if (req.method === "POST" && segments.length === 2 && segments[0] === "usage" && segments[1] === "reset") {
       return usageReset(req, res);
     }
     if (segments[0] === "settings" && segments.length === 1) {
-      if (isGet) return jsonReply(res, 200, { settings: billing.publicSettings() });
+      if (isGet) return jsonReply(res, 200, { settings: await billing.publicSettings() });
       if (req.method === "POST") return updateSettings(req, res);
     }
     if (isGet && segments[0] === "users" && segments.length === 1) return listUsers(res, url.searchParams);

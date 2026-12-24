@@ -6,12 +6,10 @@ import {
   scryptSync,
   timingSafeEqual,
 } from "node:crypto";
-import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
 
 import { createBilling } from "../billing/index.js";
+import { ensureDb, openDatabase } from "../db/index.js";
 import { createAudit, recordAudit } from "./audit.js";
 import { adminBasePath, createAdminApi } from "./admin.js";
 import { retainRemovedDecisions } from "./decisions.js";
@@ -62,126 +60,170 @@ async function credentialsMatch(password, row) {
   return Boolean(row?.salt && row.password_hash && validPassword(password) && same);
 }
 
-function isUniqueViolation(error) {
-  return error?.errcode === 2067 || /UNIQUE constraint failed/.test(error?.message || "");
-}
-
 const sessionCookieNames = ["__Host-whichway_session", "whichway_session"];
 
 export async function createLocalAccounts({
+  db: providedDb,
+  driver,
   filename,
+  mysql,
+  logger,
   readBody,
   basePath = "/orchestrate/account",
   admin,
 }) {
-  mkdirSync(dirname(filename), { recursive: true, mode: 0o700 });
-  const db = new DatabaseSync(filename);
-  db.exec(`
-    PRAGMA foreign_keys = ON;
-    PRAGMA journal_mode = WAL;
-    CREATE TABLE IF NOT EXISTS accounts (
-      id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, password_hash TEXT NOT NULL,
-      role TEXT NOT NULL DEFAULT 'user', banned INTEGER NOT NULL DEFAULT 0,
-      credits INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL DEFAULT 0,
-      avatar TEXT
-    ) STRICT;
-    CREATE TABLE IF NOT EXISTS sessions (
-      token_hash TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id), expires_at INTEGER NOT NULL
-    ) STRICT;
-    CREATE TABLE IF NOT EXISTS account_data (
-      account_id TEXT PRIMARY KEY REFERENCES accounts(id), version INTEGER NOT NULL, snapshot TEXT
-    ) STRICT;
-    CREATE TABLE IF NOT EXISTS deleted_decisions (
-      id INTEGER PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
-      workspace_id TEXT NOT NULL, title TEXT NOT NULL, deleted_at INTEGER NOT NULL, workspace TEXT NOT NULL
-    ) STRICT;
-    CREATE INDEX IF NOT EXISTS deleted_decisions_workspace ON deleted_decisions(account_id, workspace_id);
-    CREATE TABLE IF NOT EXISTS user_feedback (
-      id INTEGER PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
-      message TEXT NOT NULL, created_at INTEGER NOT NULL
-    ) STRICT;
-  `);
+  const db = providedDb
+    ? ensureDb(providedDb)
+    : await openDatabase({
+        driver: driver || (mysql ? "auto" : "sqlite"),
+        filename,
+        mysql,
+        logger,
+      });
 
-  function tableExists(name) {
-    return Boolean(db.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ?").get(name));
+  const isMysql = db.dialect === "mysql";
+
+  if (isMysql) {
+    await db.exec([
+      `CREATE TABLE IF NOT EXISTS accounts (
+        id VARCHAR(64) PRIMARY KEY,
+        username VARCHAR(64) NOT NULL UNIQUE,
+        salt VARCHAR(128) NOT NULL,
+        password_hash VARCHAR(256) NOT NULL,
+        role VARCHAR(32) NOT NULL DEFAULT 'user',
+        banned TINYINT NOT NULL DEFAULT 0,
+        credits BIGINT NOT NULL DEFAULT 0,
+        created_at BIGINT NOT NULL DEFAULT 0,
+        avatar VARCHAR(64) NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      `CREATE TABLE IF NOT EXISTS sessions (
+        token_hash VARCHAR(128) PRIMARY KEY,
+        account_id VARCHAR(64) NOT NULL,
+        expires_at BIGINT NOT NULL,
+        INDEX sessions_account (account_id),
+        CONSTRAINT fk_sessions_account FOREIGN KEY (account_id) REFERENCES accounts(id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      `CREATE TABLE IF NOT EXISTS account_data (
+        account_id VARCHAR(64) PRIMARY KEY,
+        version INT NOT NULL,
+        snapshot LONGTEXT NULL,
+        CONSTRAINT fk_account_data_account FOREIGN KEY (account_id) REFERENCES accounts(id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      `CREATE TABLE IF NOT EXISTS deleted_decisions (
+        id BIGINT PRIMARY KEY AUTO_INCREMENT,
+        account_id VARCHAR(64) NOT NULL,
+        workspace_id VARCHAR(128) NOT NULL,
+        title VARCHAR(512) NOT NULL,
+        deleted_at BIGINT NOT NULL,
+        workspace LONGTEXT NOT NULL,
+        INDEX deleted_decisions_workspace (account_id, workspace_id),
+        CONSTRAINT fk_deleted_decisions_account FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      `CREATE TABLE IF NOT EXISTS user_feedback (
+        id BIGINT PRIMARY KEY AUTO_INCREMENT,
+        account_id VARCHAR(64) NOT NULL,
+        message MEDIUMTEXT NOT NULL,
+        created_at BIGINT NOT NULL,
+        INDEX user_feedback_account (account_id),
+        CONSTRAINT fk_user_feedback_account FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ]);
+  } else {
+    await db.exec(`
+      PRAGMA foreign_keys = ON;
+      PRAGMA journal_mode = WAL;
+      CREATE TABLE IF NOT EXISTS accounts (
+        id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, password_hash TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT 'user', banned INTEGER NOT NULL DEFAULT 0,
+        credits INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL DEFAULT 0,
+        avatar TEXT
+      ) STRICT;
+      CREATE TABLE IF NOT EXISTS sessions (
+        token_hash TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id), expires_at INTEGER NOT NULL
+      ) STRICT;
+      CREATE TABLE IF NOT EXISTS account_data (
+        account_id TEXT PRIMARY KEY REFERENCES accounts(id), version INTEGER NOT NULL, snapshot TEXT
+      ) STRICT;
+      CREATE TABLE IF NOT EXISTS deleted_decisions (
+        id INTEGER PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+        workspace_id TEXT NOT NULL, title TEXT NOT NULL, deleted_at INTEGER NOT NULL, workspace TEXT NOT NULL
+      ) STRICT;
+      CREATE INDEX IF NOT EXISTS deleted_decisions_workspace ON deleted_decisions(account_id, workspace_id);
+      CREATE TABLE IF NOT EXISTS user_feedback (
+        id INTEGER PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+        message TEXT NOT NULL, created_at INTEGER NOT NULL
+      ) STRICT;
+    `);
   }
 
-  function retireZhihuAccounts() {
-    db.exec("BEGIN IMMEDIATE");
-    try {
-      if (tableExists("zhihu_avatars")) {
-        db.exec(
-          "DELETE FROM zhihu_avatars WHERE account_id IN (SELECT id FROM accounts WHERE username LIKE 'zhihu:%')",
-        );
+  async function retireZhihuAccounts() {
+    const hasAvatars = await db.tableExists("zhihu_avatars");
+    const hasIdentities = await db.tableExists("zhihu_identities");
+    const hasOauth = await db.tableExists("oauth_attempts");
+    await db.transaction(async (tx) => {
+      if (hasAvatars) {
+        await tx.run("DELETE FROM zhihu_avatars WHERE account_id IN (SELECT id FROM accounts WHERE username LIKE 'zhihu:%')");
       }
-      if (tableExists("zhihu_identities")) {
-        db.exec(
+      if (hasIdentities) {
+        await tx.run(
           "DELETE FROM zhihu_identities WHERE account_id IN (SELECT id FROM accounts WHERE username LIKE 'zhihu:%')",
         );
       }
-      db.exec(`
-        DELETE FROM sessions WHERE account_id IN (SELECT id FROM accounts WHERE username LIKE 'zhihu:%');
-        DELETE FROM account_data WHERE account_id IN (SELECT id FROM accounts WHERE username LIKE 'zhihu:%');
-        DELETE FROM accounts WHERE username LIKE 'zhihu:%';
-        DROP TABLE IF EXISTS zhihu_avatars;
-        DROP TABLE IF EXISTS zhihu_identities;
-        DROP TABLE IF EXISTS oauth_attempts;
-      `);
-      db.exec("COMMIT");
-    } catch (error) {
-      db.exec("ROLLBACK");
-      throw error;
-    }
+      await tx.run("DELETE FROM sessions WHERE account_id IN (SELECT id FROM accounts WHERE username LIKE 'zhihu:%')");
+      await tx.run(
+        "DELETE FROM account_data WHERE account_id IN (SELECT id FROM accounts WHERE username LIKE 'zhihu:%')",
+      );
+      await tx.run("DELETE FROM accounts WHERE username LIKE 'zhihu:%'");
+    });
+    if (hasAvatars) await db.exec("DROP TABLE IF EXISTS zhihu_avatars");
+    if (hasIdentities) await db.exec("DROP TABLE IF EXISTS zhihu_identities");
+    if (hasOauth) await db.exec("DROP TABLE IF EXISTS oauth_attempts");
   }
 
   // 体验账号已下线：清掉历史体验账号及其数据，避免旧库残留可登录的过期空间。
-  function retireDemoAccounts() {
-    db.exec("BEGIN IMMEDIATE");
-    try {
-      db.exec(`
-        DELETE FROM sessions WHERE account_id IN (SELECT id FROM accounts WHERE username LIKE 'demo:%');
-        DELETE FROM account_data WHERE account_id IN (SELECT id FROM accounts WHERE username LIKE 'demo:%');
-        DELETE FROM accounts WHERE username LIKE 'demo:%';
-        DROP TABLE IF EXISTS demo_accounts;
-      `);
-      db.exec("COMMIT");
-    } catch (error) {
-      db.exec("ROLLBACK");
-      throw error;
-    }
+  async function retireDemoAccounts() {
+    const hasDemo = await db.tableExists("demo_accounts");
+    await db.transaction(async (tx) => {
+      await tx.run("DELETE FROM sessions WHERE account_id IN (SELECT id FROM accounts WHERE username LIKE 'demo:%')");
+      await tx.run(
+        "DELETE FROM account_data WHERE account_id IN (SELECT id FROM accounts WHERE username LIKE 'demo:%')",
+      );
+      await tx.run("DELETE FROM accounts WHERE username LIKE 'demo:%'");
+    });
+    if (hasDemo) await db.exec("DROP TABLE IF EXISTS demo_accounts");
   }
 
-  retireZhihuAccounts();
-  retireDemoAccounts();
+  await retireZhihuAccounts();
+  await retireDemoAccounts();
 
-  const billing = createBilling(db);
-  const audit = createAudit(db);
+  const billing = await createBilling(db);
+  const audit = await createAudit(db);
   // 启动即按保留期清理一次过期操作日志（0 表示永久保留）。
-  audit.prune(billing.getSetting("logRetentionDays"));
+  await audit.prune(await billing.getSetting("logRetentionDays"));
 
   // 旧库迁移：补上角色、封禁、积分、注册时间和自选头像列；首次补列时给存量账号回填初始积分。
-  function migrateAccounts() {
-    const columns = new Set(db.prepare("PRAGMA table_info(accounts)").all().map(({ name }) => name));
-    const add = (name, definition) => {
+  async function migrateAccounts() {
+    const columns = await db.getColumns("accounts");
+    const add = async (name, sqliteDef, mysqlDef) => {
       if (columns.has(name)) return;
-      db.exec(`ALTER TABLE accounts ADD COLUMN ${definition}`);
+      await db.exec(`ALTER TABLE accounts ADD COLUMN ${isMysql ? mysqlDef : sqliteDef}`);
     };
-    add("role", "role TEXT NOT NULL DEFAULT 'user'");
-    add("banned", "banned INTEGER NOT NULL DEFAULT 0");
+    await add("role", "role TEXT NOT NULL DEFAULT 'user'", "role VARCHAR(32) NOT NULL DEFAULT 'user'");
+    await add("banned", "banned INTEGER NOT NULL DEFAULT 0", "banned TINYINT NOT NULL DEFAULT 0");
     const hadCredits = columns.has("credits");
-    add("credits", "credits INTEGER NOT NULL DEFAULT 0");
-    add("created_at", "created_at INTEGER NOT NULL DEFAULT 0");
+    await add("credits", "credits INTEGER NOT NULL DEFAULT 0", "credits BIGINT NOT NULL DEFAULT 0");
+    await add("created_at", "created_at INTEGER NOT NULL DEFAULT 0", "created_at BIGINT NOT NULL DEFAULT 0");
     // 头像为空表示尚未自选，前端显示统一的默认头像。
-    add("avatar", "avatar TEXT");
+    await add("avatar", "avatar TEXT", "avatar VARCHAR(64) NULL");
     if (!hadCredits) {
-      db.prepare("UPDATE accounts SET credits = ?, created_at = ?").run(
-        billing.getSetting("initialCredits"),
+      await db.run("UPDATE accounts SET credits = ?, created_at = ?", [
+        await billing.getSetting("initialCredits"),
         Date.now(),
-      );
+      ]);
     }
   }
 
-  migrateAccounts();
+  await migrateAccounts();
   const adminApi = createAdminApi({
     db,
     billing,
@@ -202,28 +244,27 @@ export async function createLocalAccounts({
     }
     const salt = randomBytes(16);
     const passwordHash = (await scrypt(password, salt, keyLength)).toString("hex");
-    const row = db.prepare("SELECT id FROM accounts WHERE username = ?").get(username);
+    const row = await db.get("SELECT id FROM accounts WHERE username = ?", [username]);
     if (row) {
-      db.prepare("UPDATE accounts SET salt = ?, password_hash = ?, role = 'admin', banned = 0 WHERE id = ?").run(
+      await db.run("UPDATE accounts SET salt = ?, password_hash = ?, role = 'admin', banned = 0 WHERE id = ?", [
         salt.toString("hex"),
         passwordHash,
         row.id,
-      );
+      ]);
     } else {
       const accountId = randomUUID();
-      db.prepare(
+      await db.run(
         "INSERT INTO accounts (id, username, salt, password_hash, role, created_at) VALUES (?, ?, ?, ?, 'admin', ?)",
-      ).run(accountId, username, salt.toString("hex"), passwordHash, Date.now());
-      billing.grantBootstrap(accountId);
+        [accountId, username, salt.toString("hex"), passwordHash, Date.now()],
+      );
+      await billing.grantBootstrap(accountId);
     }
   }
 
   await ensureAdminAccount(admin);
 
-
-  function scrubStoredSnapshots() {
-    const rows = db.prepare("SELECT account_id, snapshot FROM account_data WHERE snapshot IS NOT NULL").all();
-    const update = db.prepare("UPDATE account_data SET snapshot = ? WHERE account_id = ?");
+  async function scrubStoredSnapshots() {
+    const rows = await db.all("SELECT account_id, snapshot FROM account_data WHERE snapshot IS NOT NULL");
     for (const row of rows) {
       let parsed;
       try {
@@ -232,11 +273,13 @@ export async function createLocalAccounts({
         continue;
       }
       const next = storedSnapshot(parsed);
-      if (next !== row.snapshot) update.run(next, row.account_id);
+      if (next !== row.snapshot) {
+        await db.run("UPDATE account_data SET snapshot = ? WHERE account_id = ?", [next, row.account_id]);
+      }
     }
   }
 
-  scrubStoredSnapshots();
+  await scrubStoredSnapshots();
 
   function requestIsSecure(req) {
     const forwarded = String(req.headers["x-forwarded-proto"] || "")
@@ -259,16 +302,16 @@ export async function createLocalAccounts({
     return sessionCookieNames.map((name) => cookieValue(req, name)).filter(Boolean);
   }
 
-  function session(req) {
-    const lookup = db.prepare(
-      `SELECT a.id, a.username, a.role, a.banned, a.credits, a.avatar
-        FROM sessions s JOIN accounts a ON a.id = s.account_id
-      WHERE s.token_hash = ? AND s.expires_at > ? AND a.password_hash != ''`,
-    );
+  async function session(req) {
     const now = Date.now();
     for (const token of presentedSessionTokens(req)) {
-      const row = lookup.get(digest(token), now);
-      if (row) return { ...row, banned: Boolean(row.banned) };
+      const row = await db.get(
+        `SELECT a.id, a.username, a.role, a.banned, a.credits, a.avatar
+          FROM sessions s JOIN accounts a ON a.id = s.account_id
+        WHERE s.token_hash = ? AND s.expires_at > ? AND a.password_hash != ''`,
+        [digest(token), now],
+      );
+      if (row) return { ...row, credits: Number(row.credits), banned: Boolean(row.banned) };
     }
     return null;
   }
@@ -294,20 +337,21 @@ export async function createLocalAccounts({
     return [sessionHeader(req, token), ...clearSessionCookies().filter((item) => !item.startsWith(`${active}=`))];
   }
 
-  function revokePresentedSessions(req) {
-    const revoke = db.prepare("DELETE FROM sessions WHERE token_hash = ?");
-    for (const token of presentedSessionTokens(req)) revoke.run(digest(token));
+  async function revokePresentedSessions(req) {
+    for (const token of presentedSessionTokens(req)) {
+      await db.run("DELETE FROM sessions WHERE token_hash = ?", [digest(token)]);
+    }
   }
 
-  function issueSession(req, accountId) {
-    revokePresentedSessions(req);
-    db.prepare("DELETE FROM sessions WHERE expires_at <= ?").run(Date.now());
+  async function issueSession(req, accountId) {
+    await revokePresentedSessions(req);
+    await db.run("DELETE FROM sessions WHERE expires_at <= ?", [Date.now()]);
     const token = randomBytes(32).toString("hex");
-    db.prepare("INSERT INTO sessions VALUES (?, ?, ?)").run(
+    await db.run("INSERT INTO sessions (token_hash, account_id, expires_at) VALUES (?, ?, ?)", [
       digest(token),
       accountId,
       Date.now() + sessionSeconds * 1000,
-    );
+    ]);
     return token;
   }
 
@@ -330,40 +374,40 @@ export async function createLocalAccounts({
     if (!username || !validPassword(password)) {
       return err(res, 400, "账号需为 3–32 位字母、数字或下划线，密码需为 8–128 位。");
     }
-    if (!billing.signupAllowed()) return err(res, 403, "暂时未开放注册。");
+    if (!(await billing.signupAllowed())) return err(res, 403, "暂时未开放注册。");
     const salt = randomBytes(16);
     const passwordHash = (await scrypt(password, salt, keyLength)).toString("hex");
     const accountId = randomUUID();
     try {
-      db.prepare("INSERT INTO accounts (id, username, salt, password_hash, created_at) VALUES (?, ?, ?, ?, ?)").run(
+      await db.run("INSERT INTO accounts (id, username, salt, password_hash, created_at) VALUES (?, ?, ?, ?, ?)", [
         accountId,
         username,
         salt.toString("hex"),
         passwordHash,
         Date.now(),
-      );
+      ]);
     } catch (error) {
-      if (isUniqueViolation(error)) return err(res, 409, "这个账号已经注册。");
+      if (db.isUniqueViolation(error)) return err(res, 409, "这个账号已经注册。");
       throw error;
     }
-    billing.grantInitial(accountId);
-    recordAudit({ req, kind: "auth", action: "register", accountId });
-    return reply(res, 201, { ok: true }, issueSession(req, accountId), req);
+    await billing.grantInitial(accountId);
+    await recordAudit({ req, kind: "auth", action: "register", accountId });
+    return reply(res, 201, { ok: true }, await issueSession(req, accountId), req);
   }
 
   async function login(req, res, body) {
     const username = normalizeUsername(body?.username);
     const row = username
-      ? db.prepare("SELECT id, salt, password_hash, banned FROM accounts WHERE username = ?").get(username)
+      ? await db.get("SELECT id, salt, password_hash, banned FROM accounts WHERE username = ?", [username])
       : null;
     const passwordAccount = row?.salt && row.password_hash ? row : null;
     const attemptedUsername = { username: String(body?.username ?? "").slice(0, 32) };
     if (!(await credentialsMatch(body?.password, passwordAccount))) {
-      recordAudit({ req, kind: "auth", action: "login-failed", accountId: null, detail: attemptedUsername });
+      await recordAudit({ req, kind: "auth", action: "login-failed", accountId: null, detail: attemptedUsername });
       return invalidCredentials(res);
     }
     if (row.banned) {
-      recordAudit({
+      await recordAudit({
         req,
         kind: "auth",
         action: "login-failed",
@@ -372,35 +416,34 @@ export async function createLocalAccounts({
       });
       return err(res, 403, "账号已被封禁，如有疑问请联系管理员。");
     }
-    recordAudit({ req, kind: "auth", action: "login", accountId: row.id });
-    return reply(res, 200, { ok: true }, issueSession(req, row.id), req);
+    await recordAudit({ req, kind: "auth", action: "login", accountId: row.id });
+    return reply(res, 200, { ok: true }, await issueSession(req, row.id), req);
   }
 
-  function saveSnapshot(accountId, version, snapshot) {
+  async function saveSnapshot(accountId, version, snapshot) {
     const stored = storedSnapshot(snapshot);
-    db.exec("BEGIN IMMEDIATE");
-    try {
-      db.prepare("INSERT OR IGNORE INTO account_data VALUES (?, 0, NULL)").run(accountId);
-      const previous = db.prepare("SELECT snapshot FROM account_data WHERE account_id = ? AND version = ?")
-        .get(accountId, version);
-      if (!previous) {
-        db.exec("ROLLBACK");
-        return false;
-      }
-      retainRemovedDecisions(db, accountId, previous.snapshot, snapshot.workspace.workspaces);
-      db.prepare("UPDATE account_data SET version = version + 1, snapshot = ? WHERE account_id = ?")
-        .run(stored, accountId);
-      db.exec("COMMIT");
+    const insertIgnore = isMysql ? "INSERT IGNORE" : "INSERT OR IGNORE";
+    return db.transaction(async (tx) => {
+      await tx.run(`${insertIgnore} INTO account_data (account_id, version, snapshot) VALUES (?, 0, NULL)`, [
+        accountId,
+      ]);
+      const previous = await tx.get("SELECT snapshot FROM account_data WHERE account_id = ? AND version = ?", [
+        accountId,
+        version,
+      ]);
+      if (!previous) return false;
+      await retainRemovedDecisions(tx, accountId, previous.snapshot, snapshot.workspace.workspaces);
+      await tx.run("UPDATE account_data SET version = version + 1, snapshot = ? WHERE account_id = ?", [
+        stored,
+        accountId,
+      ]);
       return true;
-    } catch (error) {
-      db.exec("ROLLBACK");
-      throw error;
-    }
+    });
   }
 
   async function handle(req, res, path, resolvedAccount) {
     if (path.startsWith(adminBasePath + "/")) {
-      return adminApi.handle(req, res, path, resolvedAccount || session(req));
+      return adminApi.handle(req, res, path, resolvedAccount || (await session(req)));
     }
     if (!path.startsWith(basePath + "/")) return err(res, 404, "接口不存在。");
     const action = path.slice(basePath.length + 1);
@@ -432,7 +475,7 @@ export async function createLocalAccounts({
     }
     if (action === "register") return register(req, res, body);
     if (action === "login") return login(req, res, body);
-    const account = resolvedAccount || session(req);
+    const account = resolvedAccount || (await session(req));
     if (!account) return authRequired(res);
     if (action === "session") {
       res.writeHead(204, { "Cache-Control": "no-store", "X-WhichWay-Account": account.id });
@@ -442,7 +485,7 @@ export async function createLocalAccounts({
       return reply(res, 200, { account });
     }
     if (method === "GET" && action === "data") {
-      const row = db.prepare("SELECT version, snapshot FROM account_data WHERE account_id = ?").get(account.id);
+      const row = await db.get("SELECT version, snapshot FROM account_data WHERE account_id = ?", [account.id]);
       return reply(res, 200, {
         account,
         version: row?.version || 0,
@@ -453,17 +496,24 @@ export async function createLocalAccounts({
       return err(res, 409, "当前浏览器会话已切换，请重新加载。");
     }
     if (action === "feedback") {
-      if (typeof body?.message !== "string" || Object.keys(body).length !== 1 ||
-          !body.message.trim() || body.message.length > 10000) {
+      if (
+        typeof body?.message !== "string" ||
+        Object.keys(body).length !== 1 ||
+        !body.message.trim() ||
+        body.message.length > 10000
+      ) {
         return err(res, 400, "请提交 1 至 10000 字的文字反馈。");
       }
-      db.prepare("INSERT INTO user_feedback (account_id, message, created_at) VALUES (?, ?, ?)")
-        .run(account.id, body.message.trim(), Date.now());
+      await db.run("INSERT INTO user_feedback (account_id, message, created_at) VALUES (?, ?, ?)", [
+        account.id,
+        body.message.trim(),
+        Date.now(),
+      ]);
       return reply(res, 201, { ok: true });
     }
     if (method === "POST" && action === "logout") {
-      recordAudit({ req, kind: "auth", action: "logout", accountId: account.id });
-      revokePresentedSessions(req);
+      await recordAudit({ req, kind: "auth", action: "logout", accountId: account.id });
+      await revokePresentedSessions(req);
       return reply(res, 200, { ok: true }, "", req);
     }
     if (method === "PUT" && action === "avatar") {
@@ -471,7 +521,7 @@ export async function createLocalAccounts({
       if (avatar !== null && (typeof avatar !== "string" || !avatarPattern.test(avatar))) {
         return err(res, 400, "头像无效。");
       }
-      db.prepare("UPDATE accounts SET avatar = ? WHERE id = ?").run(avatar, account.id);
+      await db.run("UPDATE accounts SET avatar = ? WHERE id = ?", [avatar, account.id]);
       return reply(res, 200, { account: { ...account, avatar } });
     }
     if (method === "PUT" && action === "data") {
@@ -484,7 +534,7 @@ export async function createLocalAccounts({
       ) {
         return err(res, 400, "保存的数据格式无效。");
       }
-      if (!saveSnapshot(account.id, version, snapshot)) {
+      if (!(await saveSnapshot(account.id, version, snapshot))) {
         return err(res, 409, "另一个窗口已保存更新。请重新加载后继续编辑。");
       }
       return reply(res, 200, { version: version + 1 });
@@ -492,5 +542,5 @@ export async function createLocalAccounts({
     return err(res, 404, "接口不存在。");
   }
 
-  return { handle, session, authRequired, billing, audit, close: () => db.close() };
+  return { handle, session, authRequired, billing, audit, driver: db.dialect, close: () => db.close() };
 }

@@ -76,7 +76,7 @@ async function sendJson(env, instructions, schema, input, signal, stats) {
   if (!response.ok) throw new Error(`Model HTTP ${response.status}`);
   stats.stage = "http-json";
   const data = await response.json();
-  chargeModelCall(
+  await chargeModelCall(
     env.tier,
     {
       input: data.usage?.prompt_tokens,

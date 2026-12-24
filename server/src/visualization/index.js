@@ -214,7 +214,7 @@ export async function generateVisualization(workspace, result, brief, signal, me
       modelSettings: { maxOutputTokens: outputLimit() },
       abortSignal: signal ? AbortSignal.any([signal, budget]) : budget,
     });
-    chargeModelCall(env.tier, mastraUsage(generated), { model: env.model });
+    await chargeModelCall(env.tier, mastraUsage(generated), { model: env.model });
   } catch (error) {
     logEvent({
       ...meta,

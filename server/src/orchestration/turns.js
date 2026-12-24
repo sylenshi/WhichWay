@@ -126,7 +126,7 @@ async function generateAgentJson(env, instructions, schema, prompt, signal, meta
       inputTokens: usage.input, outputTokens: usage.output, finishReason: generated.finishReason,
       steps: generated.steps?.length, toolCalls: generated.toolCalls?.length || 0,
     });
-    chargeModelCall(env.tier, usage, { model: env.model });
+    await chargeModelCall(env.tier, usage, { model: env.model });
     if (!opening) {
       stats.stage = "schema";
       return schema.parse(generated.object);

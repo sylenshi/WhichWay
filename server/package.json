@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@mastra/core": "^1.86.0",
+    "mysql2": "^3.27.0",
     "pdfjs-dist": "6.5.438",
     "saxes": "6.0.0",
     "yauzl": "3.4.0",

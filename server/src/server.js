@@ -9,6 +9,7 @@ import { resumeEndpoint } from "./resume/resume-config.js";
 import { readBody } from "./http/body.js";
 import { adminBasePath } from "./accounts/admin.js";
 import { recordAudit } from "./accounts/audit.js";
+import { resolveDbConfig } from "./db/index.js";
 import { ORCHESTRATE_TIMEOUT_MS } from "./orchestration/index.js";
 import { respondToDocument } from "./routes/document.js";
 import { respondToOrchestrate } from "./routes/orchestrate.js";
@@ -38,7 +39,7 @@ async function loadAccounts() {
     if (error.code !== "ENOENT") throw error;
   }
   const settings = { ...config, ...process.env };
-  const filename = path.resolve(projectRoot, settings.WHICHWAY_ACCOUNT_DB || "server/local-data/accounts.sqlite");
+  const dbConfig = resolveDbConfig(settings, projectRoot);
   const basePath = "/orchestrate/account";
   const adminUsername = (settings.WHICHWAY_ADMIN_USERNAME || "admin").trim().toLowerCase();
   let adminPassword = settings.WHICHWAY_ADMIN_PASSWORD || "";
@@ -49,7 +50,9 @@ async function loadAccounts() {
   return {
     basePath,
     service: await createLocalAccounts({
-      filename,
+      driver: dbConfig.driver,
+      filename: dbConfig.filename,
+      mysql: dbConfig.mysql,
       readBody,
       basePath,
       admin: { username: adminUsername, password: adminPassword },
@@ -61,7 +64,16 @@ const accounts = await loadAccounts();
 
 const server = http.createServer(async (req, res) => {
   const path = new URL(req.url, "http://127.0.0.1").pathname;
-  const account = accounts.service.session(req);
+  let account = null;
+  try {
+    account = await accounts.service.session(req);
+  } catch {
+    if (!res.headersSent && !res.destroyed) {
+      res.writeHead(500, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+      res.end(JSON.stringify({ error: "账号服务暂时不可用。" }));
+    }
+    return;
+  }
   await accounts.service.billing.runWithAccount(account, async () => {
     if (accounts && (path.startsWith(accounts.basePath + "/") || path.startsWith(adminBasePath + "/"))) {
       try {
@@ -84,7 +96,7 @@ const server = http.createServer(async (req, res) => {
             ? { status: 403, reason: "banned", error: "账号已被封禁，如有疑问请联系管理员。" }
             : null;
       if (blocked) {
-        recordAudit({ req, kind: "use", action: "blocked", detail: { path, reason: blocked.reason } });
+        await recordAudit({ req, kind: "use", action: "blocked", detail: { path, reason: blocked.reason } });
         res.writeHead(blocked.status, {
           "Content-Type": "application/json; charset=utf-8",
           "Cache-Control": "no-store",
@@ -109,11 +121,11 @@ server.requestTimeout = ORCHESTRATE_TIMEOUT_MS + 30_000;
 server.headersTimeout = 60_000;
 server.timeout = 0;
 server.listen(port, host, () => {
-  console.log(`orchestrate listening on http://${host}:${port}`);
+  console.log(`orchestrate listening on http://${host}:${port} (db: ${accounts.service.driver})`);
   // 操作日志保留期：启动时已清理一次，之后每天再清一次（0 表示永久保留）。
-  const pruneAuditLogs = () => {
+  const pruneAuditLogs = async () => {
     try {
-      accounts.service.audit.prune(accounts.service.billing.getSetting("logRetentionDays"));
+      await accounts.service.audit.prune(await accounts.service.billing.getSetting("logRetentionDays"));
     } catch (error) {
       console.warn(`操作日志清理失败：${String(error?.message || error).slice(0, 200)}`);
     }

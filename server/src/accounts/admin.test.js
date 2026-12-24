@@ -335,7 +335,7 @@ test("admin api manages users, credits and system settings", async () => {
   } finally {
     server.close();
     await once(server, "close");
-    service.close();
+    await service.close();
   }
 });
 
@@ -442,7 +442,7 @@ test("usage reset exports a full ledger zip and clears only model usage rows", a
   } finally {
     server.close();
     await once(server, "close");
-    service.close();
+    await service.close();
     rmSync(dir, { recursive: true, force: true });
   }
 });

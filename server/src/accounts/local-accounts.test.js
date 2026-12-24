@@ -111,7 +111,7 @@ test("password registration isolates account data and logging in again reopens t
   } finally {
     server.close();
     await once(server, "close");
-    service.close();
+    await service.close();
   }
 });
 
@@ -172,7 +172,7 @@ test("a chosen avatar is validated, saved with the account and cleared with null
   } finally {
     server.close();
     await once(server, "close");
-    service.close();
+    await service.close();
   }
 });
 
@@ -270,7 +270,7 @@ test("cloud account snapshots survive service restarts and reappear on a second 
     const phoneResponse = await login("person_one");
     const phone = sessionCookie(phoneResponse, "__Host-whichway_session");
     assert.notEqual(desktop, phone);
-    service.close();
+    await service.close();
     const planted = new DatabaseSync(filename);
     planted.prepare("UPDATE account_data SET snapshot = ? WHERE account_id = ?").run(
       JSON.stringify({
@@ -340,7 +340,7 @@ test("cloud account snapshots survive service restarts and reappear on a second 
   } finally {
     server.close();
     await once(server, "close");
-    service.close();
+    await service.close();
     const check = new DatabaseSync(filename);
     assert.equal(check.prepare("SELECT COUNT(*) AS n FROM accounts WHERE username LIKE 'zhihu:%'").get().n, 0);
     assert.equal(check.prepare("SELECT COUNT(*) AS n FROM accounts WHERE username LIKE 'demo:%'").get().n, 0);
@@ -414,7 +414,7 @@ test("legacy database migrates columns and backfills existing users with initial
   } finally {
     server.close();
     await once(server, "close");
-    service.close();
+    await service.close();
     const check = new DatabaseSync(filename);
     const row = check
       .prepare("SELECT role, credits, created_at, avatar FROM accounts WHERE username = 'old_user'")
@@ -456,7 +456,7 @@ test("bootstrap admin joins the credit system with a one-time 4000 grant", async
   const spent = 4000 * 1_000_000 - 140;
 
   // 重启只同步角色和密码，不重复发放初始积分。
-  service.close();
+  await service.close();
   const again = await make();
   const recheck = new DatabaseSync(filename);
   assert.equal(recheck.prepare("SELECT credits FROM accounts WHERE username = 'admin'").get().credits, spent);

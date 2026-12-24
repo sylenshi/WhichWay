@@ -32,7 +32,7 @@ test("audit logs cover auth and admin actions with the client ip", async () => {
   const server = http.createServer(async (req, res) => {
     req.headers.host = "127.0.0.1:5180";
     const pathname = new URL(req.url, origin).pathname;
-    const account = service.session(req);
+    const account = await service.session(req);
     await service.billing.runWithAccount(account, () => service.handle(req, res, pathname, account));
   });
   server.listen(0, "127.0.0.1");
@@ -168,22 +168,22 @@ test("audit logs cover auth and admin actions with the client ip", async () => {
   } finally {
     server.close();
     await once(server, "close");
-    service.close();
+    await service.close();
   }
 });
 
-test("prune deletes only rows beyond the retention window", () => {
+test("prune deletes only rows beyond the retention window", async () => {
   const db = new DatabaseSync(":memory:");
   db.exec("CREATE TABLE accounts (id TEXT PRIMARY KEY, username TEXT)");
-  const audit = createAudit(db);
+  const audit = await createAudit(db);
   const insert = db.prepare("INSERT INTO audit_logs (kind, action, created_at) VALUES ('use', 'chat', ?)");
   insert.run(Date.now() - 3 * 86_400_000);
   insert.run(Date.now());
   // 0 表示永久保留。
-  assert.equal(audit.prune(0), 0);
-  assert.equal(audit.list({}).logs.length, 2);
-  assert.equal(audit.prune(2), 1);
-  assert.equal(audit.list({}).logs.length, 1);
+  assert.equal(await audit.prune(0), 0);
+  assert.equal((await audit.list({})).logs.length, 2);
+  assert.equal(await audit.prune(2), 1);
+  assert.equal((await audit.list({})).logs.length, 1);
   db.close();
 });
 

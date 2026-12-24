@@ -34,10 +34,10 @@ const eventsOf = (db, accountId) =>
 
 const creditsOf = (db, id) => db.prepare("SELECT credits FROM accounts WHERE id = ?").get(id).credits;
 
-test("billing initializes missing settings and preserves saved settings when reopened", () => {
+test("billing initializes missing settings and preserves saved settings when reopened", async () => {
   const db = freshDb();
-  const billing = createBilling(db);
-  assert.deepEqual(billing.publicSettings(), {
+  const billing = await createBilling(db);
+  assert.deepEqual((await billing.publicSettings()), {
     signupAllowed: true,
     initialCredits: 2000,
     logRetentionDays: 180,
@@ -47,32 +47,32 @@ test("billing initializes missing settings and preserves saved settings when reo
       strong: { input: 20, cached: 4, output: 80 },
     },
   });
-  assert.equal(billing.signupAllowed(), true);
+  assert.equal(await billing.signupAllowed(), true);
 
   const prices = {
     light: { input: 2, cached: 0, output: 8 },
     standard: { input: 5, cached: 1, output: 20 },
     strong: { input: 25, cached: 5, output: 100 },
   };
-  billing.setSetting("signupAllowed", false);
-  billing.setSetting("initialCredits", 12.5 * MICROS_PER_CREDIT);
-  billing.setSetting("logRetentionDays", 0);
-  billing.setSetting("prices", prices);
+  await billing.setSetting("signupAllowed", false);
+  await billing.setSetting("initialCredits", 12.5 * MICROS_PER_CREDIT);
+  await billing.setSetting("logRetentionDays", 0);
+  await billing.setSetting("prices", prices);
 
-  const reopened = createBilling(db);
-  assert.deepEqual(reopened.publicSettings(), {
+  const reopened = await createBilling(db);
+  assert.deepEqual(await reopened.publicSettings(), {
     signupAllowed: false,
     initialCredits: 12.5,
     logRetentionDays: 0,
     prices,
   });
-  assert.equal(reopened.signupAllowed(), false);
+  assert.equal(await reopened.signupAllowed(), false);
 });
 
 test("charging computes cost per call with cached token split and writes a ledger row", async () => {
   const db = freshDb();
   insertUser(db, "alice");
-  const billing = createBilling(db);
+  const billing = await createBilling(db);
   await runWithAccount({ id: "alice", role: "user", credits: 0 }, () =>
     billing.chargeCall("light", { input: 1000, cached: 200, output: 500 }),
   );
@@ -108,7 +108,7 @@ test("admins are charged like users; missing request context is skipped", async 
   const db = freshDb();
   insertUser(db, "root", { role: "admin", credits: 0 });
   insertUser(db, "alice");
-  const billing = createBilling(db);
+  const billing = await createBilling(db);
   await runWithAccount({ id: "root", role: "admin" }, () =>
     billing.chargeCall("strong", { input: 1000, output: 1000 }),
   );
@@ -117,7 +117,7 @@ test("admins are charged like users; missing request context is skipped", async 
   assert.equal(creditsOf(db, "root"), -100000);
 
   // 模型调用层的统一入口：没有请求上下文时静默跳过。
-  chargeModelCall("strong", { input: 1000, output: 1000 });
+  await chargeModelCall("strong", { input: 1000, output: 1000 });
   assert.equal(eventsOf(db, "alice").length, 0);
 
   await runWithAccount(null, () => chargeModelCall("strong", { input: 1000, output: 1000 }));
@@ -127,8 +127,8 @@ test("admins are charged like users; missing request context is skipped", async 
 test("price changes apply immediately without rebuilding the billing service", async () => {
   const db = freshDb();
   insertUser(db, "alice");
-  const billing = createBilling(db);
-  billing.setSetting("prices", {
+  const billing = await createBilling(db);
+  await billing.setSetting("prices", {
     light: { input: 10, cached: 2, output: 40 },
     standard: { input: 4, cached: 0.8, output: 16 },
     strong: { input: 20, cached: 4, output: 80 },
@@ -140,8 +140,8 @@ test("price changes apply immediately without rebuilding the billing service", a
   assert.equal(creditsOf(db, "alice"), 2000 * MICROS_PER_CREDIT - 1400);
 });
 
-test("canUseAI gates banned and empty-balance accounts of every role", () => {
-  const billing = createBilling(freshDb());
+test("canUseAI gates banned and empty-balance accounts of every role", async () => {
+  const billing = await createBilling(freshDb());
   assert.deepEqual(billing.canUseAI(null), { status: 401, reason: "unauthenticated", error: "请先登录问径。" });
   assert.equal(billing.canUseAI({ id: "a", role: "user", banned: true, credits: 100 })?.reason, "banned");
   const blocked = billing.canUseAI({ id: "a", role: "user", banned: false, credits: 0 });
@@ -153,19 +153,19 @@ test("canUseAI gates banned and empty-balance accounts of every role", () => {
   assert.equal(billing.canUseAI({ id: "a", role: "admin", banned: false, credits: 1 }), null);
 });
 
-test("adjustCredits and grantInitial record their own ledger kinds", () => {
+test("adjustCredits and grantInitial record their own ledger kinds", async () => {
   const db = freshDb();
   insertUser(db, "alice", { credits: 0 });
-  const billing = createBilling(db);
-  billing.setSetting("initialCredits", 5 * MICROS_PER_CREDIT);
-  billing.grantInitial("alice");
+  const billing = await createBilling(db);
+  await billing.setSetting("initialCredits", 5 * MICROS_PER_CREDIT);
+  await billing.grantInitial("alice");
   assert.equal(creditsOf(db, "alice"), 5 * MICROS_PER_CREDIT);
   assert.deepEqual(eventsOf(db, "alice").map(({ kind, delta_micro, note }) => ({ kind, delta_micro, note })), [
     { kind: "register", delta_micro: 5 * MICROS_PER_CREDIT, note: "注册赠送初始积分" },
   ]);
 
   assert.equal(
-    billing.adjustCredits("alice", -1.5 * MICROS_PER_CREDIT, "管理员扣减"),
+    await billing.adjustCredits("alice", -1.5 * MICROS_PER_CREDIT, "管理员扣减"),
     3.5 * MICROS_PER_CREDIT,
   );
   assert.equal(creditsOf(db, "alice"), 3.5 * MICROS_PER_CREDIT);
@@ -173,15 +173,15 @@ test("adjustCredits and grantInitial record their own ledger kinds", () => {
   assert.equal(adjustment.kind, "admin-adjust");
   assert.equal(adjustment.note, "管理员扣减");
 
-  const since = billing.usageSince(Date.now() + 1);
+  const since = await billing.usageSince(Date.now() + 1);
   assert.equal(since, 0);
 });
 
-test("grantBootstrap issues the one-time 4000 admin grant with a ledger row", () => {
+test("grantBootstrap issues the one-time 4000 admin grant with a ledger row", async () => {
   const db = freshDb();
   insertUser(db, "root", { role: "admin", credits: 0 });
-  const billing = createBilling(db);
-  assert.equal(billing.grantBootstrap("root"), 4000 * MICROS_PER_CREDIT);
+  const billing = await createBilling(db);
+  assert.equal(await billing.grantBootstrap("root"), 4000 * MICROS_PER_CREDIT);
   assert.equal(creditsOf(db, "root"), 4000 * MICROS_PER_CREDIT);
   const [event] = eventsOf(db, "root");
   assert.deepEqual(
@@ -238,7 +238,7 @@ test("old credit_events tables gain a model column through migration", async () 
       created_at INTEGER NOT NULL
     ) STRICT;
   `);
-  const billing = createBilling(db);
+  const billing = await createBilling(db);
   insertUser(db, "alice");
   await runWithAccount({ id: "alice", role: "user" }, () =>
     billing.chargeCall("standard", { input: 10, output: 1 }),
@@ -247,9 +247,9 @@ test("old credit_events tables gain a model column through migration", async () 
   assert.equal(event.model, "standard模型");
 });
 
-test("legacy concrete model names in ledger rows are rewritten into tier labels", () => {
+test("legacy concrete model names in ledger rows are rewritten into tier labels", async () => {
   const db = freshDb();
-  createBilling(db);
+  await createBilling(db);
   insertUser(db, "alice");
   db.prepare(
     `INSERT INTO credit_events
@@ -257,7 +257,7 @@ test("legacy concrete model names in ledger rows are rewritten into tier labels"
     VALUES ('alice', 'usage', 'light', 'step-5', 10, 0, 1, -14, 0, ?)`,
   ).run(Date.now());
   // 重新创建计费服务触发旧库迁移：具体模型名改写为档位标签。
-  createBilling(db);
+  await createBilling(db);
   const row = db.prepare("SELECT model FROM credit_events WHERE account_id = 'alice'").get();
   assert.equal(row.model, "light模型");
 });
@@ -265,9 +265,9 @@ test("legacy concrete model names in ledger rows are rewritten into tier labels"
 test("usageByDay and usageByModel aggregate by local day and model", async () => {
   const db = freshDb();
   insertUser(db, "alice");
-  const billing = createBilling(db);
-  billing.setSetting("prices", {
-    ...billing.publicSettings().prices,
+  const billing = await createBilling(db);
+  await billing.setSetting("prices", {
+    ...(await billing.publicSettings()).prices,
     light: { input: 1, cached: 0, output: 1 },
   });
   const charge = (tier, input, output) =>
@@ -277,7 +277,7 @@ test("usageByDay and usageByModel aggregate by local day and model", async () =>
   await charge("strong", 200, 20);
 
   const tz = 8 * 3600_000;
-  const byDay = billing.usageByDay(7, tz);
+  const byDay = await billing.usageByDay(7, tz);
   assert.equal(byDay.tzOffsetMs, tz);
   // 按天聚合同时按档位拆行：两档各一行，合计才是当天总量。
   assert.equal(byDay.days.length, 2);
@@ -297,7 +297,7 @@ test("usageByDay and usageByModel aggregate by local day and model", async () =>
   // light：110 + 55 = 165；strong：200×20 + 20×80 = 5600。
   assert.equal(dayTotals.cost, 5765);
 
-  const models = billing.usageByModel(7, tz);
+  const models = await billing.usageByModel(7, tz);
   assert.deepEqual(
     models.map(({ model, calls, input }) => ({ model, calls, input })),
     [
@@ -305,5 +305,5 @@ test("usageByDay and usageByModel aggregate by local day and model", async () =>
       { model: "light模型", calls: 2, input: 150 },
     ],
   );
-  assert.equal(billing.todayCalls(), 3);
+  assert.equal(await billing.todayCalls(), 3);
 });

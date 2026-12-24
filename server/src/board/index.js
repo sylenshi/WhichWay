@@ -113,7 +113,7 @@ export async function drawBoard(snapshot, signal, meta = {}) {
         jsonPromptInjection: true,
       },
     });
-    chargeModelCall(env.tier, mastraUsage(result), { model: env.model });
+    await chargeModelCall(env.tier, mastraUsage(result), { model: env.model });
     const board = normalizeBoard(boardSchema.parse(result.object));
     logEvent({
       ...meta,
