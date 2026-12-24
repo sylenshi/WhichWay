@@ -6,7 +6,7 @@ import { MemoryReview } from "../components/MemoryReview.jsx";
 import { origins, memoryEditInput, readMemoryImport } from "../lib/memory-profile.js";
 import { ResumeImport } from "../documents/ResumeImport.jsx";
 import { orchestrationErrorMessage, requestOrchestration } from "../lib/orchestrate.js";
-import thinkingArt from "../assets/memory-thinking.png";
+import thinkingArt from "../assets/memory-thinking.webp";
 import { MemoryDialog } from "../components/MemoryDialog.jsx";
 
 function MemoryImport({ onClose, onImport }) {

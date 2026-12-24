@@ -6,7 +6,7 @@ import {
 import { RecentWorkspaces } from "../pages/RecentWorkspaces.jsx";
 import { AccountAvatar } from "./dialogs.jsx";
 import brandIcon from "../assets/whichway-symbol.png";
-import brandLockup from "../assets/whichway-brand.png";
+import brandLockup from "../assets/whichway-brand.webp";
 
 export const paneKey = "whichway-pane-widths";
 export const LEFT_PANE = { min: 168, max: 360, fallback: 180 };

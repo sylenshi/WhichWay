@@ -11,7 +11,7 @@ import {
   resumeTextTooLongMessage,
 } from "./resume-config.js";
 
-import exploringArt from "../assets/resume-exploring.png";
+import exploringArt from "../assets/resume-exploring.webp";
 
 const uploadTypes = new Map([
   ["pdf", resumePdfType],

@@ -164,7 +164,7 @@ button:disabled {
   z-index: -1;
   inset: auto 0 50px;
   height: min(28%, 230px);
-  background: url("../assets/home-landscape.jpg") 8% bottom / cover no-repeat;
+  background: url("../assets/home-landscape.webp") 8% bottom / cover no-repeat;
   mask-image: linear-gradient(transparent, black 76%);
   opacity: .42;
   pointer-events: none;
@@ -605,7 +605,7 @@ button:disabled {
 }
 .main:has(> .admin-page, > .memory-evolution) {
   background: linear-gradient(#f8f9fe52, #f8f9fe 310px),
-    url("../assets/home-landscape.jpg") center top / max(100%, 960px) auto no-repeat, #f8f9fe;
+    url("../assets/home-landscape.webp") center top / max(100%, 960px) auto no-repeat, #f8f9fe;
 }
 .account-popover {
   position: fixed;
@@ -907,7 +907,7 @@ button:disabled {
 }
 .archived-task-empty {
   padding: 46px 16px;
-  background: linear-gradient(#ffffffad, #f6f6ffd9), url("../assets/home-landscape.jpg") center / cover;
+  background: linear-gradient(#ffffffad, #f6f6ffd9), url("../assets/home-landscape.webp") center / cover;
   text-align: center;
   color: var(--secondary);
   font-size: 13px;
@@ -956,7 +956,7 @@ button:disabled {
   min-height: 100dvh;
   place-items: center;
   padding: 64px 20px 36px;
-  background: linear-gradient(#f8f9fe22, #f8f9fe44), url("../assets/home-landscape.jpg") center / cover;
+  background: linear-gradient(#f8f9fe22, #f8f9fe44), url("../assets/home-landscape.webp") center / cover;
   --ink: #20273f;
   --secondary: #636e89;
   --line: #e1e5f2;

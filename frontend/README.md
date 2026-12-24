@@ -12,4 +12,4 @@ npm run build
 
 开发地址是 [http://127.0.0.1:5173/](http://127.0.0.1:5173/)。`/orchestrate` 由 Vite 代理到 `127.0.0.1:8787`，因此需要同时运行后端。
 
-`npm run build` 的产物位于 `dist/`，当前构建会将资源内联到页面中。
+`npm run build` 的产物位于 `dist/`，JS、CSS 和图片输出为带 hash 的独立文件，放在 `dist/assets/` 下。

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowLeft } from "lucide-react";
-import brandLockup from "../assets/whichway-brand.png";
+import brandLockup from "../assets/whichway-brand.webp";
 
 export function LoginPreview({ onBack, onBrowseAsGuest, error, onSubmit, pending = false, preview = false }) {
   const [mode, setMode] = useState("login");
